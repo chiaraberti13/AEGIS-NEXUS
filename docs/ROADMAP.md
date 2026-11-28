@@ -55,3 +55,5 @@ Baseline locale aggiornata (2026-11-28): 498 test superati e 21 saltati con il s
 
 - AN-07. Timeline eventi, timeline IP unici e heatmap dispongono ora di tabelle apribili da tastiera, con intervalli UTC e intestazioni IT/EN. Lo smoke Chromium verifica apertura e conteggi. Verifica manuale con lettore di schermo, contrasto e zoom ancora da completare.
 - Verifiche locali della tranche: 500 test superati, 21 saltati per DSN PostgreSQL assente. Ruff e mypy superati.
+- AN-04. La dashboard legge soltanto le colonne che usa. Il profilo su 5.000 eventi sintetici ha contato 15.000 decodifiche JSON contro le precedenti 25.000. Due misure seriali hanno dato mediane di 86,84 → 83,37 ms (15 chiamate per versione) e 97,55 → 61,64 ms (12 chiamate per versione, ordine alternato). La variabilità impedisce di trasferire queste percentuali al p95 HTTP. Verificata uguaglianza dell’intera risposta su quattro varianti (base, ricerca, filtro, inclusione simulazioni).
+- Wheel installato fuori dal checkout con cinque risposte HTTP 200, incluse console, risorse statiche, health e API dashboard.
