@@ -4,6 +4,10 @@
 
 SOC console, tables, maps, charts and reports. Check text alternatives and dynamic updates.
 
+Keyboard users can skip directly to the main content. The current console view is exposed through `aria-current`. When the console locks, the operator dialog keeps focus within its controls and returns it to the lock button after sign-in. The sign-in form, search field, global filters and map controls have accessible names in both languages. The language selector is available before sign-in.
+
+The Playwright navigation smoke test covers keyboard focus, lock and unlock, the language switch, the skip link and the current view. Manual checks with screen readers, contrast and zoom remain in scope.
+
 The attack-origins map provides a keyboard-reachable, screen-reader data-table equivalent of its points (country, event count, sessions, GeoIP accuracy) so its information is not conveyed by position or colour alone; point severity is encoded by both colour and size, the live-update control is a labelled toggle, and the pulse animation is gated behind `prefers-reduced-motion`.
 
 Accessibility is an ongoing objective. Automated checks do not replace manual assessment with assistive technology. This statement does not certify WCAG conformance. Lack of reported issues does not establish the absence of barriers.

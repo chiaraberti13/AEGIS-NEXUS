@@ -7,6 +7,7 @@
 // console.error is intentionally ignored (safeGet logs it on legitimately
 // failed fetches against an empty test DB).
 const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
 
 const baseURL = process.argv[2];
 const VIEWS = [
@@ -25,10 +26,61 @@ function fail(msg) {
     const page = await browser.newPage();
     const jsErrors = [];
     page.on("pageerror", (err) => jsErrors.push(String(err && err.message ? err.message : err)));
+    // Drive the console timer directly so the regression checks need no 5-second sleeps.
+    await page.addInitScript(() => {
+      const schedule = window.setInterval.bind(window);
+      window.setInterval = (callback, delay, ...args) => {
+        if (delay === 5000) {
+          window.runConsolePoll = callback;
+          return 0;
+        }
+        return schedule(callback, delay, ...args);
+      };
+    });
 
     await page.goto(baseURL, { waitUntil: "domcontentloaded" });
-    // Wait for the app module to boot (the dashboard section starts active).
-    await page.waitForSelector('section[data-view="dashboard"].active', { timeout: 20000 });
+    const key = page.locator("#operator-key");
+    const shell = page.locator("#console-shell");
+    const gate = page.getByRole("dialog", { name: "Accesso operatore" });
+    await gate.waitFor();
+    assert.equal(await shell.evaluate((node) => node.inert), true);
+    assert.equal(await key.getAttribute("aria-label"), "Chiave operatore");
+    assert.equal(await key.evaluate((node) => node === document.activeElement), true);
+
+    // The console behind the lock is excluded from keyboard navigation.
+    await page.keyboard.press("Shift+Tab");
+    const gateLanguage = gate.getByRole("button", { name: "EN · Passa all’inglese" });
+    assert.equal(await gateLanguage.evaluate((node) => node === document.activeElement), true);
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    await page.keyboard.press("Tab");
+    assert.equal(await key.evaluate((node) => node === document.activeElement), true);
+    assert.equal(await key.getAttribute("aria-label"), "Operator key");
+    await key.fill("wrong-test-key");
+    await key.press("Enter");
+    await page.getByRole("alert").waitFor();
+    assert.equal(await page.getByRole("alert").textContent(), "Invalid operator key.");
+    assert.equal(await key.getAttribute("aria-invalid"), "true");
+    await key.fill("operator-test-key");
+    await key.press("Enter");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.equal(await shell.evaluate((node) => node.inert), false);
+    assert.equal(await page.locator("main").evaluate((node) => node === document.activeElement), true);
+
+    const lock = page.getByRole("button", { name: "Lock operator session" });
+    await lock.click();
+    await page.getByRole("dialog", { name: "Operator access" }).waitFor();
+    await key.fill("operator-test-key");
+    await key.press("Enter");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.equal(await lock.evaluate((node) => node === document.activeElement), true);
+
+    const skip = page.getByRole("link", { name: "Skip to main content" });
+    await skip.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("main").evaluate((node) => node === document.activeElement), true);
+    assert.equal(await page.getByRole("searchbox", { name: "Search the console" }).count(), 1);
+    assert.equal(await page.getByRole("combobox", { name: "Destination port" }).count(), 1);
 
     for (const view of VIEWS) {
       await page.click(`button[data-view-target="${view}"]`);
@@ -37,9 +89,47 @@ function fail(msg) {
       } catch (e) {
         fail(`view "${view}" did not activate after nav click`);
       }
+      assert.equal(await page.locator('[data-view-target][aria-current="page"]').getAttribute("data-view-target"), view);
+      assert.equal(await page.locator('[data-view-target][aria-current="page"]').count(), 1);
       // Give any async loader for the view a moment to run (and possibly throw).
       await page.waitForTimeout(400);
     }
+
+    const requests = [];
+    page.on("request", (request) => requests.push(new URL(request.url()).pathname));
+    await page.evaluate(() => window.runConsolePoll());
+    await page.waitForTimeout(100);
+    assert.equal(requests.length, 0, "health view must not request the dashboard or event feed");
+
+    await page.click('[data-view-target="investigate"]');
+    await page.locator("#event-load-older").click();
+    await page.waitForFunction(() => document.querySelectorAll("#event-feed tr").length === 121);
+    requests.length = 0;
+    await page.evaluate(() => window.runConsolePoll());
+    await page.waitForTimeout(100);
+    assert.equal(requests.length, 0, "historical investigation must not request a new live page");
+
+    await Promise.all([
+      page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/dashboard"),
+      page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/events"),
+      page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/geo/attacks"),
+      page.click('[data-view-target="dashboard"]'),
+    ]);
+    await page.waitForTimeout(100);
+    requests.length = 0;
+    await page.evaluate(() => Promise.all([window.runConsolePoll(), window.runConsolePoll()]));
+    assert.deepEqual(requests.sort(), ["/api/v1/dashboard", "/api/v1/events"]);
+    assert.equal(await page.locator("#event-feed tr").count(), 121, "dashboard poll preserves historical rows");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await lock.click();
+    await page.getByRole("dialog", { name: "Operator access" }).waitFor();
+    assert.equal(await key.evaluate((node) => node === document.activeElement), true);
+    const mobileDialog = await page.getByRole("dialog").boundingBox();
+    assert.ok(mobileDialog.x >= 0 && mobileDialog.x + mobileDialog.width <= 390);
+    await key.fill("operator-test-key");
+    await key.press("Enter");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
 
     if (jsErrors.length) {
       fail("uncaught JS error(s) during navigation:\n  " + jsErrors.join("\n  "));

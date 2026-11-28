@@ -5,9 +5,10 @@
 // The one orchestration dependency (re-running the global refresh when a map
 // point sets the country filter) is inverted via an injected hook that app.js
 // registers at bootstrap.
-import { state, $, t, safeGet, currentParams, updateFilterCount } from "./core.js";
+import { state, $, t, getJSON, currentParams, updateFilterCount } from "./core.js";
 
 let onFilterRefresh = null;
+let activeMapRequest = null;
 export function setMapRefresh(fn) {
   onFilterRefresh = fn;
 }
@@ -92,10 +93,25 @@ export function renderGeoMap(geo) {
   });
 }
 
-export async function loadGeoMap(params) {
+export async function loadGeoMap(params, {poll = false} = {}) {
+  if (!$("operator-gate").hidden) return;
+  if (poll && (
+    activeMapRequest || document.hidden || !document.querySelector('[data-view="dashboard"].active')
+  )) return;
   const query = params ? params.toString() : currentParams().toString();
-  const geo = await safeGet("/api/v1/geo/attacks?" + query);
-  renderGeoMap(geo || {points: [], unmapped: {}});
+  activeMapRequest?.abort();
+  const request = new AbortController();
+  activeMapRequest = request;
+  try {
+    const geo = await getJSON("/api/v1/geo/attacks?" + query, {signal: request.signal});
+    if (!request.signal.aborted && $("operator-gate").hidden && query === currentParams().toString()) {
+      renderGeoMap(geo);
+    }
+  } catch (error) {
+    if (!request.signal.aborted) console.error("AEGIS map refresh failed", error);
+  } finally {
+    if (activeMapRequest === request) activeMapRequest = null;
+  }
 }
 
 export function toggleMapLive() {
@@ -106,6 +122,6 @@ export function toggleMapLive() {
   button.title = state.mapLive ? t("map.pause") : t("map.live");
   if (state.mapLiveTimer) { window.clearInterval(state.mapLiveTimer); state.mapLiveTimer = null; }
   if (state.mapLive) {
-    state.mapLiveTimer = window.setInterval(() => { loadGeoMap(); }, 15000);
+    state.mapLiveTimer = window.setInterval(() => { loadGeoMap(undefined, {poll: true}); }, 15000);
   }
 }
