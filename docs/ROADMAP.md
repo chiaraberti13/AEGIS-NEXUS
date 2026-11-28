@@ -22,7 +22,7 @@ Le stime sono giorni di lavoro indicativi. L’ordine privilegia distribuzione, 
 | AN-01 | FEATURE_DONE | P0 · ripristina console e risorse da wheel · distribuzione · 0,5 g | — | Il wheel contiene template, CSS e JS. Da un ambiente esterno al checkout, `/`, `/health` e risorse rispondono 200. Ripetere con immagine CI. |
 | AN-02 | FEATURE_DONE | P0 · evita esportazioni complete accidentali · API, privacy e report · 1 g | — | Profili invalidi respinti, formati condivisibili redatti, avvisi IT/EN e bundle esplicitamente interno. Verificare report di caso e riepiloghi, inclusi JSON, Markdown e PDF. |
 | AN-03 | FEATURE_DONE | P1 · rende utilizzabile la console con tastiera · UX/UI · 1–2 g | AN-01 | Accesso, cambio lingua, filtri e navigazione utilizzabili con tastiera e focus visibile. Verificare browser, larghezze mobile/desktop e coerenza IT/EN. |
-| AN-04 | PARTIAL | P1 · stabilisce capacità e colli di bottiglia · prestazioni e release · 2–3 g | AN-01 | Misurare latenza p95, throughput, occupazione disco, contesa SQLite e costo dashboard con fixture a più volumi e worker concorrenti. Documentare ambiente, ripetibilità e margini prima di proporre indici, aggregazioni o storage diverso. |
+| AN-04 | FEATURE_DONE | P1 · stabilisce capacità e colli di bottiglia · prestazioni e release · 2–3 g | AN-01 | Misurare latenza p95, throughput, occupazione disco, contesa SQLite e costo dashboard con fixture a più volumi e worker concorrenti. Documentare ambiente, ripetibilità e margini prima di proporre indici, aggregazioni o storage diverso. |
 | AN-05 | FEATURE_DONE | P1 · consolida equivalenza e privacy dello storage · integrazioni · 1–2 g | AN-02 | Contratto `StorageBackend` verificato su PostgreSQL 16 reale (suite cross-backend, 520 test verdi con `AEGIS_TEST_POSTGRES_DSN`). Ripristino e integrità dimostrati su fixture SQLite: backup → `verify_integrity` ok → `verify_restore` ok → la hash chain rileva una manomissione a riga singola (`record_hash_mismatch`) che `quick_check` non vede. Funzioni solo-SQLite ora esplicite: la hash-chain tamper-evident è SQLite-only e `PostgresBackend.verify_event_chain()` risponde `supported:false/ok:false` (ADR 0002), documentata in STORAGE.md IT/EN. In AN-08 resta la ripetizione del contratto dell’adattatore in ambiente reale. L’eventuale integrazione nel runtime è una decisione successiva alle misure di AN-04. |
 | AN-06 | PARTIAL | P2 · riduce il tempo al primo caso · onboarding e investigazione · 2–3 g | AN-02, AN-03 | Percorso guidato bilingue con fixture sintetiche già compatibili con lo schema, provenienza visibile e flusso fino al report redatto. Confrontare con l’onboarding attuale usando tempo e completamento del percorso. |
 | AN-07 | PARTIAL | P2 · rende leggibili dati e mappe a più utenti · visual e i18n · 2–3 g | AN-03, AN-04 | Alternative tabulari per visualizzazioni chiave, feedback per vuoto/errore/caricamento, formati IT/EN coerenti. Audit tastiera, contrasto, zoom, viewport stretti, movimento ridotto e lettore di schermo. |
@@ -59,3 +59,21 @@ Baseline locale aggiornata (2026-11-28): 498 test superati e 21 saltati con il s
 - Wheel installato fuori dal checkout con cinque risposte HTTP 200, incluse console, risorse statiche, health e API dashboard.
 - AN-04. Confronto a 4 thread nello stesso processo, 5.000 eventi iniziali per database temporaneo e 3 corse da 40 operazioni per versione e scenario. Mediana dei p95 per corsa: sole letture dashboard 2.904 → 1.997 ms, carico misto dashboard/ingest 2.386 → 1.798 ms per le letture, sole scritture 14,11 → 14,47 ms. La replica da 12 operazioni ha mostrato la stessa direzione per le letture. È un test del livello storage, senza HTTP né processi Gunicorn separati. AN-04 resta PARTIAL fino alla ripetizione HTTP a più volumi con la separazione delle attese SQLite dal costo di aggregazione.
 - Punto di ripresa: ripetere il confronto HTTP con Gunicorn e SQLite su dati sintetici a più volumi, separando letture, scritture e carico misto. In parallelo, AN-06 richiede il confronto del tempo al primo caso e AN-07 richiede l’audit manuale.
+
+
+## Ripresa da `91a7747`
+
+AN-04. Il [benchmark HTTP](../scripts/benchmark_dashboard.py) riproduce il carico su loopback con 2 worker Gunicorn, 4 thread per worker, 8 client e 24 richieste per corsa. Confronto tra `7137d5c` e `91a7747`, due corse per versione e scenario. Tutte le richieste hanno restituito il codice previsto.
+
+| Eventi iniziali | Carico | p95 dashboard prima → dopo | p95 ingest prima → dopo | Richieste/s prima → dopo | SQLite + WAL dopo |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 500 | Lettura | 366 → 256 ms | — | 53,5 → 59,2 | 0,96 MB |
+| 500 | Scrittura | — | 241 → 208 ms | 62,9 → 65,4 | 2,48 MB |
+| 500 | Misto | 303 → 190 ms | 354 → 295 ms | 49,9 → 66,3 | 1,54 MB |
+| 5.000 | Lettura | 1.998 → 2.200 ms | — | 6,0 → 6,9 | 7,17 MB |
+| 5.000 | Scrittura | — | 722 → 494 ms | 23,1 → 27,5 | 8,66 MB |
+| 5.000 | Misto | 1.848 → 1.375 ms | 487 → 1.082 ms | 10,0 → 14,8 | 8,07 MB |
+
+Misura separata su 5.000 eventi, 3 corse da 24 operazioni in un processo, timing di `BEGIN IMMEDIATE`. Le mediane del p95 per acquisizione transazione e ingest totale sono state rispettivamente <0,01 / 0,93 ms con uno scrittore, 18,94 / 21,43 ms con 4 thread in sola scrittura e 2,81 / 25,51 ms in carico misto. Il costo di acquisizione cresce sotto scritture concorrenti. La latenza mista comprende anche esecuzione concorrente e altri costi applicativi, quindi la misura del lock non spiega da sola il p95 HTTP.
+
+AN-04 è completata funzionalmente per la baseline richiesta. Le due corse per scenario non definiscono una capacità produttiva. Il p95 HTTP a 5.000 eventi in sola lettura e il p95 ingest in carico misto sono saliti. Nessuna raccomandazione di sostituzione dello storage sulla base di questo campione. AN-08 deve ripetere la matrice sull’immagine candidata con retention, firme e carico sostenuto per validare i margini.
