@@ -77,3 +77,9 @@ AN-04. Il [benchmark HTTP](../scripts/benchmark_dashboard.py) riproduce il caric
 Misura separata su 5.000 eventi, 3 corse da 24 operazioni in un processo, timing di `BEGIN IMMEDIATE`. Le mediane del p95 per acquisizione transazione e ingest totale sono state rispettivamente <0,01 / 0,93 ms con uno scrittore, 18,94 / 21,43 ms con 4 thread in sola scrittura e 2,81 / 25,51 ms in carico misto. Il costo di acquisizione cresce sotto scritture concorrenti. La latenza mista comprende anche esecuzione concorrente e altri costi applicativi, quindi la misura del lock non spiega da sola il p95 HTTP.
 
 AN-04 è completata funzionalmente per la baseline richiesta. Le due corse per scenario non definiscono una capacità produttiva. Il p95 HTTP a 5.000 eventi in sola lettura e il p95 ingest in carico misto sono saliti. Nessuna raccomandazione di sostituzione dello storage sulla base di questo campione. AN-08 deve ripetere la matrice sull’immagine candidata con retention, firme e carico sostenuto per validare i margini.
+
+AN-07. La console annuncia i caricamenti espliciti e i fallimenti di aggiornamento in italiano e inglese. Dopo un errore mantiene i dati precedenti e rimuove l’avviso alla prima risposta valida. Lo smoke Chromium forza un HTTP 503 e verifica comparsa e rimozione del messaggio. Rimangono contrasto, zoom e lettore di schermo.
+
+Verifiche della tranche: 500 test superati, 21 saltati per DSN PostgreSQL assente. Ruff, mypy, sintassi JS, build wheel e smoke d’installazione con cinque risposte HTTP 200 superati.
+
+Punto di ripresa: completare l’audit manuale AN-07 e il confronto del tempo al primo caso AN-06. Per AN-08 verificare immagine Docker/Linux e contratto PostgreSQL, quindi ripetere backup/rollback e benchmark sostenuto sull’immagine candidata.

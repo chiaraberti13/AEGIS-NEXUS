@@ -1699,6 +1699,14 @@ setCaseSeeder((payload) => {
     downloadBlob(JSON.stringify(state.dashboard, null, 2), "aegis-dashboard-stats.json", "application/json");
   }
 
+  function showRefreshStatus(key) {
+    const status = $("console-refresh-status");
+    if (status.dataset.i18n === key) return;
+    if (key) status.dataset.i18n = key;
+    else delete status.dataset.i18n;
+    status.textContent = key ? t(key) : "";
+  }
+
   async function refresh({poll = false} = {}) {
     if (!$("operator-gate").hidden) return;
     const view = document.querySelector("[data-view].active")?.dataset.view;
@@ -1708,6 +1716,7 @@ setCaseSeeder((payload) => {
     if (!poll) {
       activeRefresh?.abort();
       olderPageRequest?.abort();
+      showRefreshStatus("refresh.loading");
     }
     const request = new AbortController();
     activeRefresh = request;
@@ -1734,9 +1743,13 @@ setCaseSeeder((payload) => {
         renderFeed("dashboard-feed", latestEvents, 12);
       }
       if (dashboard) renderDashboard(dashboard);
+      showRefreshStatus("");
       if (!poll && view === "dashboard") await loadGeoMap(dashboardParams);
     } catch (error) {
-      if (!request.signal.aborted) console.error("AEGIS refresh failed", error);
+      if (!request.signal.aborted) {
+        showRefreshStatus("refresh.failed");
+        console.error("AEGIS refresh failed", error);
+      }
     } finally {
       if (activeRefresh === request) activeRefresh = null;
     }

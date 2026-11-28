@@ -35,3 +35,7 @@ The maintainer coordinates reports and updates this statement as evidence change
 Choose **Show data** below either timeline or the heatmap to open a keyboard-accessible table. Time intervals use UTC. The heatmap table lists intervals with recorded activity. An empty table reports that no data was observed.
 
 Seleziona **Mostra dati** sotto una delle timeline o sotto la heatmap per aprire la tabella da tastiera. Gli intervalli sono in UTC. La tabella della heatmap elenca gli intervalli con attività registrata. Una tabella vuota segnala che non sono stati osservati dati.
+
+The console announces explicit telemetry loads and refresh failures in a status region. It preserves previously displayed data during a failed refresh.
+
+La console annuncia i caricamenti espliciti della telemetria e gli errori di aggiornamento in una regione di stato. Durante un errore conserva i dati già visualizzati.

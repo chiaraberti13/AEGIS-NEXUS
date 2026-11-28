@@ -122,6 +122,14 @@ function fail(msg) {
     assert.deepEqual(requests.sort(), ["/api/v1/dashboard", "/api/v1/events"]);
     assert.equal(await page.locator("#event-feed tr").count(), 121, "dashboard poll preserves historical rows");
 
+    const dashboardEndpoint = "**/api/v1/dashboard?*";
+    await page.route(dashboardEndpoint, (route) => route.fulfill({status: 503, body: ""}));
+    await page.evaluate(() => window.runConsolePoll());
+    assert.match(await page.locator("#console-refresh-status").textContent(), /Refresh failed/);
+    await page.unroute(dashboardEndpoint);
+    await page.evaluate(() => window.runConsolePoll());
+    assert.equal(await page.locator("#console-refresh-status").textContent(), "");
+
     for (const id of ["timeline-data", "unique-ip-timeline-data", "heatmap-data"]) {
       const details = page.locator("#" + id);
       const summary = details.locator("summary");

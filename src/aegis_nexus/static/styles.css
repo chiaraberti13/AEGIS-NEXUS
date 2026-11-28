@@ -413,3 +413,5 @@ td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;o
 .health-sensor-item strong{font-size:12px;color:var(--text)}
 .health-sensor-item .muted{color:var(--muted);font-size:11px}
 @media (max-width:760px){.health-grid{grid-template-columns:1fr}}
+
+#console-refresh-status:empty { margin: 0; }
