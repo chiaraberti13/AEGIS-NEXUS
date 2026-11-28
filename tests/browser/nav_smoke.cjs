@@ -8,6 +8,7 @@
 // failed fetches against an empty test DB).
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
 
 const baseURL = process.argv[2];
 const VIEWS = [
@@ -120,6 +121,23 @@ function fail(msg) {
     await page.evaluate(() => Promise.all([window.runConsolePoll(), window.runConsolePoll()]));
     assert.deepEqual(requests.sort(), ["/api/v1/dashboard", "/api/v1/events"]);
     assert.equal(await page.locator("#event-feed tr").count(), 121, "dashboard poll preserves historical rows");
+
+    const eventRow = page.locator("#dashboard-feed tr").first();
+    await eventRow.focus();
+    await page.evaluate(() => window.runConsolePoll());
+    assert.equal(await eventRow.evaluate((row) => row === document.activeElement), true);
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Create case from event" }).click();
+    await page.locator("#case-title").fill("Synthetic triage exercise");
+    await page.locator('#case-title').press("Enter");
+    const shareable = page.getByRole("button", { name: "Redacted Markdown report" });
+    const [download] = await Promise.all([page.waitForEvent("download"), shareable.click()]);
+    assert.match(download.suggestedFilename(), /-shareable\.md$/);
+    const markdown = await fs.readFile(await download.path(), "utf8");
+    assert.match(markdown, /Redaction: shareable/);
+    assert.match(markdown, /Synthetic triage exercise/);
+    await page.waitForFunction(() => Number(document.querySelector("#case-evidence-count").textContent) >= 1);
+    assert.doesNotMatch(markdown, /203\.0\.113\.6/);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await lock.click();

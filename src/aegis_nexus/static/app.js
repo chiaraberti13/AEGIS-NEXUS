@@ -1229,6 +1229,7 @@ setCaseSeeder((payload) => {
     $("case-report-json").disabled = !hasCase;
     $("case-report-csv").disabled = !hasCase;
     $("case-report-markdown").disabled = !hasCase;
+    $("case-report-shareable").disabled = !hasCase;
     $("case-delete").disabled = !hasCase || state.selectedCase?.status !== "closed";
     $("case-note").disabled = !hasCase;
     $("case-note-form").querySelector("button").disabled = !hasCase;
@@ -1567,12 +1568,12 @@ setCaseSeeder((payload) => {
     if (report) downloadBlob(JSON.stringify(report, null, 2), "aegis-" + state.selectedCase.id + ".json", "application/json");
   }
 
-  async function downloadCaseReportMarkdown() {
+  async function downloadCaseReportMarkdown(shareable = false) {
     if (!state.selectedCase?.id) return;
     const id = state.selectedCase.id;
     await downloadMarkdownReport(
-      "/api/v1/reports/case/" + encodeURIComponent(id) + ".md",
-      "aegis-" + id + ".md"
+      "/api/v1/reports/case/" + encodeURIComponent(id) + (shareable ? ".md?profile=shareable" : ".md"),
+      "aegis-" + id + (shareable ? "-shareable.md" : ".md")
     );
   }
 
@@ -1671,7 +1672,8 @@ setCaseSeeder((payload) => {
       ]);
       if (request.signal.aborted || dashboardParams.toString() !== currentParams().toString()) return;
       latestEvents = events.items || [];
-      if (!poll || (!showingOlderEvents && !state.eventsLoadingOlder)) {
+      const investigationHasFocus = $("event-feed").contains(document.activeElement);
+      if (!poll || (!showingOlderEvents && !state.eventsLoadingOlder && !investigationHasFocus)) {
         state.events = latestEvents;
         state.eventsCursor = events.next_cursor || null;
         state.eventsHasMore = events.has_more === true;
@@ -1679,7 +1681,9 @@ setCaseSeeder((payload) => {
         renderEventPagination();
         renderFeed("event-feed", state.events);
       }
-      renderFeed("dashboard-feed", latestEvents, 12);
+      if (!poll || !$("dashboard-feed").contains(document.activeElement)) {
+        renderFeed("dashboard-feed", latestEvents, 12);
+      }
       if (dashboard) renderDashboard(dashboard);
       if (!poll && view === "dashboard") await loadGeoMap(dashboardParams);
     } catch (error) {
@@ -1870,7 +1874,8 @@ setCaseSeeder((payload) => {
   $("case-note-form").addEventListener("submit", addCaseNote);
   $("case-report-json").addEventListener("click", downloadCaseReportJSON);
   $("case-report-csv").addEventListener("click", downloadCaseReportCSV);
-  $("case-report-markdown").addEventListener("click", downloadCaseReportMarkdown);
+  $("case-report-markdown").addEventListener("click", () => downloadCaseReportMarkdown());
+  $("case-report-shareable").addEventListener("click", () => downloadCaseReportMarkdown(true));
   $("case-delete").addEventListener("click", deleteSelectedCase);
   $("case-status-filter").addEventListener("change", loadCases);
   let caseSearchTimer;

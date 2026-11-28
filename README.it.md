@@ -18,7 +18,7 @@
 <p align="center"><a href="SECURITY.md">Sicurezza</a> · <a href="docs/THREAT_MODEL.md">Modello di minaccia</a> · <a href="docs/DATA_PROVENANCE.md">Provenienza dei dati</a> · <a href="docs/NETWORK_EVIDENCE.md">Evidenza di rete</a> · <a href="docs/PRIVACY.md">Privacy e retention</a> · <a href="docs/INVESTIGATION.md">Investigazione</a> · <a href="docs/OPERATIONS.md">Operations</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="LICENSE">Licenza</a></p>
 
 > [!IMPORTANT]
-> Esponi i sensori honeypot solo su infrastruttura di tua proprietà o che sei esplicitamente autorizzato a monitorare. L’avvio rapido associa le porte pubblicate all’interfaccia di loopback del tuo computer. Prima di esporre qualcosa su Internet, leggi la documentazione su sicurezza, privacy e isolamento.
+> Esponi i sensori honeypot solo su infrastruttura di tua proprietà o che sei esplicitamente autorizzato a monitorare. La console si associa al loopback. Le porte dei sensori sono pubblicate sulle interfacce dell’host per impostazione predefinita. Prima di esporre qualcosa su Internet, leggi la documentazione su sicurezza, privacy e isolamento.
 
 ---
 
@@ -33,13 +33,13 @@
 - 🛡️ **Blue team / analisti SOC** che vogliono un piccolo laboratorio autonomo per monitorare e investigare.
 - 🔬 **Ricercatori** che studiano il comportamento degli attaccanti.
 
-**Cosa espone la configurazione locale?** Per impostazione predefinita le porte pubblicate sono associate al loopback, i container operano con privilegi ridotti e i decoy emulano le interazioni senza eseguire i comandi raccolti. Tratta i dati acquisiti come sensibili e custodisci la chiave operatore.
+**Cosa espone la configurazione locale?** Con le impostazioni predefinite la console è locale, la raggiungibilità dei sensori dipende da firewall e rete dell’host, i container operano con privilegi ridotti e i decoy emulano le interazioni senza eseguire i comandi raccolti. Tratta i dati acquisiti come sensibili e custodisci la chiave operatore.
 
 👉 **Vuoi solo provarlo?** Vai all'[avvio rapido in 5 minuti](#-avvio-rapido-in-5-minuti). Nuovo con i termini? Vedi [Parole in parole semplici](#-parole-in-parole-semplici).
 
 ## ⏱️ Avvio rapido (in 5 minuti)
 
-Esegue tutto **in locale sul tuo computer**. Ti serve solo [Docker](https://docs.docker.com/get-docker/) installato e in esecuzione.
+I container girano sul tuo computer. Per l’esercizio usa un host isolato o limita le porte dei sensori col firewall. Ti serve solo [Docker](https://docs.docker.com/get-docker/) installato e in esecuzione.
 
 ```bash
 # 1. Scarica il codice
@@ -337,7 +337,8 @@ Gli eventi risultanti compaiono nel Live Feed e diventano disponibili per ricerc
 5. Esamina timeline, credenziali, comandi, payload, alert IDS, IOC, contesto di Threat Intelligence e mapping MITRE/CVE sostenuti da evidenza.
 6. Apri **Relazioni** per ispezionare i collegamenti tra eventi, sessioni, IP, porte, ASN, credenziali, payload, IOC e mapping.
 7. Crea o aggiorna un **Caso**, allega evidenza di evento/sessione e aggiungi note analista.
-8. Esporta report JSON/CSV/Markdown/PDF (con profili di redazione interni/condivisibili).
+8. Per l’esercizio, seleziona un evento generato dalla richiesta web locale, apri **Crea caso da evento**, assegna un titolo e salva. Verifica che il riferimento compaia tra le evidenze.
+9. Scarica **Markdown con dati mascherati**. Il profilo maschera gli IP sorgente e rimuove nomi utente e identità operatore. Controlla note e testo libero prima di condividere. La [guida ai report](docs/REPORTING.md) indica i profili disponibili per ogni formato.
 
 ### Investigazione storica
 
