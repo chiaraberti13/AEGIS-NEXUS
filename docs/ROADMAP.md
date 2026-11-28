@@ -50,3 +50,8 @@ Baseline locale aggiornata (2026-11-28): 498 test superati e 21 saltati con il s
 - AN-06. README IT/EN con percorso dalla telemetria locale al caso. Il nuovo download Markdown usa il profilo condivisibile del server, con nome file esplicito. Lo smoke Chromium attraversa evento sintetico, creazione del caso, collegamento all’evidenza e download redatto. Rimane il confronto dei tempi di completamento con operatori.
 - AN-07. Durante un aggiornamento periodico le righe del feed con focus conservano il focus. Lo smoke verifica anche l’azione da tastiera dopo un refresh. Restano alternative testuali per timeline/heatmap e audit manuale.
 - La revisione delle guide ha corretto la descrizione delle porte: la console si associa al loopback per default, i sensori hanno porte pubblicate sull’host. La raggiungibilità effettiva dipende da firewall e rete.
+
+## Ripresa da `4a3592e`
+
+- AN-07. Timeline eventi, timeline IP unici e heatmap dispongono ora di tabelle apribili da tastiera, con intervalli UTC e intestazioni IT/EN. Lo smoke Chromium verifica apertura e conteggi. Verifica manuale con lettore di schermo, contrasto e zoom ancora da completare.
+- Verifiche locali della tranche: 500 test superati, 21 saltati per DSN PostgreSQL assente. Ruff e mypy superati.

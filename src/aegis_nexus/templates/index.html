@@ -110,6 +110,13 @@
             <div class="panel-tools"><span class="badge">UTC</span><button id="export-stats" class="compact" type="button" data-i18n="report.stats"></button></div>
           </div>
           <svg id="timeline" class="timeline" viewBox="0 0 900 260" role="img" aria-labelledby="timeline-title"></svg>
+          <details id="timeline-data">
+            <summary data-i18n="chart.showData"></summary>
+            <table aria-labelledby="timeline-title">
+              <thead><tr><th scope="col" data-i18n="chart.interval"></th><th scope="col" data-i18n="chart.count"></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </details>
         </article>
 
         <article class="panel">
@@ -156,6 +163,13 @@
             <span class="badge">UTC</span>
           </div>
           <svg id="unique-ip-timeline" class="timeline" viewBox="0 0 900 260" role="img" aria-labelledby="unique-ip-title"></svg>
+          <details id="unique-ip-timeline-data">
+            <summary data-i18n="chart.showData"></summary>
+            <table aria-labelledby="unique-ip-title">
+              <thead><tr><th scope="col" data-i18n="chart.interval"></th><th scope="col" data-i18n="chart.count"></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </details>
         </article>
         <article class="panel">
           <div class="panel-head"><div><span class="eyebrow" data-i18n="panel.sources.eyebrow"></span><h2 data-i18n="panel.sources.title"></h2></div></div>
@@ -180,7 +194,15 @@
         <article class="panel"><div class="panel-head"><h3 data-i18n="chart.ioc"></h3></div><div id="chart-ioc" class="bar-chart"></div></article>
         <article class="panel"><div class="panel-head"><h3 data-i18n="chart.mitre"></h3></div><div id="chart-mitre" class="bar-chart"></div></article>
         <article class="panel"><div class="panel-head"><h3 data-i18n="chart.cve"></h3></div><div id="chart-cve" class="bar-chart"></div></article>
-        <article class="panel heatmap-panel"><div class="panel-head"><h3 data-i18n="chart.heatmap"></h3></div><div id="heatmap" class="heatmap"></div></article>
+        <article class="panel heatmap-panel"><div class="panel-head"><h3 id="heatmap-title" data-i18n="chart.heatmap"></h3></div><div id="heatmap" class="heatmap" aria-hidden="true"></div>
+          <details id="heatmap-data">
+            <summary data-i18n="chart.showData"></summary>
+            <table aria-labelledby="heatmap-title">
+              <thead><tr><th scope="col" data-i18n="chart.interval"></th><th scope="col" data-i18n="chart.count"></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </details>
+        </article>
       </section>
 
       <article class="panel">

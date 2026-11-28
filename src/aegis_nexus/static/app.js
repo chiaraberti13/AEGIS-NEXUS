@@ -398,6 +398,55 @@ setCaseSeeder((payload) => {
     }));
   }
 
+  function renderChartTables() {
+    const dashboard = state.dashboard;
+    if (!dashboard || !chartTables.some((details) => details.open)) return;
+    const locale = state.lang === "it" ? "it-IT" : "en-GB";
+    const dateTime = new Intl.DateTimeFormat(locale, {
+      dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+    });
+    const weekday = new Intl.DateTimeFormat(locale, {weekday: "long", timeZone: "UTC"});
+    const count = new Intl.NumberFormat(locale);
+    const [timelineTable, ipTable, heatmapTable] = chartTables;
+    for (const [details, series] of [
+      [timelineTable, dashboard.timeline],
+      [ipTable, dashboard.unique_source_ip_timeline],
+    ]) {
+      if (!details.open) continue;
+      fillChartTable(details, (series || []).map(({label, value}) => [
+        dateTime.format(new Date(label)), count.format(value),
+      ]));
+    }
+    if (heatmapTable.open) {
+      const rows = (dashboard.heatmap || []).flatMap((values, day) => {
+        // January 1, 2024 is Monday, the first row in the backend matrix.
+        const label = weekday.format(Date.UTC(2024, 0, day + 1));
+        return values.flatMap((value, hour) => value > 0
+          ? [[label + " " + String(hour).padStart(2, "0") + ":00", count.format(value)]]
+          : []);
+      });
+      fillChartTable(heatmapTable, rows);
+    }
+  }
+
+  function fillChartTable(details, items) {
+    const body = details.querySelector("tbody");
+    body.replaceChildren();
+    for (const [interval, value] of items) {
+      const row = body.insertRow();
+      row.insertCell().textContent = interval;
+      row.insertCell().textContent = value;
+    }
+    if (!items.length) {
+      const cell = body.insertRow().insertCell();
+      cell.colSpan = 2;
+      cell.textContent = t("empty.noData");
+    }
+  }
+
+  const chartTables = ["timeline-data", "unique-ip-timeline-data", "heatmap-data"].map($);
+  chartTables.forEach((details) => details.addEventListener("toggle", renderChartTables));
+
   function severityBadge(value) {
     const node = document.createElement("span");
     node.className = "severity " + (value || "info");
@@ -1714,6 +1763,7 @@ setCaseSeeder((payload) => {
     timeline("timeline", dashboard.timeline);
     timeline("unique-ip-timeline", dashboard.unique_source_ip_timeline);
     heat(dashboard.heatmap);
+    renderChartTables();
     bars("chart-source-ip", dashboard.source_ip, {search: true});
     bars("chart-event-type", dashboard.event_type, {filterKey: "event_type"});
     bars("chart-severity", dashboard.severity, {filterKey: "severity"});
@@ -1811,6 +1861,7 @@ setCaseSeeder((payload) => {
     state.lang = state.lang === "it" ? "en" : "it";
     localStorage.setItem("aegis-lang", state.lang);
     i18n();
+    renderChartTables();
     if (!$("operator-gate").hidden) return;
     renderOperatorIdentity(lastOperatorStatus);
     renderCaseList();

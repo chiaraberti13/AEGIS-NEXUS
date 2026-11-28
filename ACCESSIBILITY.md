@@ -29,3 +29,9 @@ Open an [accessibility issue](https://github.com/chiaraberti13/AEGIS-NEXUS/issue
 - Record steps, versions, outcomes and limitations, distinguishing automated and manual checks.
 
 The maintainer coordinates reports and updates this statement as evidence changes. Barriers preventing essential tasks receive priority.
+
+## Chart data tables / Tabelle dei grafici
+
+Choose **Show data** below either timeline or the heatmap to open a keyboard-accessible table. Time intervals use UTC. The heatmap table lists intervals with recorded activity. An empty table reports that no data was observed.
+
+Seleziona **Mostra dati** sotto una delle timeline o sotto la heatmap per aprire la tabella da tastiera. Gli intervalli sono in UTC. La tabella della heatmap elenca gli intervalli con attività registrata. Una tabella vuota segnala che non sono stati osservati dati.

@@ -122,6 +122,18 @@ function fail(msg) {
     assert.deepEqual(requests.sort(), ["/api/v1/dashboard", "/api/v1/events"]);
     assert.equal(await page.locator("#event-feed tr").count(), 121, "dashboard poll preserves historical rows");
 
+    for (const id of ["timeline-data", "unique-ip-timeline-data", "heatmap-data"]) {
+      const details = page.locator("#" + id);
+      const summary = details.locator("summary");
+      assert.equal(await summary.textContent(), "Show data");
+      await summary.focus();
+      await page.keyboard.press("Enter");
+      const table = details.getByRole("table");
+      await table.getByRole("columnheader", { name: "Interval (UTC)" }).waitFor();
+      await table.locator("tbody tr td:nth-child(2)").first().waitFor();
+      assert.ok(Number(await table.locator("tbody tr td:nth-child(2)").first().textContent()) > 0);
+    }
+
     const eventRow = page.locator("#dashboard-feed tr").first();
     await eventRow.focus();
     await page.evaluate(() => window.runConsolePoll());
