@@ -144,7 +144,14 @@
           </svg>
           <p class="panel-note" data-i18n="map.attributionCaveat"></p>
           <p class="panel-note" data-i18n="map.limit"></p>
-          <table id="map-table" class="visually-hidden">
+          <!-- Screen-reader data-table equivalent of the map. Wrapped in a
+               visually-hidden *block*: a bare visually-hidden <table> keeps its
+               content's intrinsic width (table/caption layout ignores width:1px),
+               which leaked ~75px of horizontal page scroll at 320 px CSS width
+               and broke WCAG 2.2 reflow. A block wrapper clips it to 1 px while
+               the full table stays in the DOM for assistive technology. -->
+          <div class="visually-hidden">
+          <table id="map-table">
             <caption data-i18n="map.tableCaption"></caption>
             <thead><tr>
               <th data-i18n="map.col.country"></th>
@@ -154,6 +161,7 @@
             </tr></thead>
             <tbody id="map-table-body"></tbody>
           </table>
+          </div>
         </article>
       </section>
 
