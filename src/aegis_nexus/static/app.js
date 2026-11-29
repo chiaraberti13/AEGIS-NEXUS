@@ -212,7 +212,11 @@ setCaseSeeder((payload) => {
       node.classList.toggle("active", node.dataset.view === name);
     });
     document.querySelectorAll("[data-view-target]").forEach((node) => {
-      node.classList.toggle("active", node.dataset.viewTarget === name);
+      const isActive = node.dataset.viewTarget === name;
+      node.classList.toggle("active", isActive);
+      // Expose the current view to assistive technology, not by colour alone.
+      if (isActive) node.setAttribute("aria-current", "page");
+      else node.removeAttribute("aria-current");
     });
   }
 
@@ -1690,6 +1694,29 @@ setCaseSeeder((payload) => {
     $("global-search").value = "";
     updateFilterCount();
     refresh();
+  });
+
+  // Keep keyboard focus inside the operator gate while it is open: it is a
+  // modal dialog (role="dialog" aria-modal), so Tab/Shift+Tab must cycle within
+  // it instead of reaching the console behind the overlay.
+  $("operator-gate").addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const gate = $("operator-gate");
+    if (gate.hidden) return;
+    const focusable = [...gate.querySelectorAll(
+      'input, button, [tabindex]:not([tabindex="-1"])',
+    )].filter((node) => !node.hidden && node.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || !gate.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
   });
 
   $("operator-form").addEventListener("submit", async (event) => {

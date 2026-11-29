@@ -7,11 +7,11 @@
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-<div id="operator-gate" class="operator-gate" hidden>
+<div id="operator-gate" class="operator-gate" hidden role="dialog" aria-modal="true" aria-labelledby="operator-title">
   <form id="operator-form" class="operator-card" autocomplete="off">
-    <span class="brand-mark auth-mark">A</span>
+    <span class="brand-mark auth-mark" aria-hidden="true">A</span>
     <p class="eyebrow">AEGIS-NEXUS</p>
-    <h1 data-i18n="auth.title"></h1>
+    <h1 id="operator-title" data-i18n="auth.title"></h1>
     <p class="muted" data-i18n="auth.subtitle"></p>
     <input id="operator-key" type="password" data-i18n-placeholder="auth.placeholder" autocomplete="current-password">
     <button class="compact auth-submit" type="submit" data-i18n="auth.submit"></button>
