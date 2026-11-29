@@ -47,12 +47,24 @@ def enable_wal(conn: sqlite3.Connection, timeout_seconds: float = 5.0) -> None:
     while True:
         try:
             conn.execute("PRAGMA journal_mode=WAL")
-            return
+            break
         except sqlite3.OperationalError as exc:
             message = str(exc).lower()
             if ("locked" not in message and "busy" not in message) or time.monotonic() >= deadline:
                 raise
             time.sleep(0.05)
+    # synchronous=NORMAL is the recommended companion to WAL: it keeps the
+    # database integrity guarantee (no corruption on an application crash or a
+    # power loss) but drops the per-commit fsync that FULL (SQLite's default)
+    # performs, which dominates ingest latency. The only relaxation is that a
+    # power loss or OS crash may lose the most recently committed
+    # transaction(s) not yet checkpointed; each AEGIS write (event row + its
+    # hash-chain head update) commits atomically, so a lost tail transaction
+    # removes a whole event, never a half-chained one, and the chain stays
+    # valid. Dropping the newest telemetry on hard power loss is an acceptable,
+    # already-modelled form of evidence loss for a honeypot collector. It is a
+    # per-connection pragma, so it is set on every connection here.
+    conn.execute("PRAGMA synchronous=NORMAL")
 
 
 def _execute_statements(conn: sqlite3.Connection, script: str) -> None:
