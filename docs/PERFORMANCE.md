@@ -87,13 +87,21 @@ are decoded for *every* row on *every* dashboard call, because the rich
 aggregations (credentials, commands, MITRE techniques, CVEs, IOCs) live inside
 those blobs rather than in materialised columns.
 
-Candidate remediations, in increasing effort (tracked as follow-ups, not yet
-implemented — see roadmap): (a) a short-TTL cached dashboard payload, since the
-view refreshes far more often than the data changes; (b) incremental rollups
-maintained on ingest for the blob-derived aggregations; (c) pushing the
-column-backed aggregations (severity, country, service, protocol) into SQL.
-Indexing is **not** the lever here — `idx_events_ts` already serves the window
-predicate; the cost is per-row Python decoding, not the row scan.
+**Applied first step:** the dashboard now decodes only the three blob columns
+it actually reads (`observed`, `derived`, `collector`) via
+`_decode_analytics_row`, skipping `enrichment` and `hypotheses`
+(`hypotheses_in_analytics` is False, and country/asn/lat/lon come from
+materialised columns). Output is byte-for-byte identical. On 10 000 events with
+production-shaped enrichment/hypotheses blobs the dashboard p50 drops ~8 %
+(473→435 ms) and p95 ~37 % (823→516 ms); with empty blobs the gain is ~3 %.
+
+Further remediations, in increasing effort (tracked as AN-09, not yet
+implemented): (a) a short-TTL cached dashboard payload, since the view refreshes
+far more often than the data changes; (b) incremental rollups maintained on
+ingest for the blob-derived aggregations. Indexing is **not** the lever here —
+`idx_events_ts` already serves the window predicate; the residual cost is
+per-row Python decoding of the two blobs the aggregations genuinely need, not
+the row scan.
 
 ### SQLite write contention (concurrent writers, one database)
 
@@ -129,8 +137,10 @@ event. Still single-digit-millisecond median end to end.
 1. **Ingest** — sub-ms median, write-bound at ~600–950 ev/s single-process.
    `synchronous=NORMAL` applied (+71 % throughput, no integrity cost).
 2. **Dashboard** — the real scaling bottleneck: O(events in window) Python-side
-   JSON decoding, ~0.4–0.9 s at 10 k–50 k events. Remediation is caching /
-   rollups, not indexing. Tracked as follow-up.
+   JSON decoding, ~0.4–0.9 s at 10 k–50 k events. First step applied (decode
+   only the blobs the analytics read: p50 −8 %, p95 −37 % on populated blobs,
+   identical output); caching / rollups tracked as AN-09. Indexing is not the
+   lever.
 3. **Concurrency** — writes serialise; more writers add tail latency, not
    throughput. A different storage backend is justified only by a real
    concurrent-write requirement.
