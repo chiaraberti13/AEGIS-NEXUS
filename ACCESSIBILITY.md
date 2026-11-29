@@ -10,6 +10,8 @@ The Playwright navigation smoke test covers keyboard focus, lock and unlock, the
 
 The attack-origins map provides a keyboard-reachable, screen-reader data-table equivalent of its points (country, event count, sessions, GeoIP accuracy) so its information is not conveyed by position or colour alone; point severity is encoded by both colour and size, the live-update control is a labelled toggle, and the pulse animation is gated behind `prefers-reduced-motion`.
 
+An additional focused browser check (`tests/browser/a11y_keyboard_smoke.cjs`) guards that the search box, time-window selector, language toggle and navigation items stay in the tab order, that activating a navigation item sets `aria-current="page"`, and that the operator sign-in dialog keeps keyboard focus trapped within the overlay. Broader viewport, zoom, contrast and screen-reader review remains tracked (roadmap AN-07).
+
 Accessibility is an ongoing objective. Automated checks do not replace manual assessment with assistive technology. This statement does not certify WCAG conformance. Lack of reported issues does not establish the absence of barriers.
 
 ## Environments and limitations
