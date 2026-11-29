@@ -235,6 +235,31 @@ class AnalyticsStoreMixin:
         counts = Counter(str(event.get(field)) for event in events if event.get(field) not in (None, ""))
         return [{"label": label, "value": value} for label, value in counts.most_common(n)]
 
+    @staticmethod
+    def _decode_analytics_row(row: Any) -> dict[str, Any]:
+        """Decode a row for the dashboard, skipping blobs the analytics never read.
+
+        The full ``Store._decode`` deserialises all five JSON blob columns, but
+        the dashboard only touches ``observed``, ``derived`` and ``collector``
+        (country/asn/lat/lon come from materialised columns, and
+        ``hypotheses_in_analytics`` is False). Decoding ``enrichment`` and
+        ``hypotheses`` per row is pure overhead here — and JSON decoding is the
+        dominant dashboard cost at scale (see docs/PERFORMANCE.md). Skipping the
+        two unused blobs leaves the dashboard output identical. The credential
+        password is still stripped, preserving the invariant that the secret
+        never leaves the storage layer.
+        """
+        data = dict(row)
+        for field in ("observed", "derived", "collector"):
+            raw = data.get(field)
+            data[field] = json.loads(raw) if isinstance(raw, str) and raw else {}
+        observed = data["observed"]
+        if isinstance(observed, dict):
+            credential = observed.get("credential")
+            if isinstance(credential, dict):
+                credential.pop("password", None)
+        return data
+
     def dashboard(
         self,
         hours: int = 24,
@@ -271,7 +296,7 @@ class AnalyticsStoreMixin:
         truncated = len(rows) > self.analytics_max_events
         if truncated:
             rows = rows[:self.analytics_max_events]
-        events = [self._decode(row) for row in reversed(rows)]
+        events = [self._decode_analytics_row(row) for row in reversed(rows)]
         if not include_simulation:
             events = [event for event in events if event["derived"].get("data_mode") != "simulation"]
 
