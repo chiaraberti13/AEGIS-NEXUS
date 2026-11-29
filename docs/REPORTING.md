@@ -51,7 +51,7 @@ detection structure and evidence-backed MITRE/IOC context. It is **not** full
 anonymization: free-text analyst fields and attacker-embedded identifiers inside
 commands/payloads are left intact for review. Markdown and PDF carry a visible
 privacy notice, and their export audit entry records the chosen profile. The
-notice follows the requested `?lang=it` or `?lang=en` in all three formats.
+notice follows the requested `?lang=it` or `?lang=en` in all three formats. In the case editor, **Redacted Markdown report** requests the shareable profile and adds `-shareable.md` to the filename.
 
 ### Safe PDF export
 
@@ -133,7 +133,7 @@ dell'analista e gli identificatori inseriti dall'attaccante dentro
 comandi e payload restano intatti e vanno rivisti prima della condivisione.
 Markdown e PDF mostrano un avviso e registrano il profilo scelto nel registro
 di audit. In tutti e tre i formati l'avviso segue la lingua richiesta con
-`?lang=it` o `?lang=en`.
+`?lang=it` o `?lang=en`. Nell’editor dei casi, **Markdown con dati mascherati** usa il profilo condivisibile e aggiunge `-shareable.md` al nome del file.
 
 ### Export PDF sicuro
 

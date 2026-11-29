@@ -71,6 +71,16 @@ The authenticated identity is reported by `GET /api/v1/operator/status` (as `ope
 
 Alert-lifecycle changes, case changes, exports and PCAP/artifact access are recorded in an append-only audit log attributed to the authenticated operator identity and the request source IP. Rows are immutable (a `BEFORE UPDATE` trigger rejects edits) and read back via `GET /api/v1/audit` (filters: `operator`, `action`, `target_type`, `target_id`, `limit`). Retention is bounded by `AEGIS_AUDIT_LOG_RETENTION_DAYS` (default 365) and `AEGIS_AUDIT_LOG_MAX_ROWS` (default 1000000), with oldest-first pruning logged as evidence loss. See [`AUDIT_LOG.md`](AUDIT_LOG.md).
 
+### Local performance baseline
+
+Run from the repository root after installing the project dependencies.
+
+```bash
+PYTHONPATH=src python scripts/benchmark_dashboard.py --volumes 500 5000 --requests 24 --clients 8 --repeats 2
+```
+
+The benchmark starts two Gunicorn workers with four threads each on loopback. It uses a disposable SQLite fixture for each run and generates credentials in memory. It measures dashboard-only, ingestion-only and mixed traffic separately. Each JSON line reports the median of per-run p95 latencies, throughput and SQLite file plus WAL size. Compare checkouts on the same machine. This local workload is a diagnostic baseline and excludes TLS, sensor transport and production traffic.
+
 ### Rate limits and analytics bounds
 
 Application-level request limits protect sensor ingestion and operator APIs, but they are per process. For an Internet-facing deployment, keep an independent firewall/reverse-proxy rate limit as well.
@@ -225,6 +235,16 @@ L'identità autenticata è riportata da `GET /api/v1/operator/status` (come `ope
 #### Registro di audit dell'operatore
 
 I cambi di ciclo di vita degli alert, le modifiche ai casi, gli export e gli accessi a PCAP/artifact sono registrati in un registro di audit in sola aggiunta, attribuito all'identità operatore autenticata e all'IP sorgente della richiesta. Le righe sono immutabili (un trigger `BEFORE UPDATE` rifiuta le modifiche) e si rileggono via `GET /api/v1/audit` (filtri: `operator`, `action`, `target_type`, `target_id`, `limit`). La retention è limitata da `AEGIS_AUDIT_LOG_RETENTION_DAYS` (default 365) e `AEGIS_AUDIT_LOG_MAX_ROWS` (default 1000000), con potatura dei più vecchi registrata come perdita di evidenza. Vedi [`AUDIT_LOG.md`](AUDIT_LOG.md).
+
+### Misure locali delle prestazioni
+
+Esegui dalla radice del repository dopo aver installato le dipendenze.
+
+```bash
+PYTHONPATH=src python scripts/benchmark_dashboard.py --volumes 500 5000 --requests 24 --clients 8 --repeats 2
+```
+
+Il benchmark avvia su loopback due worker Gunicorn con quattro thread ciascuno. Per ogni corsa usa un database SQLite temporaneo e credenziali generate in memoria. Misura separatamente traffico dashboard, ingestione e carico misto. Ogni riga JSON riporta la mediana dei p95 per corsa, il throughput e la dimensione del database SQLite con il WAL. Confronta i checkout sulla stessa macchina. Questa misura diagnostica esclude TLS, trasporto dei sensori e traffico di produzione.
 
 ### Rate limit e limiti analitici
 

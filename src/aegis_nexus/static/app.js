@@ -45,6 +45,11 @@ setCaseSeeder((payload) => {
 });
 
   let lastOperatorStatus = null;
+  let focusBeforeOperatorGate = null;
+  let activeRefresh = null;
+  let olderPageRequest = null;
+  let showingOlderEvents = false;
+  let latestEvents = [];
 
   function renderOperatorIdentity(status) {
     lastOperatorStatus = status;
@@ -66,16 +71,42 @@ setCaseSeeder((payload) => {
   }
 
   function showOperatorGate(invalid = false) {
-    $("operator-gate").hidden = false;
+    activeRefresh?.abort();
+    olderPageRequest?.abort();
+    const gate = $("operator-gate");
+    const opening = gate.hidden;
+    if (opening) focusBeforeOperatorGate = document.activeElement;
+    gate.hidden = false;
+    $("console-shell").inert = true;
     $("operator-error").hidden = !invalid;
+    const key = $("operator-key");
+    if (invalid) {
+      key.setAttribute("aria-invalid", "true");
+      key.setAttribute("aria-describedby", "operator-error");
+    } else {
+      key.removeAttribute("aria-invalid");
+      key.removeAttribute("aria-describedby");
+    }
     renderOperatorIdentity(null);
-    window.setTimeout(() => $("operator-key").focus(), 0);
+    if (opening || invalid) key.focus();
   }
 
   function hideOperatorGate() {
+    const wasOpen = !$("operator-gate").hidden;
     $("operator-gate").hidden = true;
+    $("console-shell").inert = false;
     $("operator-error").hidden = true;
-    $("operator-key").value = "";
+    const key = $("operator-key");
+    key.value = "";
+    key.removeAttribute("aria-invalid");
+    key.removeAttribute("aria-describedby");
+    if (wasOpen) {
+      const shell = $("console-shell");
+      const target = focusBeforeOperatorGate;
+      if (shell.contains(target)) target.focus();
+      if (!shell.contains(document.activeElement)) $("console-main").focus();
+      focusBeforeOperatorGate = null;
+    }
   }
 
   function i18n() {
@@ -92,7 +123,10 @@ setCaseSeeder((payload) => {
     document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
       node.setAttribute("aria-label", t(node.dataset.i18nAria));
     });
-    $("lang-toggle").textContent = state.lang === "it" ? "EN" : "IT";
+    document.querySelectorAll("[data-lang-toggle]").forEach((button) => {
+      button.textContent = state.lang === "it" ? "EN" : "IT";
+      button.setAttribute("aria-label", t("language.switch"));
+    });
     refreshFilterLabels();
     if (state.dashboard?.analysis?.truncated) {
       $("analytics-warning").textContent = t("analytics.truncated").replace("{limit}", String(state.dashboard.analysis.event_limit));
@@ -212,7 +246,10 @@ setCaseSeeder((payload) => {
       node.classList.toggle("active", node.dataset.view === name);
     });
     document.querySelectorAll("[data-view-target]").forEach((node) => {
-      node.classList.toggle("active", node.dataset.viewTarget === name);
+      const current = node.dataset.viewTarget === name;
+      node.classList.toggle("active", current);
+      if (current) node.setAttribute("aria-current", "page");
+      else node.removeAttribute("aria-current");
     });
   }
 
@@ -361,6 +398,55 @@ setCaseSeeder((payload) => {
     }));
   }
 
+  function renderChartTables() {
+    const dashboard = state.dashboard;
+    if (!dashboard || !chartTables.some((details) => details.open)) return;
+    const locale = state.lang === "it" ? "it-IT" : "en-GB";
+    const dateTime = new Intl.DateTimeFormat(locale, {
+      dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+    });
+    const weekday = new Intl.DateTimeFormat(locale, {weekday: "long", timeZone: "UTC"});
+    const count = new Intl.NumberFormat(locale);
+    const [timelineTable, ipTable, heatmapTable] = chartTables;
+    for (const [details, series] of [
+      [timelineTable, dashboard.timeline],
+      [ipTable, dashboard.unique_source_ip_timeline],
+    ]) {
+      if (!details.open) continue;
+      fillChartTable(details, (series || []).map(({label, value}) => [
+        dateTime.format(new Date(label)), count.format(value),
+      ]));
+    }
+    if (heatmapTable.open) {
+      const rows = (dashboard.heatmap || []).flatMap((values, day) => {
+        // January 1, 2024 is Monday, the first row in the backend matrix.
+        const label = weekday.format(Date.UTC(2024, 0, day + 1));
+        return values.flatMap((value, hour) => value > 0
+          ? [[label + " " + String(hour).padStart(2, "0") + ":00", count.format(value)]]
+          : []);
+      });
+      fillChartTable(heatmapTable, rows);
+    }
+  }
+
+  function fillChartTable(details, items) {
+    const body = details.querySelector("tbody");
+    body.replaceChildren();
+    for (const [interval, value] of items) {
+      const row = body.insertRow();
+      row.insertCell().textContent = interval;
+      row.insertCell().textContent = value;
+    }
+    if (!items.length) {
+      const cell = body.insertRow().insertCell();
+      cell.colSpan = 2;
+      cell.textContent = t("empty.noData");
+    }
+  }
+
+  const chartTables = ["timeline-data", "unique-ip-timeline-data", "heatmap-data"].map($);
+  chartTables.forEach((details) => details.addEventListener("toggle", renderChartTables));
+
   function severityBadge(value) {
     const node = document.createElement("span");
     node.className = "severity " + (value || "info");
@@ -385,14 +471,16 @@ setCaseSeeder((payload) => {
 
   async function loadOlderEvents() {
     if (state.eventsLoadingOlder || !state.eventsHasMore || !state.eventsCursor) return;
+    const request = new AbortController();
+    olderPageRequest = request;
     const requestCursor = state.eventsCursor;
     state.eventsLoadingOlder = true;
     renderEventPagination();
     const params = feedParams();
     params.set("cursor", requestCursor);
     try {
-      const page = await getJSON("/api/v1/events?" + params.toString());
-      if (state.eventsCursor !== requestCursor) return;
+      const page = await getJSON("/api/v1/events?" + params.toString(), {signal: request.signal});
+      if (request.signal.aborted) return;
       const known = new Set(state.events.map((item) => item.id));
       (page.items || []).forEach((item) => {
         if (!known.has(item.id)) {
@@ -402,11 +490,14 @@ setCaseSeeder((payload) => {
       });
       state.eventsCursor = page.next_cursor || null;
       state.eventsHasMore = page.has_more === true;
+      showingOlderEvents = true;
       renderFeed("event-feed", state.events, state.events.length || 120);
     } catch (error) {
+      if (request.signal.aborted) return;
       console.error("AEGIS historical feed pagination failed", error);
       await refresh();
     } finally {
+      olderPageRequest = null;
       state.eventsLoadingOlder = false;
       renderEventPagination();
     }
@@ -1115,8 +1206,8 @@ setCaseSeeder((payload) => {
     $("detail-derived").textContent = pretty(event.derived);
     $("detail-hypotheses").textContent = pretty(event.hypotheses);
     $("detail-collector").textContent = pretty(event.collector);
-    renderFeed("event-feed", state.events);
-    renderFeed("dashboard-feed", state.events, 12);
+    renderFeed("event-feed", state.events, state.events.length || 120);
+    renderFeed("dashboard-feed", latestEvents, 12);
 
     const ip = event.source_ip;
     const sessionId = event.session_id;
@@ -1187,6 +1278,7 @@ setCaseSeeder((payload) => {
     $("case-report-json").disabled = !hasCase;
     $("case-report-csv").disabled = !hasCase;
     $("case-report-markdown").disabled = !hasCase;
+    $("case-report-shareable").disabled = !hasCase;
     $("case-delete").disabled = !hasCase || state.selectedCase?.status !== "closed";
     $("case-note").disabled = !hasCase;
     $("case-note-form").querySelector("button").disabled = !hasCase;
@@ -1525,12 +1617,12 @@ setCaseSeeder((payload) => {
     if (report) downloadBlob(JSON.stringify(report, null, 2), "aegis-" + state.selectedCase.id + ".json", "application/json");
   }
 
-  async function downloadCaseReportMarkdown() {
+  async function downloadCaseReportMarkdown(shareable = false) {
     if (!state.selectedCase?.id) return;
     const id = state.selectedCase.id;
     await downloadMarkdownReport(
-      "/api/v1/reports/case/" + encodeURIComponent(id) + ".md",
-      "aegis-" + id + ".md"
+      "/api/v1/reports/case/" + encodeURIComponent(id) + (shareable ? ".md?profile=shareable" : ".md"),
+      "aegis-" + id + (shareable ? "-shareable.md" : ".md")
     );
   }
 
@@ -1607,67 +1699,111 @@ setCaseSeeder((payload) => {
     downloadBlob(JSON.stringify(state.dashboard, null, 2), "aegis-dashboard-stats.json", "application/json");
   }
 
-  async function refresh() {
+  function showRefreshStatus(key) {
+    const status = $("console-refresh-status");
+    if (status.dataset.i18n === key) return;
+    if (key) status.dataset.i18n = key;
+    else delete status.dataset.i18n;
+    status.textContent = key ? t(key) : "";
+  }
+
+  async function refresh({poll = false} = {}) {
+    if (!$("operator-gate").hidden) return;
+    const view = document.querySelector("[data-view].active")?.dataset.view;
+    const loadDashboard = !poll || view === "dashboard";
+    const preserveHistory = showingOlderEvents || state.eventsLoadingOlder;
+    if (poll && (activeRefresh || (!loadDashboard && (view !== "investigate" || preserveHistory)))) return;
+    if (!poll) {
+      activeRefresh?.abort();
+      olderPageRequest?.abort();
+      showRefreshStatus("refresh.loading");
+    }
+    const request = new AbortController();
+    activeRefresh = request;
+    const options = {signal: request.signal};
     const dashboardParams = currentParams();
     const eventsParams = feedParams();
     try {
       const [dashboard, events] = await Promise.all([
-        getJSON("/api/v1/dashboard?" + dashboardParams.toString()),
-        getJSON("/api/v1/events?" + eventsParams.toString()),
+        loadDashboard ? getJSON("/api/v1/dashboard?" + dashboardParams.toString(), options) : null,
+        getJSON("/api/v1/events?" + eventsParams.toString(), options),
       ]);
-      state.dashboard = dashboard;
-      state.events = events.items || [];
-      state.eventsCursor = events.next_cursor || null;
-      state.eventsHasMore = events.has_more === true;
-      state.eventsLoadingOlder = false;
-      renderEventPagination();
-      $("kpi-events").textContent = String(dashboard.totals.events);
-      $("kpi-ips").textContent = String(dashboard.totals.unique_source_ip);
-      $("kpi-sessions").textContent = String(dashboard.totals.sessions);
-      $("kpi-critical").textContent = String(dashboard.totals.critical);
-      const quality = dashboard.data_quality || {};
-      $("quality-lossy").textContent = String(quality.events_with_lossy_normalization || 0);
-      $("quality-truncated").textContent = String(quality.events_with_truncation || 0);
-      $("quality-sensor-truncated").textContent = String(quality.events_with_sensor_truncation || 0);
-      $("quality-sensor-rejected").textContent = String(quality.events_with_sensor_rejection || 0);
-      $("quality-redacted").textContent = String(quality.events_with_credential_redaction || 0);
-      $("quality-dropped-keys").textContent = String(quality.dropped_keys || 0);
-      const analyticsWarning = $("analytics-warning");
-      analyticsWarning.hidden = !dashboard.analysis?.truncated;
-      if (dashboard.analysis?.truncated) {
-        analyticsWarning.textContent = t("analytics.truncated").replace("{limit}", String(dashboard.analysis.event_limit));
+      if (request.signal.aborted || dashboardParams.toString() !== currentParams().toString()) return;
+      latestEvents = events.items || [];
+      const investigationHasFocus = $("event-feed").contains(document.activeElement);
+      if (!poll || (!showingOlderEvents && !state.eventsLoadingOlder && !investigationHasFocus)) {
+        state.events = latestEvents;
+        state.eventsCursor = events.next_cursor || null;
+        state.eventsHasMore = events.has_more === true;
+        showingOlderEvents = false;
+        renderEventPagination();
+        renderFeed("event-feed", state.events);
       }
-      timeline("timeline", dashboard.timeline);
-      timeline("unique-ip-timeline", dashboard.unique_source_ip_timeline);
-      await loadGeoMap(dashboardParams);
-      heat(dashboard.heatmap);
-      bars("chart-source-ip", dashboard.source_ip, {search: true});
-      bars("chart-event-type", dashboard.event_type, {filterKey: "event_type"});
-      bars("chart-severity", dashboard.severity, {filterKey: "severity"});
-      bars("chart-country", dashboard.country, {filterKey: "country"});
-      bars("chart-asn", dashboard.asn, {filterKey: "asn"});
-      bars("chart-port", dashboard.destination_port, {filterKey: "destination_port"});
-      bars("chart-protocol", dashboard.protocol, {filterKey: "protocol"});
-      bars("chart-honeypot", dashboard.honeypot, {filterKey: "honeypot"});
-      bars("chart-service", dashboard.service, {filterKey: "service"});
-      bars("chart-credentials", dashboard.credentials, {search: true});
-      bars("chart-credential-secrets", dashboard.credential_secret_fingerprints, {search: true});
-      bars("chart-commands", dashboard.commands, {search: true});
-      bars("chart-payloads", dashboard.payloads, {search: true});
-      bars("chart-ids", dashboard.ids_alerts, {search: true});
-      bars("chart-ioc", dashboard.iocs, {search: true});
-      bars("chart-mitre", dashboard.mitre, {search: true});
-      bars("chart-cve", dashboard.cves, {search: true});
-      renderFeed("event-feed", state.events);
-      renderFeed("dashboard-feed", state.events, 12);
+      if (!poll || !$("dashboard-feed").contains(document.activeElement)) {
+        renderFeed("dashboard-feed", latestEvents, 12);
+      }
+      if (dashboard) renderDashboard(dashboard);
+      showRefreshStatus("");
+      if (!poll && view === "dashboard") await loadGeoMap(dashboardParams);
     } catch (error) {
-      console.error("AEGIS refresh failed", error);
+      if (!request.signal.aborted) {
+        showRefreshStatus("refresh.failed");
+        console.error("AEGIS refresh failed", error);
+      }
+    } finally {
+      if (activeRefresh === request) activeRefresh = null;
     }
+  }
+
+  function renderDashboard(dashboard) {
+    state.dashboard = dashboard;
+    $("kpi-events").textContent = String(dashboard.totals.events);
+    $("kpi-ips").textContent = String(dashboard.totals.unique_source_ip);
+    $("kpi-sessions").textContent = String(dashboard.totals.sessions);
+    $("kpi-critical").textContent = String(dashboard.totals.critical);
+    const quality = dashboard.data_quality || {};
+    $("quality-lossy").textContent = String(quality.events_with_lossy_normalization || 0);
+    $("quality-truncated").textContent = String(quality.events_with_truncation || 0);
+    $("quality-sensor-truncated").textContent = String(quality.events_with_sensor_truncation || 0);
+    $("quality-sensor-rejected").textContent = String(quality.events_with_sensor_rejection || 0);
+    $("quality-redacted").textContent = String(quality.events_with_credential_redaction || 0);
+    $("quality-dropped-keys").textContent = String(quality.dropped_keys || 0);
+    const analyticsWarning = $("analytics-warning");
+    analyticsWarning.hidden = !dashboard.analysis?.truncated;
+    if (dashboard.analysis?.truncated) {
+      analyticsWarning.textContent = t("analytics.truncated").replace("{limit}", String(dashboard.analysis.event_limit));
+    }
+    timeline("timeline", dashboard.timeline);
+    timeline("unique-ip-timeline", dashboard.unique_source_ip_timeline);
+    heat(dashboard.heatmap);
+    renderChartTables();
+    bars("chart-source-ip", dashboard.source_ip, {search: true});
+    bars("chart-event-type", dashboard.event_type, {filterKey: "event_type"});
+    bars("chart-severity", dashboard.severity, {filterKey: "severity"});
+    bars("chart-country", dashboard.country, {filterKey: "country"});
+    bars("chart-asn", dashboard.asn, {filterKey: "asn"});
+    bars("chart-port", dashboard.destination_port, {filterKey: "destination_port"});
+    bars("chart-protocol", dashboard.protocol, {filterKey: "protocol"});
+    bars("chart-honeypot", dashboard.honeypot, {filterKey: "honeypot"});
+    bars("chart-service", dashboard.service, {filterKey: "service"});
+    bars("chart-credentials", dashboard.credentials, {search: true});
+    bars("chart-credential-secrets", dashboard.credential_secret_fingerprints, {search: true});
+    bars("chart-commands", dashboard.commands, {search: true});
+    bars("chart-payloads", dashboard.payloads, {search: true});
+    bars("chart-ids", dashboard.ids_alerts, {search: true});
+    bars("chart-ioc", dashboard.iocs, {search: true});
+    bars("chart-mitre", dashboard.mitre, {search: true});
+    bars("chart-cve", dashboard.cves, {search: true});
   }
 
   document.querySelectorAll("[data-view-target]").forEach((button) => {
     button.addEventListener("click", () => {
       showView(button.dataset.viewTarget);
+      if (button.dataset.viewTarget === "dashboard") {
+        refresh({poll: true});
+        loadGeoMap();
+      }
+      if (button.dataset.viewTarget === "investigate") refresh({poll: true});
       if (button.dataset.viewTarget === "cases") loadCases();
       if (button.dataset.viewTarget === "alerts") loadAlerts();
       if (button.dataset.viewTarget === "iocs") loadIocs();
@@ -1721,10 +1857,25 @@ setCaseSeeder((payload) => {
     showOperatorGate(false);
   });
 
-  $("lang-toggle").addEventListener("click", async () => {
+  $("operator-gate").addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const first = $("operator-key");
+    const last = $("operator-gate").querySelector("[data-lang-toggle]");
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  async function toggleLanguage() {
     state.lang = state.lang === "it" ? "en" : "it";
     localStorage.setItem("aegis-lang", state.lang);
     i18n();
+    renderChartTables();
+    if (!$("operator-gate").hidden) return;
     renderOperatorIdentity(lastOperatorStatus);
     renderCaseList();
     renderAlertList();
@@ -1734,6 +1885,10 @@ setCaseSeeder((payload) => {
     if (state.selectedAlert) renderAlertDetail(state.selectedAlert);
     if (state.selectedCase) renderCaseDetail(state.selectedCase);
     if (state.selected) await selectEvent(state.selected, false);
+  }
+
+  document.querySelectorAll("[data-lang-toggle]").forEach((button) => {
+    button.addEventListener("click", toggleLanguage);
   });
 
   $("window").addEventListener("change", async () => {
@@ -1783,7 +1938,8 @@ setCaseSeeder((payload) => {
   $("case-note-form").addEventListener("submit", addCaseNote);
   $("case-report-json").addEventListener("click", downloadCaseReportJSON);
   $("case-report-csv").addEventListener("click", downloadCaseReportCSV);
-  $("case-report-markdown").addEventListener("click", downloadCaseReportMarkdown);
+  $("case-report-markdown").addEventListener("click", () => downloadCaseReportMarkdown());
+  $("case-report-shareable").addEventListener("click", () => downloadCaseReportMarkdown(true));
   $("case-delete").addEventListener("click", deleteSelectedCase);
   $("case-status-filter").addEventListener("change", loadCases);
   let caseSearchTimer;
@@ -1845,7 +2001,7 @@ setCaseSeeder((payload) => {
 
   bootstrap();
   window.setInterval(() => {
-    if (!document.hidden && $("operator-gate").hidden) refresh();
+    if (!document.hidden) return refresh({poll: true});
   }, 5000);
   window.setInterval(() => {
     if (!document.hidden && $("operator-gate").hidden) loadOperationsStatus();

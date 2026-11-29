@@ -286,7 +286,11 @@ class AnalyticsStoreMixin:
         where = " AND ".join(clauses)
         with self.connect() as conn:
             rows = conn.execute(
-                f"SELECT * FROM events WHERE {where} ORDER BY timestamp DESC LIMIT ?",
+                # The dashboard uses denormalized GeoIP columns and never consumes hypotheses.
+                "SELECT timestamp, source_ip, session_id, event_type, severity, "
+                "country, asn, latitude, longitude, destination_port, protocol, "
+                "service, honeypot, observed, derived, collector "
+                f"FROM events WHERE {where} ORDER BY timestamp DESC LIMIT ?",
                 params,
             ).fetchall()
         truncated = len(rows) > self.analytics_max_events
