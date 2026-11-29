@@ -9,6 +9,7 @@ from wsgiref.simple_server import make_server
 import pytest
 
 from aegis_nexus.app import create_app
+from aegis_nexus.model import normalize_event
 
 _SCRIPT = Path(__file__).resolve().parent / "browser" / "nav_smoke.cjs"
 
@@ -26,7 +27,8 @@ def test_every_view_activates_without_uncaught_js_error(tmp_path):
     # view must not raise an uncaught JS error (e.g. a missing module import or
     # an undefined reference after a view is extracted).
     app = create_app({
-        "TESTING": True,  # operator endpoints open in test/lab mode (no gate)
+        "TESTING": True,
+        "OPERATOR_API_KEY": "operator-test-key",
         "DATABASE_PATH": str(tmp_path / "aegis.db"),
         "INGEST_API_KEY": "sensor-secret",
     })
@@ -42,6 +44,12 @@ def test_every_view_activates_without_uncaught_js_error(tmp_path):
         },
     )
     assert res.status_code == 201
+    store = app.extensions["aegis_store"]
+    for _ in range(120):
+        store.ingest(normalize_event({
+            "honeypot": "poll-test", "event_type": "connection",
+            "observed": {"source_ip": "203.0.113.6", "service": "ssh", "protocol": "tcp"},
+        }))
 
     server = make_server("127.0.0.1", 0, app)
     port = server.server_port

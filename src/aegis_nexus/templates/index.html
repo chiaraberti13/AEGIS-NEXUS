@@ -7,25 +7,27 @@
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-<div id="operator-gate" class="operator-gate" hidden role="dialog" aria-modal="true" aria-labelledby="operator-title">
+<div id="operator-gate" class="operator-gate" role="dialog" aria-modal="true" aria-labelledby="operator-title" aria-describedby="operator-description" hidden>
   <form id="operator-form" class="operator-card" autocomplete="off">
     <span class="brand-mark auth-mark" aria-hidden="true">A</span>
     <p class="eyebrow">AEGIS-NEXUS</p>
     <h1 id="operator-title" data-i18n="auth.title"></h1>
-    <p class="muted" data-i18n="auth.subtitle"></p>
-    <input id="operator-key" type="password" data-i18n-placeholder="auth.placeholder" autocomplete="current-password">
+    <p id="operator-description" class="muted" data-i18n="auth.subtitle"></p>
+    <input id="operator-key" type="password" data-i18n-placeholder="auth.placeholder" data-i18n-aria="auth.placeholder" autocomplete="current-password">
     <button class="compact auth-submit" type="submit" data-i18n="auth.submit"></button>
-    <p id="operator-error" class="auth-error" hidden data-i18n="auth.invalid"></p>
+    <p id="operator-error" class="auth-error" role="alert" hidden data-i18n="auth.invalid"></p>
+    <button class="compact auth-language" type="button" data-lang-toggle>EN</button>
   </form>
 </div>
-<div class="shell">
+<div id="console-shell" class="shell">
+  <a class="skip-link" href="#console-main" data-i18n="nav.skip"></a>
   <aside class="sidebar">
     <div class="brand">
       <span class="brand-mark">A</span>
       <div><strong>AEGIS-NEXUS</strong><small data-i18n="brand.subtitle"></small></div>
     </div>
-    <nav>
-      <button class="nav-item active" data-view-target="dashboard" data-i18n="nav.dashboard"></button>
+    <nav data-i18n-aria="nav.label">
+      <button class="nav-item active" aria-current="page" data-view-target="dashboard" data-i18n="nav.dashboard"></button>
       <button class="nav-item" data-view-target="alerts" data-i18n="nav.alerts"></button>
       <button class="nav-item" data-view-target="iocs" data-i18n="nav.iocs"></button>
       <button class="nav-item" data-view-target="investigate" data-i18n="nav.investigate"></button>
@@ -40,7 +42,7 @@
     <div id="threat-context-status" class="sidebar-substatus"></div>
   </aside>
 
-  <main>
+  <main id="console-main" tabindex="-1">
     <header class="topbar">
       <div>
         <p class="eyebrow" data-i18n="header.eyebrow"></p>
@@ -49,7 +51,7 @@
       <div class="top-actions">
         <label class="search">
           <span aria-hidden="true">⌕</span>
-          <input id="global-search" type="search" data-i18n-placeholder="search.placeholder" autocomplete="off">
+          <input id="global-search" type="search" data-i18n-placeholder="search.placeholder" data-i18n-aria="search.label" autocomplete="off">
         </label>
         <select id="window" data-i18n-aria="time.window">
           <option value="24">24h</option>
@@ -57,24 +59,25 @@
           <option value="168">7d</option>
           <option value="720">30d</option>
         </select>
-        <button id="lang-toggle" class="compact" type="button">EN</button>
+        <button id="lang-toggle" class="compact" data-lang-toggle type="button">EN</button>
         <span id="operator-identity" class="operator-identity" hidden></span>
         <button id="operator-lock" class="compact" type="button" data-i18n-title="auth.lock" data-i18n-aria="auth.lock">⌁</button>
       </div>
     </header>
 
     <section class="filterbar" data-i18n-aria="filters.global">
-      <select id="filter-country" data-filter="country"></select>
-      <select id="filter-asn" data-filter="asn"></select>
-      <select id="filter-destination_port" data-filter="destination_port"></select>
-      <select id="filter-protocol" data-filter="protocol"></select>
-      <select id="filter-service" data-filter="service"></select>
-      <select id="filter-honeypot" data-filter="honeypot"></select>
-      <select id="filter-severity" data-filter="severity"></select>
-      <select id="filter-event-type" data-filter="event_type"></select>
+      <select id="filter-country" data-filter="country" data-i18n-aria="filters.label.country"></select>
+      <select id="filter-asn" data-filter="asn" data-i18n-aria="filters.label.asn"></select>
+      <select id="filter-destination_port" data-filter="destination_port" data-i18n-aria="filters.label.destination_port"></select>
+      <select id="filter-protocol" data-filter="protocol" data-i18n-aria="filters.label.protocol"></select>
+      <select id="filter-service" data-filter="service" data-i18n-aria="filters.label.service"></select>
+      <select id="filter-honeypot" data-filter="honeypot" data-i18n-aria="filters.label.honeypot"></select>
+      <select id="filter-severity" data-filter="severity" data-i18n-aria="filters.label.severity"></select>
+      <select id="filter-event-type" data-filter="event_type" data-i18n-aria="filters.label.event_type"></select>
       <button id="reset-filters" class="compact" type="button" data-i18n="filters.reset"></button>
       <span id="active-filter-count" class="badge">0</span>
     </section>
+    <p id="console-refresh-status" class="panel-note" role="status"></p>
     <p id="analytics-warning" class="analytics-warning" hidden></p>
 
     <section class="workspace active" data-view="dashboard">
@@ -104,10 +107,17 @@
       <section class="grid primary-grid">
         <article class="panel">
           <div class="panel-head">
-            <div><span class="eyebrow" data-i18n="panel.timeline.eyebrow"></span><h2 data-i18n="panel.timeline.title"></h2></div>
+            <div><span class="eyebrow" data-i18n="panel.timeline.eyebrow"></span><h2 id="timeline-title" data-i18n="panel.timeline.title"></h2></div>
             <div class="panel-tools"><span class="badge">UTC</span><button id="export-stats" class="compact" type="button" data-i18n="report.stats"></button></div>
           </div>
-          <svg id="timeline" class="timeline" viewBox="0 0 900 260" role="img"></svg>
+          <svg id="timeline" class="timeline" viewBox="0 0 900 260" role="img" aria-labelledby="timeline-title"></svg>
+          <details id="timeline-data">
+            <summary data-i18n="chart.showData"></summary>
+            <table aria-labelledby="timeline-title">
+              <thead><tr><th scope="col" data-i18n="chart.interval"></th><th scope="col" data-i18n="chart.count"></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </details>
         </article>
 
         <article class="panel">
@@ -116,10 +126,10 @@
             <div class="panel-tools">
               <span id="map-count" class="badge">0</span>
               <span id="map-unmapped" class="badge" data-i18n-title="map.unmappedTitle">—</span>
-              <button id="map-live" class="icon-button" type="button" aria-pressed="false" data-i18n-title="map.live">▶</button>
-              <button id="map-zoom-in" class="icon-button" type="button" data-i18n-title="map.zoomIn">+</button>
-              <button id="map-zoom-out" class="icon-button" type="button" data-i18n-title="map.zoomOut">−</button>
-              <button id="map-reset" class="icon-button" type="button" data-i18n-title="map.reset">↺</button>
+              <button id="map-live" class="icon-button" type="button" aria-pressed="false" data-i18n-title="map.live" data-i18n-aria="map.live">▶</button>
+              <button id="map-zoom-in" class="icon-button" type="button" data-i18n-title="map.zoomIn" data-i18n-aria="map.zoomIn">+</button>
+              <button id="map-zoom-out" class="icon-button" type="button" data-i18n-title="map.zoomOut" data-i18n-aria="map.zoomOut">−</button>
+              <button id="map-reset" class="icon-button" type="button" data-i18n-title="map.reset" data-i18n-aria="map.reset">↺</button>
             </div>
           </div>
           <svg id="attack-map" class="attack-map" viewBox="0 0 800 390" role="img" data-i18n-aria="map.title">
@@ -150,10 +160,17 @@
       <section class="grid signal-grid">
         <article class="panel">
           <div class="panel-head">
-            <div><span class="eyebrow" data-i18n="panel.uniqueIp.eyebrow"></span><h2 data-i18n="panel.uniqueIp.title"></h2></div>
+            <div><span class="eyebrow" data-i18n="panel.uniqueIp.eyebrow"></span><h2 id="unique-ip-title" data-i18n="panel.uniqueIp.title"></h2></div>
             <span class="badge">UTC</span>
           </div>
-          <svg id="unique-ip-timeline" class="timeline" viewBox="0 0 900 260" role="img"></svg>
+          <svg id="unique-ip-timeline" class="timeline" viewBox="0 0 900 260" role="img" aria-labelledby="unique-ip-title"></svg>
+          <details id="unique-ip-timeline-data">
+            <summary data-i18n="chart.showData"></summary>
+            <table aria-labelledby="unique-ip-title">
+              <thead><tr><th scope="col" data-i18n="chart.interval"></th><th scope="col" data-i18n="chart.count"></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </details>
         </article>
         <article class="panel">
           <div class="panel-head"><div><span class="eyebrow" data-i18n="panel.sources.eyebrow"></span><h2 data-i18n="panel.sources.title"></h2></div></div>
@@ -178,7 +195,15 @@
         <article class="panel"><div class="panel-head"><h3 data-i18n="chart.ioc"></h3></div><div id="chart-ioc" class="bar-chart"></div></article>
         <article class="panel"><div class="panel-head"><h3 data-i18n="chart.mitre"></h3></div><div id="chart-mitre" class="bar-chart"></div></article>
         <article class="panel"><div class="panel-head"><h3 data-i18n="chart.cve"></h3></div><div id="chart-cve" class="bar-chart"></div></article>
-        <article class="panel heatmap-panel"><div class="panel-head"><h3 data-i18n="chart.heatmap"></h3></div><div id="heatmap" class="heatmap"></div></article>
+        <article class="panel heatmap-panel"><div class="panel-head"><h3 id="heatmap-title" data-i18n="chart.heatmap"></h3></div><div id="heatmap" class="heatmap" aria-hidden="true"></div>
+          <details id="heatmap-data">
+            <summary data-i18n="chart.showData"></summary>
+            <table aria-labelledby="heatmap-title">
+              <thead><tr><th scope="col" data-i18n="chart.interval"></th><th scope="col" data-i18n="chart.count"></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </details>
+        </article>
       </section>
 
       <article class="panel">
@@ -473,6 +498,7 @@
               <button id="case-report-json" class="compact" type="button" data-i18n="report.json"></button>
               <button id="case-report-csv" class="compact" type="button" data-i18n="report.csv"></button>
               <button id="case-report-markdown" class="compact" type="button" data-i18n="report.markdown"></button>
+              <button id="case-report-shareable" class="compact" type="button" data-i18n="report.shareable"></button>
               <button id="case-delete" class="compact danger-action" type="button" data-i18n="cases.delete"></button>
             </div>
           </form>

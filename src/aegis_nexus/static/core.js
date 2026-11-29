@@ -14,7 +14,7 @@
 // boundaries (see ADR 0003). They stay in app.js until that can be resolved.
 
 export const state = {
-  lang: localStorage.getItem("aegis-lang") || "it",
+  lang: localStorage.getItem("aegis-lang") === "en" ? "en" : "it",
   selected: null,
   session: null,
   ipProfile: null,
@@ -62,8 +62,8 @@ export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn;
 }
 
-export async function getJSON(url) {
-  const response = await fetch(url, {headers: apiHeaders()});
+export async function getJSON(url, {signal} = {}) {
+  const response = await fetch(url, {headers: apiHeaders(), signal});
   if (response.status === 401 && url !== "/api/v1/operator/status" && unauthorizedHandler) {
     unauthorizedHandler();
   }
