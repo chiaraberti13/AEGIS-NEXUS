@@ -1897,6 +1897,17 @@ setCaseSeeder((payload) => {
     if (document.querySelector('[data-view="iocs"]')?.classList.contains("active")) loadIocs();
   });
 
+  // "Include simulation data" toggle (AN-06): restore the per-viewer choice and
+  // refresh the dashboard when it changes. Synthetic demo events carry
+  // derived.data_mode=simulation and are excluded from analytics by default.
+  try {
+    $("include-simulation").checked = localStorage.getItem("aegis-include-sim") === "true";
+  } catch { /* storage unavailable */ }
+  $("include-simulation").addEventListener("change", (event) => {
+    try { localStorage.setItem("aegis-include-sim", String(event.target.checked)); } catch { /* ignore */ }
+    refresh();
+  });
+
   let searchTimer;
   $("global-search").addEventListener("input", () => {
     clearTimeout(searchTimer);
