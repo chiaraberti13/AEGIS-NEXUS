@@ -14,7 +14,9 @@ An additional focused browser check (`tests/browser/a11y_keyboard_smoke.cjs`) gu
 
 Reflow (WCAG 2.2 AA 1.4.10) is checked at 320 and 360 CSS px by `tests/browser/reflow_smoke.cjs`: no horizontal page scrolling appears, and the map's screen-reader data-table stays in the DOM inside a visually-hidden block wrapper (keeping it on the `<table>` itself kept the table's intrinsic width and leaked horizontal scroll).
 
-Text contrast (WCAG 2.2 AA 1.4.3) of the design-system text tokens is checked by `tests/browser/contrast_smoke.cjs`, which computes each token's effective background by walking up to the first opaque ancestor and asserts ≥ 4.5:1 (normal) / 3:1 (large). The small 10px secondary labels sit closest to the threshold; they use `#738da1` (≥ 5.1:1 on the console backgrounds). Broader zoom and screen-reader review remains tracked (roadmap AN-07).
+Text contrast (WCAG 2.2 AA 1.4.3) of the design-system text tokens is checked by `tests/browser/contrast_smoke.cjs`, which computes each token's effective background by walking up to the first opaque ancestor and asserts ≥ 4.5:1 (normal) / 3:1 (large). The small 10px secondary labels sit closest to the threshold; they use `#738da1` (≥ 5.1:1 on the console backgrounds).
+
+Screen-reader semantics are checked by `tests/browser/sr_semantics_smoke.cjs`: every visible interactive control exposes an accessible name, the chart/map graphics are `role="img"` with a name, the page provides nav / main / banner landmarks and a live region for dynamic status, and the viewport meta permits zoom (no `user-scalable=no` / `maximum-scale`, WCAG 2.2 AA 1.4.4). Reflow at 400% zoom is covered by the 320 CSS px reflow check. Assessment with real assistive-technology software (screen readers, magnifiers) still requires a human and remains an ongoing objective.
 
 Accessibility is an ongoing objective. Automated checks do not replace manual assessment with assistive technology. This statement does not certify WCAG conformance. Lack of reported issues does not establish the absence of barriers.
 
