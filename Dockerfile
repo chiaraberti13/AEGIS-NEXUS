@@ -1,6 +1,11 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-RUN groupadd -r aegis && useradd -r -g aegis -d /nonexistent -s /usr/sbin/nologin aegis \
+# Apply base-image security updates (fixed OS-package CVEs the scanner gates on),
+# then create the unprivileged runtime user.
+RUN apt-get update \
+    && apt-get -y upgrade \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -r aegis && useradd -r -g aegis -d /nonexistent -s /usr/sbin/nologin aegis \
     && mkdir -p /data && chown aegis:aegis /data
 WORKDIR /app
 COPY pyproject.toml requirements.lock ./
