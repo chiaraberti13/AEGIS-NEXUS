@@ -27,7 +27,9 @@ with `--simulation` (it tags every event `derived.data_mode = "simulation"`):
 AEGIS_SENSOR_API_KEY=<sensor-secret> python scripts/load_demo.py --simulation
 ```
 
-Simulation-tagged data is hidden from the default dashboard; include it with
+Simulation-tagged data is excluded from the dashboard analytics by default;
+turn on the **Simulation data** toggle in the console topbar to include it (the
+choice is remembered per browser), or call the dashboard API with
 `?include_simulation=true`. On a dedicated lab box, omit the flag and the
 scenario appears in the default views.
 
@@ -86,9 +88,12 @@ demo separabile con `--simulation` (tagga ogni evento
 AEGIS_SENSOR_API_KEY=<sensor-secret> python scripts/load_demo.py --simulation
 ```
 
-I dati taggati come simulazione sono nascosti dalla dashboard predefinita;
-includili con `?include_simulation=true`. Su una macchina dedicata al
-laboratorio, ometti il flag e lo scenario comparirà nelle viste predefinite.
+I dati taggati come simulazione sono esclusi dalle analitiche della dashboard
+per impostazione predefinita; attiva il toggle **Dati di simulazione** nella
+barra superiore della console per includerli (la scelta è ricordata per
+browser), oppure chiama l'API dashboard con `?include_simulation=true`. Su una
+macchina dedicata al laboratorio, ometti il flag e lo scenario comparirà nelle
+viste predefinite.
 
 ### Il percorso guidato al primo caso
 

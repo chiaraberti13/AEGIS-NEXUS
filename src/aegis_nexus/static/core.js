@@ -107,6 +107,9 @@ export function currentParams() {
   Object.entries(state.filters).forEach(([key, value]) => {
     if (value) params.set(key, value);
   });
+  // Opt-in: include synthetic/demo (data_mode=simulation) events in analytics.
+  // Only the dashboard endpoint reads this; other endpoints ignore it.
+  if ($("include-simulation")?.checked) params.set("include_simulation", "true");
   return params;
 }
 

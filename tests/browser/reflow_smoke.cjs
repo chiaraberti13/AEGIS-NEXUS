@@ -2,7 +2,9 @@
 // Usage: node reflow_smoke.cjs <baseURL>
 //
 // WCAG 2.2 AA 1.4.10 (Reflow): content must not require horizontal scrolling at
-// 320 CSS px. The map's screen-reader data-table is kept in the DOM for
+// 320 CSS px — equivalently, a 1280 px desktop zoomed to 400%. Checking the
+// 320 px viewport is the standard way to validate 400% reflow without a real
+// zoom gesture. The map's screen-reader data-table is kept in the DOM for
 // assistive technology; if it is marked visually-hidden on the <table> itself,
 // table/caption layout keeps its intrinsic width and leaks horizontal page
 // scroll. This guards that (a) no page-level horizontal overflow appears at
