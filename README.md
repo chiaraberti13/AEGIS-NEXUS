@@ -39,7 +39,22 @@
 
 ## ⏱️ Quick start (in 5 minutes)
 
-The containers run on your computer. Use an isolated host for the exercise or restrict sensor ports with a firewall. You only need [Docker](https://docs.docker.com/get-docker/) installed and running.
+The containers run on your computer. Use an isolated host for the exercise or restrict sensor ports with a firewall.
+
+**Prerequisites — you need Docker Engine *and* the Docker Compose v2 plugin.** The `docker compose` subcommand (with a space) must work:
+
+```bash
+docker compose version      # must print a version, e.g. "Docker Compose version v2.x"
+```
+
+If it doesn't, install the plugin. On Ubuntu/Debian the `docker.io` package does **not** include it, so install both:
+
+```bash
+sudo apt update && sudo apt install -y docker.io docker-compose-v2
+sudo usermod -aG docker "$USER"   # run docker without sudo — then log out and back in
+```
+
+Then set it up:
 
 ```bash
 # 1. Get the code
@@ -49,24 +64,33 @@ cd AEGIS-NEXUS
 # 2. Create your settings file
 cp .env.example .env
 
-# 3. Generate 4 random secret keys (run this 4 times) and paste them into .env
-python -c "import secrets; print(secrets.token_urlsafe(48))"
+# 3. Generate a random secret and paste a DIFFERENT one into every `change-me-...`
+#    line in .env (run this once per key — see the list below)
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 
-# 4. Start everything
+# 4. Start everything (first run builds the images)
 docker compose up -d --build
 
 # 5. Check it's healthy (should print {"status":"ok"})
 curl -fsS http://127.0.0.1:8600/health
 ```
 
-In step 3, put a different generated value on each of these lines in `.env`:
+In step 3, replace **every** `change-me-...` value in `.env` with its own freshly generated secret. The default stack needs all of these (leaving any as `change-me-...` is insecure):
 
 ```text
 AEGIS_SSH_SENSOR_API_KEY=<random-secret-1>
 AEGIS_WEB_SENSOR_API_KEY=<random-secret-2>
 AEGIS_LEGACY_SENSOR_API_KEY=<random-secret-3>
-AEGIS_OPERATOR_API_KEY=<random-secret-4>
+AEGIS_SMTP_SENSOR_API_KEY=<random-secret-4>
+AEGIS_REDIS_SENSOR_API_KEY=<random-secret-5>
+AEGIS_MYSQL_SENSOR_API_KEY=<random-secret-6>
+AEGIS_SMB_SENSOR_API_KEY=<random-secret-7>
+AEGIS_OPERATOR_API_KEY=<random-secret-8>     # this one is your console login
 ```
+
+(`AEGIS_GENERIC_SENSOR_API_KEY` and `AEGIS_SURICATA_SENSOR_API_KEY` stay empty unless you enable those optional profiles.)
+
+**If step 4 fails with `address already in use`**, another program already uses one of the decoy's default host ports (commonly `8080`). Set a free port for it in `.env` and re-run `docker compose up -d` — e.g. `AEGIS_PUBLIC_WEB_PORT=8081`. The console itself is on `127.0.0.1:8600` and is bound to localhost only.
 
 Now open **http://127.0.0.1:8600** in your browser and, when asked, paste your `AEGIS_OPERATOR_API_KEY`. That's the SOC console. 🎉
 
@@ -221,7 +245,7 @@ The [quick start](#-quick-start-in-5-minutes) above is enough to try AEGIS. This
 You need, on your computer:
 
 - **Docker Engine / Docker Desktop**, running.
-- **Docker Compose v2** — check with `docker compose version` (note the space; it must print a version).
+- **Docker Compose v2** — check with `docker compose version` (note the space; it must print a version). On Ubuntu/Debian the `docker.io` package does *not* include it: `sudo apt install -y docker.io docker-compose-v2`. To run `docker` without `sudo`: `sudo usermod -aG docker "$USER"`, then log out and back in.
 - **Git** to download the code.
 - Free host ports `2222`, `8080`, `2121`, `2323` and local port `8600` (if one is taken, see [Common problems](#-common-problems-troubleshooting)).
 - For the command-line examples: `curl`, an SSH client and `nc`/netcat.
@@ -247,16 +271,20 @@ cp .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Run it four times and place different values in `.env`:
+Run it once per key and replace **every** `change-me-...` value in `.env` with its own value:
 
 ```text
 AEGIS_SSH_SENSOR_API_KEY=<random-secret-1>
 AEGIS_WEB_SENSOR_API_KEY=<random-secret-2>
 AEGIS_LEGACY_SENSOR_API_KEY=<random-secret-3>
-AEGIS_OPERATOR_API_KEY=<random-secret-4>
+AEGIS_SMTP_SENSOR_API_KEY=<random-secret-4>
+AEGIS_REDIS_SENSOR_API_KEY=<random-secret-5>
+AEGIS_MYSQL_SENSOR_API_KEY=<random-secret-6>
+AEGIS_SMB_SENSOR_API_KEY=<random-secret-7>
+AEGIS_OPERATOR_API_KEY=<random-secret-8>
 ```
 
-These keys are how the decoys prove their identity to the collector, and how *you* log into the console. Keep `AEGIS_INGEST_API_KEY` empty when using the default per-sensor allowlist. Set `AEGIS_SURICATA_SENSOR_API_KEY` only if you ingest Suricata telemetry. Do not commit `.env`.
+These keys are how the decoys prove their identity to the collector, and how *you* log into the console (`AEGIS_OPERATOR_API_KEY`). The placeholders only exist so `docker compose config` works; a deployment that keeps any `change-me-...` value is insecure. Keep `AEGIS_INGEST_API_KEY` empty when using the default per-sensor allowlist. `AEGIS_GENERIC_SENSOR_API_KEY` and `AEGIS_SURICATA_SENSOR_API_KEY` stay empty unless you enable those optional profiles. Do not commit `.env`.
 
 ### 4. Build and start AEGIS-NEXUS
 
@@ -350,10 +378,10 @@ The Live Feed shows recent telemetry. In the Investigation view use **Load older
 |---|---|
 | `docker compose version` fails or "command not found" | Docker Compose v2 isn't installed/updated. Install Docker Desktop, or the `docker-compose-v2` package on Linux. |
 | `Cannot connect to the Docker daemon` | Docker isn't running. Start Docker Desktop, or on Linux `sudo systemctl start docker`. |
-| `curl http://127.0.0.1:8600/health` doesn't answer | Containers may still be building/starting — wait a few seconds and retry, or check `docker compose logs collector`. |
+| `curl http://127.0.0.1:8600/health` doesn't answer | First wait a few seconds (the collector may still be starting) and check `docker compose logs collector`. If `docker compose ps collector` shows `8600/tcp` instead of `127.0.0.1:8600->8600/tcp`, the console port isn't published — recreate it with `docker compose up -d --force-recreate collector`. |
 | `port is already allocated` / `address already in use` | Another program uses that port. Stop it, or change the decoy ports with `AEGIS_PUBLIC_*_PORT` in `.env`. |
 | Console asks for a key and rejects it | You pasted the wrong value — it must equal `AEGIS_OPERATOR_API_KEY` in your `.env` (not a sensor key). |
-| `error ... AEGIS_SSH_SENSOR_API_KEY` on startup | A required key in `.env` is empty. Fill in all four keys from step 3. |
+| `error ... AEGIS_SSH_SENSOR_API_KEY` on startup | A required key in `.env` is empty. Fill in **all** the keys listed in step 3 (one random value each). |
 | No data in the Live Feed | Generate some test traffic (see [Try it out](#-try-it-out)); events appear within a second or two. |
 | Permission denied running `docker` on Linux | Add your user to the `docker` group (`sudo usermod -aG docker "$USER"`) then log out and back in. |
 

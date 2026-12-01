@@ -73,6 +73,12 @@ services:
     volumes:
       - aegis-data:/data
     networks:
+      # Non-internal network so the operator console port published on
+      # 127.0.0.1:8600 is actually reachable from the host. Publishing a port to
+      # a container attached only to `internal: true` networks does not bind on
+      # the host, which left the console unreachable. The sensor management
+      # networks below stay internal: decoys reach the collector over them only.
+      - console
       - ssh_mgmt
       - web_mgmt
       - legacy_mgmt
@@ -386,6 +392,13 @@ networks:
     ipam:
       config:
         - subnet: "${AEGIS_GENERIC_MGMT_SUBNET:-172.31.108.0/24}"
+  # Operator console reachability only. The collector's 127.0.0.1:8600 publish
+  # needs a non-internal network to bind on the host; the console is bound to
+  # loopback, so this does not expose it beyond the host. Decoys are NOT on it.
+  console:
+    ipam:
+      config:
+        - subnet: "${AEGIS_CONSOLE_SUBNET:-172.31.109.0/24}"
 
 volumes:
   aegis-data:
