@@ -266,7 +266,7 @@ services:
     command:
       - sh
       - -c
-      - 'test -n "$AEGIS_SENSOR_API_KEY" || { echo "Set AEGIS_GENERIC_SENSOR_API_KEY before enabling the generic profile" >&2; exit 1; }; exec python -m aegis_nexus.sensors.generic_tcp'
+      - 'test -n "$$AEGIS_SENSOR_API_KEY" || { echo "Set AEGIS_GENERIC_SENSOR_API_KEY before enabling the generic profile" >&2; exit 1; }; exec python -m aegis_nexus.sensors.generic_tcp'
     environment:
       <<: *sensor-env
       AEGIS_SENSOR_API_KEY: ${AEGIS_GENERIC_SENSOR_API_KEY:-}
