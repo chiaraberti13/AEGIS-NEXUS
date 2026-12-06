@@ -1,5 +1,3 @@
-<p align="center"><img src="assets/project-icon.svg" alt="AEGIS-NEXUS project icon" width="48"></p>
-<p align="center"><sub>Icon: <a href="https://fontawesome.com/">Font Awesome Free</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · color adapted</sub></p>
 
 <p align="center">
   <img src="assets/banner.svg" alt="AEGIS-NEXUS — Honeypot, SOC Analysis, Threat Research and Cybersecurity Learning Lab" width="100%">
