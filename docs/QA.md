@@ -99,3 +99,8 @@ Stati: PASS/FAIL/ERROR/BLOCKED/SKIPPED/NOT_RUN. Non copre: egress guard iptables
   `.env*` files are never copied and keys/tokens are redacted; the ZIP is refused if a secret pattern remains.
 * The audit classifies `Too many open files` (TST-04) before SQLite "unable to open database file" (TST-02, a cascade) and records
   `RLIMIT_NOFILE` (ENV-nofile). Raising `ulimit -n` only masks a leak; `tests/test_resource_leaks.py` proves descriptors stay flat.
+
+
+## Data & control view (IN-26)
+
+Covered by `tests/test_data_admin.py` (export/validate/restore/reset/ingest pause), `tests/test_browser_data.py` (real browser: guarded actions, typed confirmation, IT/EN), the nav smoke test and the API matrix. The binary export route is excluded from the text-based simulation-separation scans (`SEP-01`). Real PostgreSQL checks: run `tests/test_postgres_migrations.py` and `tests/test_backend_compatibility.py` with `AEGIS_TEST_POSTGRES_DSN` set (verified once against an ephemeral PostgreSQL 16: 38 passed).
