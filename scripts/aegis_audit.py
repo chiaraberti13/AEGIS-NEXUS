@@ -14,6 +14,7 @@ counted when a probe asserted its behaviour.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -34,6 +35,9 @@ CASCADE_SIGNATURES = (
     "unable to open database file", "SQLITE_CANTOPEN", "disk I/O error", "readonly database",
     "attempt to write a readonly database", "Permission denied", "No space left on device",
 )
+# File-descriptor exhaustion is a resource defect (leak or low RLIMIT_NOFILE); it also surfaces as SQLite
+# "unable to open database file", so it is classified before the generic storage cascade.
+RESOURCE_SIGNATURES = ("Too many open files", "Errno 24", "Errno 23", "EMFILE", "ENFILE")
 VIEWPORTS = {"desktop": (1440, 900), "notebook": (1280, 720), "tablet": (820, 1180), "mobile": (390, 844)}
 
 
@@ -120,6 +124,17 @@ def stage_prereqs(audit: Audit) -> None:
     for tool in ("docker", "sudo", "ss", "iptables"):
         audit.add(Check(f"ENV-{tool}", f"{tool} present (host-level checks)", "PASS" if shutil.which(tool) else "SKIPPED",
                         kind="environment", detail="" if shutil.which(tool) else "host-level checks that need it are NOT_RUN"))
+    try:
+        import resource
+
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        audit.info["rlimit_nofile"] = {"soft": soft, "hard": hard}
+        low = soft != resource.RLIM_INFINITY and soft < 1024
+        audit.add(Check("ENV-nofile", f"RLIMIT_NOFILE soft={soft} hard={hard}", "WARN" if low else "PASS",
+                        "below 1024: file-descriptor exhaustion is likely under load" if low else "",
+                        kind="environment", fix="ulimit -n 4096 (and Docker --ulimit nofile) is a mitigation, not a fix for leaks"))
+    except (ImportError, OSError):
+        pass
     audit.info["python"] = sys.version.split()[0]
     audit.info["platform"] = sys.platform
 
@@ -132,6 +147,9 @@ def stage_pytest(audit: Audit, env: dict[str, str]) -> None:
     junit = audit.work / "junit.xml"
     cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--basetemp={audit.work / 'pytest-tmp'}",
            f"--junitxml={junit}", "-x" if audit.args.fail_fast else "--maxfail=1000"]
+    cov_json = audit.work / "coverage.json"
+    if importlib.util.find_spec("pytest_cov") is not None:
+        cmd += ["--cov=aegis_nexus", "--cov-branch", f"--cov-report=json:{cov_json}", "--cov-report="]
     started = time.time()
     proc = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
     elapsed = time.time() - started
@@ -152,13 +170,41 @@ def stage_pytest(audit: Audit, env: dict[str, str]) -> None:
                 bucket.append((name, (node.get("message") or "") + (node.text or "")))
         skipped += case.find("skipped") is not None
     problems = failed + errored
-    cascade = [n for n, msg in problems if any(sig in msg for sig in CASCADE_SIGNATURES)]
-    primary = [n for n, _ in problems if n not in set(cascade)]
+    resource = [n for n, msg in problems if any(sig in msg for sig in RESOURCE_SIGNATURES)]
+    cascade = [n for n, msg in problems
+               if n not in set(resource) and any(sig in msg for sig in CASCADE_SIGNATURES)]
+    primary = [n for n, _ in problems if n not in set(cascade) and n not in set(resource)]
     passed = len(cases) - len(problems) - skipped
     status = "PASS" if not problems else "FAIL"
     audit.add(Check("TST-01", "Python test suite (unit+integration+security+regression)", status,
                     f"{passed} passed, {len(failed)} failed, {len(errored)} errors, {skipped} skipped in {elapsed:.0f}s",
                     evidence=[tail], kind="code"))
+    if resource:
+        audit.add(Check("TST-04", "File-descriptor exhaustion (EMFILE)", "FAIL",
+                        f"{len(resource)} of {len(problems)} failures are 'Too many open files'; later SQLite/HTTP-500 "
+                        "failures in the same run are usually this cascade, not independent defects",
+                        evidence=resource[:10], kind="code",
+                        cause="unreleased resources (e.g. SQLite connections used only via 'with') or a low RLIMIT_NOFILE; "
+                              "see ENV-nofile",
+                        fix="close connections deterministically; compare /proc/self/fd before/after "
+                            "(tests/test_resource_leaks.py); raising ulimit only masks a leak"))
+    if cov_json.exists():
+        try:
+            totals = json.loads(cov_json.read_text())["totals"]
+            line = totals.get("percent_covered", 0.0)
+            branches = totals.get("num_branches", 0)
+            branch_pct = (100.0 * totals.get("covered_branches", 0) / branches) if branches else None
+            audit.info["coverage"] = {"line_percent": round(line, 1),
+                                      "branch_percent": None if branch_pct is None else round(branch_pct, 1)}
+            audit.add(Check("COV-01", f"Code coverage (line {line:.1f}%"
+                            + (f", branch {branch_pct:.1f}%)" if branch_pct is not None else ")"), "PASS",
+                            "measured, not a pass/fail gate; gaps are tracked in docs/ROADMAP.md",
+                            evidence=[str(cov_json)], kind="code"))
+        except (ValueError, KeyError):
+            audit.add(Check("COV-01", "Code coverage", "ERROR", "coverage.json unreadable", kind="code"))
+    else:
+        audit.add(Check("COV-01", "Code coverage", "NOT_RUN", "pytest-cov missing or the run produced no data",
+                        kind="code", fix="pip install -e '.[qa]'"))
     if cascade:
         audit.add(Check("TST-02", "Environment cascade (storage not writable)", "FAIL",
                         f"{len(cascade)} of {len(problems)} failures carry an SQLite/IO signature",
