@@ -31,6 +31,12 @@ let replayIndex = 0;
 let replayTimer = null;
 let built = false;
 let dragging = null;
+const prevStats = new Map();   // stable point key -> last seen event count (live diff)
+const pulses = new Map();      // stable point key -> expiry timestamp (ripple on new activity)
+let lastSignature = "";
+let ticker = [];               // newest-first live activity list
+const PULSE_MS = 3500;
+const TICKER_MAX = 8;
 const pointers = new Map();
 
 export function setMapRefresh(fn) {
@@ -133,6 +139,8 @@ function decorate(point, key, replay) {
   const lon = Number(point.lon), lat = Number(point.lat);
   if (!isValidCoordinate(lon, lat)) return null;
   const [x, y] = project(lon, lat);
+  // Live (non-replay) points get a coordinate-based key so selection/pulses survive re-fetches.
+  if (!replay) key = "p" + lat.toFixed(3) + "," + lon.toFixed(3);
   return {
     key, x, y, lon, lat, replay,
     count: Math.max(1, Number(point.count) || 1),
@@ -150,6 +158,11 @@ function renderLayers() {
   const k = 1 / s;
   const clusters = clusterPoints(views, CELL_PX, k);
   const max = clusters.reduce((m, c) => Math.max(m, c.count), 1);
+  if (selected) {
+    // Keep the open detail card across live refreshes when the same origin/cluster still exists.
+    const again = clusters.find((c) => clusterKey(c) === selected.key);
+    selected = again ? {key: selected.key, cluster: again, view: again.single || undefined} : null;
+  }
 
   const heatLayer = $("map-heat");
   heatLayer.replaceChildren();
@@ -177,6 +190,11 @@ function renderLayers() {
     const label = cluster.single ? pointLabel(cluster.single) : t("map.cluster.aria")
       .replace("{n}", fmtInt(cluster.members.length)).replace("{events}", fmtInt(cluster.count));
     group.setAttribute("aria-label", label);
+    const pulseUntil = cluster.members.reduce((m, v) => Math.max(m, pulses.get(v.key) || 0), 0);
+    if (pulseUntil > Date.now()) {
+      group.classList.add("is-pulse");
+      group.append(svgEl("circle", {r: r.toFixed(2), class: "map-pulse", "vector-effect": "non-scaling-stroke"}));
+    }
     group.append(svgEl("circle", {r: r.toFixed(2), class: "map-marker-dot", "vector-effect": "non-scaling-stroke"}));
     if (!cluster.single) {
       const text = svgEl("text", {class: "map-marker-text", "text-anchor": "middle", dy: "0.35em"});
@@ -387,7 +405,57 @@ function renderStates(views) {
   svg().setAttribute("aria-busy", loadState === "loading" ? "true" : "false");
 }
 
+function trackLiveChanges(payload) {
+  const now = Date.now();
+  const first = prevStats.size === 0 && !geo;
+  const seen = new Set();
+  ((payload && payload.points) || []).forEach((point) => {
+    const view = decorate(point, "", false);
+    if (!view) return;
+    seen.add(view.key);
+    const before = prevStats.get(view.key);
+    const delta = before === undefined ? view.count : view.count - before;
+    if (!first && delta > 0) {
+      pulses.set(view.key, now + PULSE_MS);
+      ticker = [{key: view.key, country: point.country, asn: point.asn, delta, isNew: before === undefined, at: now,
+                 x: view.x, y: view.y}, ...ticker.filter((i) => i.key !== view.key)].slice(0, TICKER_MAX);
+    }
+    prevStats.set(view.key, view.count);
+  });
+  [...prevStats.keys()].forEach((key) => { if (!seen.has(key)) prevStats.delete(key); });
+  [...pulses.keys()].forEach((key) => { if ((pulses.get(key) || 0) < now) pulses.delete(key); });
+}
+
+function focusKey(key) {
+  const view = pointViews().filter(Boolean).find((v) => v.key === key);
+  if (!view) return;
+  state.mapBox = boxFor([[view.x, view.y]]);
+  selected = {key: view.key, view};
+  applyMapBox();
+  renderDetail();
+  renderLayers();
+}
+
+function renderTicker() {
+  const list = $("map-ticker");
+  if (!list) return;
+  list.replaceChildren();
+  $("map-ticker-empty").hidden = ticker.length > 0;
+  ticker.forEach((item) => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "map-ticker-item" + (item.isNew ? " is-new" : "");
+    btn.textContent = (item.isNew ? "● " : "") + regionName(item.country) + " · " +
+      t("map.ticker.delta").replace("{n}", fmtInt(item.delta)) + " · " + fmtTime(new Date(item.at).toISOString());
+    btn.addEventListener("click", () => focusKey(item.key));
+    li.append(btn);
+    list.append(li);
+  });
+}
+
 export function renderGeoMap(payload) {
+  trackLiveChanges(payload);
   geo = payload || {points: [], unmapped: {events: 0}};
   loadState = "ready";
   buildBase();
@@ -399,8 +467,11 @@ export function renderGeoMap(payload) {
   const hasReplay = Boolean(geo.replay && geo.replay.buckets && points.length);
   $("map-replay").disabled = !hasReplay;
   if (!hasReplay && replayOn) toggleReplay(false);
-  renderLayers();
-  if (selected) { selected = null; renderDetail(); }
+  // Skip the redraw when nothing changed so hover tooltips and focus are not disturbed by the poll.
+  const signature = points.map((pt) => [pt.lat, pt.lon, pt.count, pt.severity_level].join(":")).join("|") + "|" + replayOn;
+  if (signature !== lastSignature || pulses.size > 0) { lastSignature = signature; renderLayers(); }
+  renderDetail();
+  renderTicker();
 
   // Screen-reader / keyboard data-table equivalent of the top origins.
   const body = $("map-table-body");

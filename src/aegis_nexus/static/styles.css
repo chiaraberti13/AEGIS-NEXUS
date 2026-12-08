@@ -141,6 +141,16 @@ main{min-width:0;padding:24px;max-width:1800px;width:100%;margin:0 auto}
   .map-marker.sev-4 .map-marker-dot{animation:aegis-pulse 2.4s ease-in-out infinite}
   @keyframes aegis-pulse{0%,100%{fill-opacity:.6}50%{fill-opacity:.95}}
 }
+.map-pulse{fill:none;stroke:var(--cyan);stroke-width:2;pointer-events:none;opacity:0}
+@media (prefers-reduced-motion: no-preference){
+  .map-marker.is-pulse .map-pulse{animation:map-ping 1.4s ease-out 2;transform-box:fill-box;transform-origin:center}
+  @keyframes map-ping{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(3.4)}}
+}
+@media (prefers-reduced-motion: reduce){.map-marker.is-pulse .map-pulse{opacity:.7}}
+.map-ticker-wrap{margin:8px 0}.map-ticker-title{margin:0 0 4px;font-size:12px;color:var(--muted);font-weight:600}
+.map-ticker{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.map-ticker-item{font-size:11px;padding:4px 8px;border-radius:12px;background:#0b1822;border:1px solid var(--line-strong);color:var(--text);cursor:pointer}
+.map-ticker-item:hover,.map-ticker-item:focus-visible{border-color:var(--cyan)}.map-ticker-item.is-new{border-color:var(--cyan)}
 .map-tooltip{position:absolute;z-index:3;pointer-events:none;max-width:260px;padding:8px 10px;border-radius:6px;
   background:#0b1822f2;border:1px solid var(--line-strong);color:var(--text);font-size:11px;line-height:1.5;
   box-shadow:0 6px 18px #0008}

@@ -363,6 +363,9 @@ def stage_browser(audit: Audit, env: dict[str, str]) -> None:
                         "PASS" if live_ok else "FAIL",
                         f"{ml.get('requests')} map requests in 11 s; events KPI {ml.get('kpiBefore')} -> {ml.get('kpiAfter')}",
                         kind="browser", cause="" if live_ok else "map/dashboard not following the 5 s console poll"))
+        audit.add(Check("UI-map-ticker", "Attack Map live-activity list shows new events (clickable to zoom)",
+                        "PASS" if d.get("mapTickerItems", 0) > 0 else "FAIL", f"{d.get('mapTickerItems')} ticker items",
+                        kind="browser"))
         audit.add(Check("UI-sim-dialog", "Simulation manager dialog opens and reports status",
                         "PASS" if "events" in d.get("simDialog", "") or "eventi" in d.get("simDialog", "") else "FAIL",
                         d.get("simDialog", ""), kind="browser"))

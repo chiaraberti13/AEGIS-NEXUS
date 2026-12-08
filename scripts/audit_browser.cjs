@@ -67,6 +67,7 @@ const VIEWS = ["dashboard", "alerts", "iocs", "investigate", "cases", "relations
         const kpiBefore = await kpi();
         await page.evaluate((base) => fetch(base + "/api/v1/simulation/tick", {method: "POST", headers: {"Content-Type": "application/json"}, body: '{"count":40}'}), baseURL);
         await page.waitForTimeout(11000);
+        res.mapTickerItems = await page.locator('.map-ticker-item').count();
         res.mapLive = { requests: mapRequests.length, kpiBefore, kpiAfter: await kpi() };
         // Simulation dialog.
         await page.click("#sim-manage");
