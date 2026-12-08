@@ -127,7 +127,8 @@ def box(tmp_path):
     for tool in ("bash", "env", "python3", "curl", "awk", "sed", "grep", "df", "uname", "id", "date", "mkdir", "chmod", "cat",
                  "tr", "tail", "head", "sort", "du", "cut", "nproc", "sleep", "od", "seq", "dirname", "tee", "wc", "mktemp",
                  "cp", "mv", "rm", "git", "stat", "basename", "gzip", "sudo"):
-        found = shutil.which(tool)
+        # Prefer the system binary over wrapper shims that may precede it in PATH.
+        found = next((c for c in (f"/usr/bin/{tool}", f"/bin/{tool}") if os.access(c, os.X_OK)), None) or shutil.which(tool)
         if found and tool != "sudo":
             (bindir / tool).symlink_to(found)
     state = tmp_path / "state.json"

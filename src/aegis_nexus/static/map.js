@@ -377,6 +377,13 @@ function renderStates(views) {
     shown = false;
   }
   overlay.hidden = !shown;
+  const hint = $("map-geoip-hint");
+  if (hint) {
+    const st = state.enrichmentStatus;
+    const ready = Boolean(st && st.city && st.city.ready);
+    hint.hidden = ready || !st;
+    if (!hint.hidden) hint.textContent = t(st.configured ? "map.geoip.partial" : "map.geoip.off");
+  }
   svg().setAttribute("aria-busy", loadState === "loading" ? "true" : "false");
 }
 

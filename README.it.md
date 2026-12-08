@@ -336,7 +336,7 @@ La Attack Map mostra sempre una vera mappa del mondo, offline (Natural Earth, pu
 ./aegisctl geoip use City.mmdb ASN.mmdb   # oppure i tuoi file MaxMind GeoLite2 (account/licenza MaxMind)
 ```
 
-Abilita `docker-compose.geoip.yml` tramite `COMPOSE_FILE` in `.env` e ricrea il collector. L'enrichment vale per gli eventi acquisiti dopo; gli IP privati e di documentazione restano «non mappati». Una posizione GeoIP è contesto infrastrutturale approssimato, non identità né attribuzione. Limite: il download di `install-dbip` non ha potuto essere provato sul server reale nell'ambiente di build (policy di rete); la gestione dei file è testata in locale. Vedi [Enrichment locale](docs/ENRICHMENT.md).
+Abilita `docker-compose.geoip.yml` tramite `COMPOSE_FILE` in `.env` e ricrea il collector. L'enrichment vale per gli eventi acquisiti dopo; gli IP privati e di documentazione restano «non mappati». Una posizione GeoIP è contesto infrastrutturale approssimato, non identità né attribuzione. Limite: il download di `install-dbip` è testato su un server locale, non sul sito DB-IP reale. Vedi [Enrichment locale](docs/ENRICHMENT.md).
 
 ## 🔎 Opzionale: threat context locale
 

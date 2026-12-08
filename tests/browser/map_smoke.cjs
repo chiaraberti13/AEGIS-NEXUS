@@ -135,6 +135,8 @@ async function open(browser, url, viewport) {
     await page.waitForSelector("#map-overlay:not([hidden])", { timeout: 15000 });
     const text = await page.textContent("#map-overlay");
     assert.ok(/aegisctl geoip/.test(text), "GeoIP hint expected: " + text);
+    await page.waitForSelector("#map-geoip-hint:not([hidden])", { timeout: 5000 });
+    assert.ok(/aegisctl geoip install-dbip/.test(await page.textContent("#map-geoip-hint")), "persistent GeoIP hint");
     if (shotDir) await page.locator("#map-stage").screenshot({ path: shotDir + "/map-nogeo.png" });
     await page.click(".top-actions [data-lang-toggle]");
     await sleep(100);
