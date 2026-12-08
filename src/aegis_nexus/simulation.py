@@ -21,6 +21,7 @@ Separation guarantees (see ``store_common.DATA_SCOPE``):
 from __future__ import annotations
 
 import hashlib
+import os
 import random
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -290,14 +291,16 @@ def load(store, *, detection_engine=None, alert_store=None, threat_context=None,
 MAX_SIM_EVENTS = 5000
 
 
-def tick(store, *, detection_engine=None, alert_store=None, count: int = 8, seed: int | None = None) -> dict[str, Any]:
+def tick(store, *, detection_engine=None, alert_store=None, count: int = 8, seed: int | None = None, roll: bool = False) -> dict[str, Any]:
     """Append a few simulation events stamped "now" so a browser can follow them in real time.
 
     Only simulation rows are created; the total is capped so a forgotten live loop cannot grow unbounded.
     """
     count = max(1, min(int(count), 50))
     if store.simulation_status()["events"] >= MAX_SIM_EVENTS:
-        return {"added": 0, "capped": True, "limit": MAX_SIM_EVENTS}
+        if not roll:
+            return {"added": 0, "capped": True, "limit": MAX_SIM_EVENTS}
+        store.trim_simulation(keep=MAX_SIM_EVENTS - 500)
     now = datetime.now(timezone.utc).replace(microsecond=0)
     seed = int(seed if seed is not None else now.timestamp())
     pool = build_events(seed, "busy", now)
@@ -351,3 +354,74 @@ def _create_cases(store, events: list[dict[str, Any]]) -> int:
         except ValueError:
             continue
     return created
+
+
+def mark_state(app, value: str) -> None:
+    """Remember an explicit load/remove so the one-time autoload never overrides the operator."""
+    from pathlib import Path
+
+    try:
+        path = Path(str(app.config["DATABASE_PATH"]) + ".simstate")
+        if value == "autoloaded" and path.exists():
+            return
+        path.write_text(value)
+    except OSError:
+        pass
+
+
+def start_stream(app, *, interval: float = 5.0, count: int = 8) -> bool:
+    """Continuously append simulated events while a simulation is loaded (no manual command needed).
+
+    One tick per interval across all worker processes (file lock + timestamp). It does nothing when no
+    simulation is loaded, so ``sim remove`` stops it and ``sim load`` starts it again. Rolling window:
+    the oldest simulation rows are trimmed, real telemetry is never touched.
+    """
+    import fcntl
+    import threading
+    import time
+    from pathlib import Path
+
+    store = app.extensions["aegis_store"]
+    engine = app.extensions["aegis_detection_engine"]
+    alerts = app.extensions["aegis_alert_store"]
+    lock_path = Path(str(app.config["DATABASE_PATH"]) + ".simstream.lock")
+
+    def loop() -> None:
+        while True:
+            time.sleep(interval)
+            try:
+                with open(lock_path, "a+") as handle:
+                    try:
+                        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except OSError:
+                        continue  # another worker is ticking
+                    handle.seek(0)
+                    try:
+                        last = float(handle.read().strip() or 0)
+                    except ValueError:
+                        last = 0.0
+                    if time.time() - last < interval * 0.8:
+                        continue  # a sibling worker just ticked
+                    state_file = Path(str(app.config["DATABASE_PATH"]) + ".simstate")
+                    status = store.simulation_status()
+                    if (not state_file.exists() and status["events"] == 0 and status["real_events"] == 0
+                            and os.getenv("AEGIS_SIMULATION_AUTOLOAD", "1") not in {"0", "false", "no", "off"}):
+                        # First start of a fresh, empty collector: load the labelled simulation once.
+                        load(store, detection_engine=engine, alert_store=alerts)
+                        status = store.simulation_status()
+                    mark_state(app, "autoloaded")
+                    if status["events"] > 0:
+                        tick(store, detection_engine=engine, alert_store=alerts, count=count, roll=True)
+                    handle.seek(0)
+                    handle.truncate(0)
+                    handle.write(str(time.time()))
+                    handle.flush()
+            except Exception:  # noqa: BLE001 - a stream hiccup must never affect the collector
+                app.logger.exception("simulation stream tick failed")
+
+    try:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return False
+    threading.Thread(target=loop, name="aegis-simulation-stream", daemon=True).start()
+    return True

@@ -312,6 +312,30 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
             counts["sessions"] = conn.execute(f"DELETE FROM sessions WHERE {sim_sessions}").rowcount
         return counts
 
+    def trim_simulation(self, keep: int) -> int:
+        """Drop the oldest simulation events (and orphaned simulation sessions/alerts); real rows untouched."""
+        sim = event_scope_sql(scope="sim")
+        with self.connect() as conn:
+            rows = conn.execute(
+                f"SELECT id, timestamp FROM events WHERE {sim} AND chain_seq IS NULL ORDER BY timestamp DESC, id DESC"
+            ).fetchall()
+            doomed = rows[max(0, keep):]
+            if not doomed:
+                return 0
+            cutoff = doomed[0]["timestamp"]
+            ids = [r["id"] for r in doomed]
+            for start in range(0, len(ids), 500):
+                chunk = ids[start:start + 500]
+                conn.execute(f"DELETE FROM events WHERE id IN ({','.join('?' for _ in chunk)})", chunk)
+            conn.execute(
+                f"DELETE FROM sessions WHERE {prefix_scope_sql('id', SIM_SESSION_PREFIX, 'sim')} AND last_seen<=? "
+                "AND id NOT IN (SELECT session_id FROM events WHERE session_id IS NOT NULL)", (cutoff,))
+            try:
+                conn.execute(f"DELETE FROM alerts WHERE {prefix_scope_sql('session_id', SIM_SESSION_PREFIX, 'sim')} AND last_seen<=?", (cutoff,))
+            except sqlite3.Error:
+                pass
+        return len(ids)
+
     @staticmethod
     def _table_has(conn: sqlite3.Connection, table: str, column: str) -> bool:
         return any(row[1] == column for row in conn.execute(f"PRAGMA table_info({table})").fetchall())

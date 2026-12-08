@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
 from . import simulation
 
@@ -32,6 +32,7 @@ def make_simulation_blueprint(*, store, detection_engine, alert_store, record_au
             seed = int(payload.get("seed", simulation.DEFAULT_SEED))
         except (TypeError, ValueError):
             return jsonify({"error": "invalid_seed"}), 422
+        simulation.mark_state(current_app, "loaded")
         result = simulation.load(store, detection_engine=detection_engine, alert_store=alert_store,
                                  seed=seed, state=state)
         record_audit("simulation.load", target_type="simulation", target_id=f"{state}:{seed}",
@@ -50,6 +51,7 @@ def make_simulation_blueprint(*, store, detection_engine, alert_store, record_au
 
     @bp.delete("/api/v1/simulation")
     def remove():
+        simulation.mark_state(current_app, "removed")
         counts = store.remove_simulation()
         record_audit("simulation.remove", target_type="simulation", detail=counts)
         return jsonify({"removed": counts, "status": store.simulation_status()})

@@ -127,3 +127,25 @@ def test_tick_adds_only_simulation_events_and_is_capped(client):
         assert client.post("/api/v1/simulation/tick", json={}).get_json()["capped"] is True
     finally:
         simulation.MAX_SIM_EVENTS = 5000
+
+
+def test_stream_autoloads_once_streams_and_stops_after_remove(tmp_path, monkeypatch):
+    import time
+
+    from aegis_nexus import simulation
+    monkeypatch.setenv("AEGIS_SIMULATION_AUTOLOAD", "1")
+    app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "s.db"), "INGEST_API_KEY": "secret"})
+    assert simulation.start_stream(app, interval=0.2, count=5)
+    c = app.test_client()
+    deadline = time.time() + 20
+    while time.time() < deadline and c.get("/api/v1/simulation").get_json()["events"] < 150:
+        time.sleep(0.2)
+    first = c.get("/api/v1/simulation").get_json()["events"]
+    assert first > 100, "fresh empty collector autoloads the simulation"
+    time.sleep(1.5)
+    assert c.get("/api/v1/simulation").get_json()["events"] > first, "stream keeps adding events with no command"
+    c.delete("/api/v1/simulation")
+    time.sleep(1.2)
+    assert c.get("/api/v1/simulation").get_json()["events"] == 0, "explicit remove stops the stream and is not undone"
+    # Real telemetry is never touched by the stream.
+    assert c.get("/api/v1/events").get_json()["items"] == []

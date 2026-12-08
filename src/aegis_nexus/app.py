@@ -1000,6 +1000,16 @@ def create_app(test_config: dict | None = None) -> Flask:
         )
     )
 
+    if (
+        os.getenv("AEGIS_SIMULATION_STREAM", "1") not in {"0", "false", "no", "off"}
+        and not app.config.get("TESTING")
+        and not app.config.get("SIMULATION_STREAM_DISABLED")
+    ):
+        from . import simulation as _simulation
+
+        _simulation.start_stream(
+            app, interval=max(2.0, float(os.getenv("AEGIS_SIMULATION_STREAM_INTERVAL", "5")))
+        )
     return app
 
 

@@ -37,9 +37,13 @@ prefix and `data_mode`; list/aggregate views never include it unless `include_si
 * `./install.sh` loads the simulation automatically (skip with `--no-sim`) and downloads the DB-IP GeoIP/ASN databases
   (skip with `--no-geoip`; `--yes` accepts the CC BY 4.0 licence). On a first visit with a loaded simulation and no real
   telemetry the console shows it by default (explicit choices are never overridden).
-* Real time: `./aegisctl sim live [--interval 5]` or the **Real time** switch in the Simulation dialog append a few fresh
-  simulated events every few seconds (`POST /api/v1/simulation/tick`, capped at 5000 simulation events); the console polling
-  shows them as they arrive. Before studying real attacks run `./aegisctl sim remove`.
+* **Real time, with no command**: the collector itself streams new simulated events every `AEGIS_SIMULATION_STREAM_INTERVAL`
+  seconds (default 5) while a simulation is loaded, in a rolling window (max 5000 simulation events; the oldest simulation rows
+  are trimmed). A fresh, empty collector loads the simulation once by itself (`AEGIS_SIMULATION_AUTOLOAD`). The console polling
+  (events, KPIs, Attack Map) shows it as it arrives; you only open the browser. `./aegisctl sim remove` stops it and is never
+  undone automatically; `./aegisctl sim load` starts it again; `AEGIS_SIMULATION_STREAM=0` disables the stream entirely.
+  Manual helpers remain: `./aegisctl sim live` and the Real time switch.
+  Before studying real attacks run `./aegisctl sim remove` (simulation is hidden from real views anyway).
 * Map points: only **public** IPs are geolocated. LAN/Docker/local-test sources (10.x, 172.16-31.x, 192.168.x) stay
   "unmapped" by design; use the simulation (or real internet attackers) to see markers. `./aegisctl geoip status` now also
   shows whether the collector loaded the databases.
