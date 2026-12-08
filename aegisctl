@@ -178,8 +178,10 @@ case "$CMD" in
       info "$(T 'Installo Playwright + Chromium in .qa-node (isolato, una tantum; scarica ~150 MB)…' 'Installing Playwright + Chromium into .qa-node (isolated, one-off; ~150 MB download)…')"
       export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$AEGIS_ROOT/.qa-node/browsers}"
       mkdir -p "$AEGIS_ROOT/.qa-node"
-      ( cd "$AEGIS_ROOT/.qa-node" && { [ -f package.json ] || npm init -y >/dev/null 2>&1; } && { npm install playwright >npm.log 2>&1 || { tail -8 npm.log >&2; false; }; } ) \
-        || die "$(T 'npm install playwright non riuscito (rete/proxy?): vedi l’errore sopra' 'npm install playwright failed (network/proxy?): see the error above')"
+      ( cd "$AEGIS_ROOT/.qa-node" \
+        && { [ -f package.json ] || printf '{"name":"aegis-qa-node","private":true}\n' > package.json; } \
+        && { npm install playwright >npm.log 2>&1 || { echo "--- npm install playwright (last lines of .qa-node/npm.log) ---" >&2; tail -12 npm.log >&2; false; }; } ) \
+        || die "$(T 'npm install playwright non riuscito (rete/proxy/permessi npm?): vedi .qa-node/npm.log' 'npm install playwright failed (network/proxy/npm permissions?): see .qa-node/npm.log')"
       # Playwright has no build for very new Ubuntu releases (e.g. 25.10): fall back to the closest supported LTS build.
       if ! ( cd "$AEGIS_ROOT/.qa-node" && npx playwright install chromium ); then
         arch="$(uname -m)"; case "$arch" in aarch64|arm64) parch=arm64 ;; *) parch=x64 ;; esac
