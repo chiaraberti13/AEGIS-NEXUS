@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from .pagination import decode_cursor, encode_cursor
-from .store_common import EVENT_FILTERS
+from .store_common import EVENT_FILTERS, event_scope_sql
 
 
 class EventStoreMixin:
@@ -36,6 +36,9 @@ class EventStoreMixin:
             if value and key in EVENT_FILTERS:
                 clauses.append(f"{key} = ?")
                 params.append(value[:256])
+        scope = event_scope_sql()
+        if scope:
+            clauses.append(scope)
         return clauses, params
 
     def page_events(
@@ -132,6 +135,7 @@ class EventStoreMixin:
                 """
                 SELECT * FROM events
                 WHERE timestamp>=? AND timestamp<=? AND id!=?
+                """ + (" AND " + event_scope_sql() if event_scope_sql() else "") + """
                 ORDER BY timestamp DESC,id DESC
                 LIMIT ?
                 """,
@@ -186,6 +190,7 @@ class EventStoreMixin:
                     """
                     SELECT * FROM events
                     WHERE source_ip=? AND timestamp>=? AND timestamp<=?
+                    """ + (" AND " + event_scope_sql() if event_scope_sql() else "") + """
                     ORDER BY timestamp DESC,id DESC LIMIT ?
                     """,
                     (source_ip[:128], since, until, max(1, min(int(source_limit), 2000))),
@@ -212,6 +217,7 @@ class EventStoreMixin:
                         END,
                         ''
                       )=?
+                    """ + (" AND " + event_scope_sql() if event_scope_sql() else "") + """
                     ORDER BY timestamp DESC,id DESC LIMIT ?
                     """,
                     (since, until, fingerprint[:128], max(1, min(int(credential_limit), 1000))),

@@ -145,6 +145,25 @@ def cmd_diagnose(lang: str) -> int:
     return 0
 
 
+def cmd_sim_summary(lang: str) -> int:
+    """stdin: JSON from /api/v1/simulation. Prints a one-line, labelled summary."""
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        print("✗ " + ("risposta non valida" if lang == "it" else "invalid response"))
+        return 1
+    if "error" in data:
+        print("✗ " + str(data["error"]))
+        return 1
+    st = data.get("status") or data
+    if data.get("removed") is not None:
+        print("  removed: " + ", ".join(f"{k}={v}" for k, v in sorted(data["removed"].items())))
+    label = "SIMULAZIONE" if lang == "it" else "SIMULATION"
+    print(f"  {label}: events={st.get('events', 0)} sessions={st.get('sessions', 0)} "
+          f"alerts={st.get('alerts', 0)} cases={st.get('cases', 0)} | real_events={st.get('real_events', 0)}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--lang", default="en", choices=("it", "en"))
@@ -153,9 +172,12 @@ def main() -> int:
     st.add_argument("--quiet", action="store_true")
     sub.add_parser("diagnose")
     sub.add_parser("sensors")
+    sub.add_parser("sim-summary")
     args = parser.parse_args()
     if args.cmd == "status":
         return cmd_status(args.lang, args.quiet)
+    if args.cmd == "sim-summary":
+        return cmd_sim_summary(args.lang)
     return cmd_sensors(args.lang) if args.cmd == "sensors" else cmd_diagnose(args.lang)
 
 

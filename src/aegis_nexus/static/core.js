@@ -62,7 +62,15 @@ export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn;
 }
 
+// The "Simulation data" toggle scopes EVERY GET: views must never mix scopes.
+export function scopedUrl(url) {
+  if (!$("include-simulation")?.checked || !url.startsWith("/api/v1/") || url.startsWith("/api/v1/simulation")) return url;
+  if (/[?&]include_simulation=/.test(url)) return url;
+  return url + (url.includes("?") ? "&" : "?") + "include_simulation=true";
+}
+
 export async function getJSON(url, {signal} = {}) {
+  url = scopedUrl(url);
   const response = await fetch(url, {headers: apiHeaders(), signal});
   if (response.status === 401 && url !== "/api/v1/operator/status" && unauthorizedHandler) {
     unauthorizedHandler();
@@ -108,7 +116,7 @@ export function currentParams() {
     if (value) params.set(key, value);
   });
   // Opt-in: include synthetic/demo (data_mode=simulation) events in analytics.
-  // Only the dashboard endpoint reads this; other endpoints ignore it.
+  // Every read endpoint honours it (scopedUrl also applies it centrally).
   if ($("include-simulation")?.checked) params.set("include_simulation", "true");
   return params;
 }

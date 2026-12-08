@@ -19,6 +19,7 @@ from collections import Counter
 from typing import Any
 
 from .pagination import decode_cursor, encode_cursor
+from .store_common import SIM_SESSION_PREFIX, prefix_scope_sql
 
 
 class SessionStoreMixin:
@@ -33,6 +34,8 @@ class SessionStoreMixin:
         clauses: list[str] = []
         params: list[Any] = []
         cursor_data: dict[str, Any] | None = None
+        if scope_clause := prefix_scope_sql("id", SIM_SESSION_PREFIX):
+            clauses.append(scope_clause)
         if q:
             needle = f"%{q[:128]}%"
             clauses.append(

@@ -70,6 +70,7 @@
           <input id="include-simulation" type="checkbox" data-i18n-aria="sim.toggle">
           <span data-i18n="sim.toggle"></span>
         </label>
+        <button id="sim-manage" class="compact" type="button" data-i18n="sim.manage" data-i18n-aria="sim.manageHint" data-i18n-title="sim.manageHint"></button>
         <button id="lang-toggle" class="compact" data-lang-toggle type="button">EN</button>
         <span id="operator-identity" class="operator-identity" hidden></span>
         <button id="operator-lock" class="compact" type="button" data-i18n-title="auth.lock" data-i18n-aria="auth.lock">⌁</button>
@@ -659,5 +660,27 @@
 </div>
 <script src="/static/i18n.js"></script>
 <script type="module" src="/static/app.js"></script>
+
+    <dialog id="sim-dialog" class="sim-dialog" aria-labelledby="sim-title">
+      <form method="dialog">
+        <h2 id="sim-title" data-i18n="sim.title"></h2>
+        <p data-i18n="sim.intro"></p>
+        <p id="sim-status" role="status" aria-live="polite"></p>
+        <label>
+          <span data-i18n="sim.state"></span>
+          <select id="sim-state">
+            <option value="quiet" data-i18n="sim.state.quiet"></option>
+            <option value="normal" data-i18n="sim.state.normal" selected></option>
+            <option value="busy" data-i18n="sim.state.busy"></option>
+            <option value="incident" data-i18n="sim.state.incident"></option>
+          </select>
+        </label>
+        <div class="sim-actions">
+          <button id="sim-load" type="button" data-i18n="sim.load"></button>
+          <button id="sim-remove" type="button" data-i18n="sim.remove"></button>
+          <button value="close" data-i18n="sim.close"></button>
+        </div>
+      </form>
+    </dialog>
 </body>
 </html>

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .migrations import apply_migrations, enable_wal
+from .store_common import SIM_SESSION_PREFIX, prefix_scope_sql
 
 
 ALERT_STATUSES = {"new", "acknowledged", "investigating", "closed"}
@@ -161,6 +162,8 @@ class AlertStore:
 
     def list(self, limit: int = 100, status: str | None = None, severity: str | None = None) -> list[dict[str, Any]]:
         clauses, params = [], []
+        if scope_clause := prefix_scope_sql("session_id", SIM_SESSION_PREFIX):
+            clauses.append(scope_clause)
         if status:
             clauses.append("status=?")
             params.append(status[:32])
@@ -227,11 +230,12 @@ class AlertStore:
         that have been dispositioned, not detector accuracy in the abstract.
         When ``hours`` is given, only alerts created in that window are counted.
         """
-        where = ""
+        scope_clause = prefix_scope_sql("session_id", SIM_SESSION_PREFIX)
+        where = f" WHERE {scope_clause}" if scope_clause else ""
         params: list[Any] = []
         if hours is not None:
             since = (datetime.now(timezone.utc) - timedelta(hours=max(1, min(int(hours), 8760)))).isoformat()
-            where = " WHERE created_at >= ?"
+            where += (" AND" if where else " WHERE") + " created_at >= ?"
             params.append(since)
         with self.connect() as conn:
             rows = conn.execute(
@@ -326,6 +330,8 @@ class AlertStore:
         and are simply excluded (never counted as zero).
         """
         clauses = ["created_at IS NOT NULL"]
+        if scope_clause := prefix_scope_sql("session_id", SIM_SESSION_PREFIX):
+            clauses.append(scope_clause)
         params: list[Any] = []
         if hours is not None:
             since = (datetime.now(timezone.utc) - timedelta(hours=max(1, min(int(hours), 8760)))).isoformat()

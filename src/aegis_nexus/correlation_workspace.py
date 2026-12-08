@@ -10,6 +10,7 @@ from typing import Any
 
 from .correlation import parse_ts
 from .migrations import apply_migrations, enable_wal
+from .store_common import event_scope_sql
 
 
 CORRELATION_SCHEMA_VERSION = "1.0"
@@ -247,6 +248,7 @@ class CorrelationWorkspace:
                 SELECT id,timestamp,source_ip,session_id,honeypot,service,destination_port,asn,observed,derived
                 FROM events
                 WHERE session_id!=? AND timestamp>=? AND timestamp<=?
+                """ + (" AND " + event_scope_sql() if event_scope_sql() else "") + """
                 ORDER BY timestamp DESC,id DESC
                 LIMIT ?
                 """,

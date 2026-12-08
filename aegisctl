@@ -25,7 +25,7 @@ aegisctl $(T 'comando' 'command')
   env-fix            $(T 'ripara .env in modo sicuro (backup + chiavi mancanti + JSON non valido)' 'safely repair .env (backup + missing keys + invalid JSON)')
   ports [--remap]    $(T 'controlla/riassegna le porte occupate' 'check/reassign busy ports')
   test               $(T 'genera telemetria REALE di prova dal decoy web locale' 'generate REAL test telemetry from the local web decoy')
-  demo               $(T 'carica lo scenario di SIMULAZIONE (dati sintetici etichettati)' 'load the SIMULATION scenario (labelled synthetic data)')
+  sim load|regen|remove|status   $(T 'SIMULAZIONE completa (dati sintetici etichettati; remove non tocca i dati reali). Alias: demo' 'complete SIMULATION (labelled synthetic data; remove never touches real data). Alias: demo')
   backup             $(T 'backup del database (volume dati)' 'database backup (data volume)')
   update             $(T 'aggiorna il codice (git pull --ff-only) e ricostruisce, conservando dati' 'update code (git pull --ff-only) and rebuild, keeping data')
   live [check|enable|disable|status]   $(T 'espone i decoy ad attacchi REALI con controlli (egress guard, console privata)' 'expose the decoys to REAL attacks with safeguards (egress guard, private console)')
@@ -130,11 +130,23 @@ case "$CMD" in
     done
     die "$(T 'Evento non visto entro 30s: ./aegisctl doctor e ./aegisctl logs collector' 'Event not seen within 30s: ./aegisctl doctor and ./aegisctl logs collector')" ;;
 
-  demo)
+  sim|demo)
     need_docker
-    info "$(T 'Carico lo scenario demo dal contenitore del sensore SSH (IP RFC 5737, dati sintetici).' 'Loading the demo scenario from the SSH sensor container (RFC 5737 IPs, synthetic data).')"
-    dc exec -T -e AEGIS_URL=http://collector:8600/api/v1/events ssh-decoy python scripts/load_demo.py --simulation
-    say "$(T 'Dati di SIMULAZIONE: nella console attiva la casella «Dati di simulazione» (in alto) per vederli. Non sono telemetria reale.' 'SIMULATION data: tick “Simulation data” (top bar) in the console to see it. It is not real telemetry.')" ;;
+    sub="${1:-load}"; [ "$CMD" = demo ] || shift || true
+    [ "$CMD" = demo ] && sub=load
+    state="normal"; [ "${1:-}" = "--state" ] && state="${2:-normal}"
+    case "$sub" in
+      load|regen)
+        info "$(T "Carico la SIMULAZIONE completa (stato: $state; IP RFC 5737, dati sintetici, sostituisce la simulazione precedente)." "Loading the complete SIMULATION (state: $state; RFC 5737 IPs, synthetic data, replaces any previous simulation).")"
+        operator_call POST /api/v1/simulation "{\"state\":\"$state\"}" | diag_tool sim-summary
+        say "$(T 'Nella console attiva «Dati di simulazione» per vederli. Non sono telemetria reale; ./aegisctl sim remove li elimina senza toccare i dati reali.' 'In the console tick “Simulation data” to see it. It is not real telemetry; ./aegisctl sim remove deletes it without touching real data.')" ;;
+      remove)
+        operator_call DELETE /api/v1/simulation | diag_tool sim-summary
+        ok "$(T 'Simulazione rimossa: la telemetria reale è intatta.' 'Simulation removed: real telemetry is untouched.')" ;;
+      status)
+        operator_get /api/v1/simulation | diag_tool sim-summary ;;
+      *) die "$(T 'Uso: ./aegisctl sim load|regen|remove|status [--state quiet|normal|busy|incident]' 'Usage: ./aegisctl sim load|regen|remove|status [--state quiet|normal|busy|incident]')" ;;
+    esac ;;
 
   backup)
     need_docker; dc --profile ops run --rm backup

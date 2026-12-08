@@ -22,7 +22,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from .store_common import EVENT_FILTERS
+from .store_common import DATA_SCOPE, EVENT_FILTERS, event_scope_sql
 
 
 class AnalyticsStoreMixin:
@@ -187,7 +187,9 @@ class AnalyticsStoreMixin:
         counts: Counter[str] = Counter()
         with self.connect() as conn:
             rows = conn.execute(
-                "SELECT collector FROM events WHERE timestamp >= ? ORDER BY timestamp DESC LIMIT ?",
+                "SELECT collector FROM events WHERE timestamp >= ?"
+                + (" AND " + event_scope_sql() if event_scope_sql() else "")
+                + " ORDER BY timestamp DESC LIMIT ?",
                 (since, self.analytics_max_events),
             ).fetchall()
         for row in rows:
@@ -224,6 +226,7 @@ class AnalyticsStoreMixin:
         since = (datetime.now(timezone.utc) - timedelta(hours=bounded_hours)).isoformat()
         result: dict[str, list[str]] = {}
         columns = ("country", "asn", "destination_port", "protocol", "service", "honeypot", "severity", "event_type")
+        scope_extra = ("AND " + event_scope_sql()) if event_scope_sql() else ""
         with self.connect() as conn:
             for column in columns:
                 rows = conn.execute(
@@ -231,6 +234,7 @@ class AnalyticsStoreMixin:
                     SELECT {column} AS value, COUNT(*) AS count
                     FROM events
                     WHERE timestamp >= ? AND {column} IS NOT NULL AND {column} != ''
+                    {scope_extra}
                     GROUP BY {column}
                     ORDER BY count DESC, value ASC
                     LIMIT 100
@@ -303,6 +307,21 @@ class AnalyticsStoreMixin:
         q: str | None = None,
         filters: dict[str, str] | None = None,
     ) -> dict[str, Any]:
+        # The explicit flag widens (never narrows) the request-level data scope.
+        current = DATA_SCOPE.get()
+        token = DATA_SCOPE.set("all" if include_simulation else current)
+        try:
+            return self._dashboard(hours, include_simulation, q, filters)
+        finally:
+            DATA_SCOPE.reset(token)
+
+    def _dashboard(
+        self,
+        hours: int,
+        include_simulation: bool,
+        q: str | None,
+        filters: dict[str, str] | None,
+    ) -> dict[str, Any]:
         bounded_hours = max(1, min(hours, 720))
         since = (datetime.now(timezone.utc) - timedelta(hours=bounded_hours)).isoformat()
         clauses = ["timestamp >= ?"]
@@ -333,7 +352,7 @@ class AnalyticsStoreMixin:
         if truncated:
             rows = rows[:self.analytics_max_events]
         events = [self._decode_analytics_row(row) for row in reversed(rows)]
-        if not include_simulation:
+        if DATA_SCOPE.get() == "real":
             events = [event for event in events if event["derived"].get("data_mode") != "simulation"]
 
         timeline: dict[str, int] = defaultdict(int)

@@ -1,0 +1,114 @@
+"""Simulation data must never leak into real views, and removal must preserve real telemetry."""
+
+import pytest
+
+from aegis_nexus.app import create_app
+
+MARKERS = ("aegis-simulation", "sim_", "case_sim_", "[SIM]", "AEGIS-SIM", '"data_mode": "simulation"',
+           '"data_mode":"simulation"')
+SKIP_ROUTES = {"/api/v1/simulation"}
+
+
+@pytest.fixture()
+def client(tmp_path):
+    app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "a.db"), "INGEST_API_KEY": "secret"})
+    c = app.test_client()
+    c.app_obj = app
+    return c
+
+
+def _real_event(client, ip="203.0.113.9", command="wget http://example.invalid/real"):
+    r = client.post("/api/v1/events", headers={"X-Aegis-Key": "secret"}, json={
+        "honeypot": "ssh-decoy-01", "event_type": "command",
+        "observed": {"source_ip": ip, "service": "ssh", "protocol": "tcp", "destination_port": 22,
+                     "command": command}})
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()["id"]
+
+
+def _static_get_routes(app):
+    for rule in app.url_map.iter_rules():
+        if "GET" in rule.methods and not rule.arguments and rule.rule.startswith("/api/") \
+                and rule.rule not in SKIP_ROUTES and "stream" not in rule.rule:
+            yield rule.rule
+
+
+def _body(client, path, query=""):
+    r = client.get(path + query)
+    return r.status_code, r.get_data(as_text=True)
+
+
+def test_load_reports_status_and_is_deterministic(client):
+    r = client.post("/api/v1/simulation", json={"state": "normal", "seed": 5})
+    assert r.status_code == 201
+    first = r.get_json()["status"]
+    assert first["events"] > 150 and first["sessions"] > 20 and first["cases"] >= 3 and first["alerts"] > 0
+    again = client.post("/api/v1/simulation", json={"state": "normal", "seed": 5}).get_json()["status"]
+    assert again["events"] == first["events"], "regenerate replaces, never duplicates"
+
+
+def test_invalid_state_rejected(client):
+    assert client.post("/api/v1/simulation", json={"state": "nope"}).status_code == 422
+
+
+def test_no_route_leaks_simulation_by_default(client):
+    _real_event(client)
+    client.post("/api/v1/simulation", json={})
+    leaks = []
+    for path in _static_get_routes(client.app_obj):
+        status, body = _body(client, path)
+        if status >= 500:
+            leaks.append((path, f"HTTP {status}"))
+        elif any(m in body for m in MARKERS):
+            leaks.append((path, "marker"))
+    assert not leaks, leaks
+
+
+def test_include_simulation_exposes_it_on_core_views(client):
+    client.post("/api/v1/simulation", json={})
+    for path in ("/api/v1/events", "/api/v1/sessions", "/api/v1/alerts", "/api/v1/cases"):
+        _, body = _body(client, path, "?include_simulation=true&limit=500")
+        assert any(m in body for m in MARKERS), path
+        _, plain = _body(client, path, "?limit=500")
+        assert not any(m in plain for m in MARKERS), path
+
+
+def test_dashboard_include_simulation_coherent(client):
+    real_id = _real_event(client)
+    base = client.get("/api/v1/dashboard").get_json()
+    client.post("/api/v1/simulation", json={})
+    assert client.get("/api/v1/dashboard").get_json()["totals"]["events"] == base["totals"]["events"]
+    with_sim = client.get("/api/v1/dashboard?include_simulation=true").get_json()
+    assert with_sim["totals"]["events"] > base["totals"]["events"]
+    assert real_id
+
+
+def test_remove_preserves_real_data_and_chain(client):
+    real_id = _real_event(client)
+    before = client.get("/api/v1/events").get_json()
+    client.post("/api/v1/simulation", json={})
+    removed = client.delete("/api/v1/simulation").get_json()
+    assert removed["removed"]["events"] > 100
+    assert removed["status"]["events"] == 0 and removed["status"]["cases"] == 0
+    after = client.get("/api/v1/events").get_json()
+    assert [e["id"] for e in after["items"]] == [e["id"] for e in before["items"]] == [real_id]
+    assert client.app_obj.extensions["aegis_store"].verify_event_chain()["ok"] is True
+
+
+def test_simulation_events_stay_outside_hash_chain(client):
+    _real_event(client)
+    client.post("/api/v1/simulation", json={})
+    store = client.app_obj.extensions["aegis_store"]
+    assert store.verify_event_chain()["ok"] is True
+    assert store.verify_event_chain()["records_verified"] == 1
+
+
+def test_diag_sim_summary_labels_real_vs_simulated():
+    import subprocess
+    import sys
+    out = subprocess.run(
+        [sys.executable, "scripts/aegis_diag.py", "--lang", "en", "sim-summary"],
+        input='{"status": {"events": 3, "sessions": 2, "alerts": 1, "cases": 1, "real_events": 9}}',
+        capture_output=True, text=True, check=True,
+    ).stdout
+    assert "SIMULATION: events=3" in out and "real_events=9" in out

@@ -48,7 +48,9 @@ from .pcap import DisabledPcapCaptureProvider, PcapEvidenceStore
 from .quarantine import QuarantineError, QuarantineStore
 from .security import SlidingWindowLimiter, verify_signed_payload
 from .sensor_sequence import SensorSequenceError, validate_heartbeat_sequence
+from .api_simulation import make_simulation_blueprint
 from .store import Store
+from .store_common import DATA_SCOPE
 from .suricata import SuricataValidationError, normalize_eve_event
 from .threat_context import LocalThreatContextEnricher
 from .threat_intelligence import validate_provider
@@ -596,6 +598,24 @@ def create_app(test_config: dict | None = None) -> Flask:
         return identity is not None
 
     @app.before_request
+    def bind_data_scope():
+        """Bind the real/simulation data scope for this request (default: real only)."""
+        truthy = {"1", "true", "yes", "on"}
+        if str(request.args.get("include_simulation", "")).lower() in truthy:
+            scope = "all"
+        elif str(request.args.get("data_mode", "")).lower() == "simulation":
+            scope = "sim"
+        else:
+            scope = "real"
+        g._data_scope_token = DATA_SCOPE.set(scope)
+
+    @app.teardown_request
+    def release_data_scope(_exc=None):
+        token = g.pop("_data_scope_token", None)
+        if token is not None:
+            DATA_SCOPE.reset(token)
+
+    @app.before_request
     def protect_trust_boundaries():
         sensor_ingest = (
             request.method == "POST"
@@ -947,6 +967,11 @@ def create_app(test_config: dict | None = None) -> Flask:
     )
 
     app.register_blueprint(make_alerts_blueprint(alert_store=alert_store, record_audit=record_audit))
+    app.register_blueprint(
+        make_simulation_blueprint(
+            store=store, detection_engine=detection_engine, alert_store=alert_store, record_audit=record_audit
+        )
+    )
     app.register_blueprint(
         make_iocs_blueprint(
             ioc_workspace=ioc_workspace,

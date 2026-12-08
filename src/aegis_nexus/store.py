@@ -20,6 +20,7 @@ from .store_cases import CaseStoreMixin
 from .store_analytics import AnalyticsStoreMixin
 from .store_events import EventStoreMixin
 from .store_sessions import SessionStoreMixin
+from .store_common import SIM_CASE_PREFIX, SIM_SESSION_PREFIX, event_scope_sql, prefix_scope_sql
 
 
 # Fixed vocabulary of collector-side operational counters (never attacker-set).
@@ -108,13 +109,24 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
             )
             return cursor.rowcount == 1
 
+    @staticmethod
+    def _is_simulation_event(event: dict[str, Any]) -> bool:
+        derived = event.get("derived")
+        return isinstance(derived, dict) and derived.get("data_mode") == "simulation"
+
     def _select_or_create_session(self, conn: sqlite3.Connection, event: dict[str, Any]) -> str:
         source_ip, honeypot, service, protocol, destination_port = session_identity(event)
         identity = (source_ip, honeypot, service, protocol, destination_port)
         explicit = explicit_session_token(event)
+        # Simulation and real telemetry never share a session: simulation sessions carry a
+        # reserved id prefix and are only ever joined by other simulation events.
+        simulated = self._is_simulation_event(event)
+        prefix = SIM_SESSION_PREFIX if simulated else ""
+        like = SIM_SESSION_PREFIX.replace("_", "\\_") + "%"
+        scope_sql = "id LIKE ? ESCAPE '\\'" if simulated else "id NOT LIKE ? ESCAPE '\\'"
 
         if explicit:
-            session_id = session_id_for_explicit(identity, explicit)
+            session_id = prefix + session_id_for_explicit(identity, explicit)
             row = conn.execute("SELECT * FROM sessions WHERE id=?", (session_id,)).fetchone()
             if row:
                 conn.execute(
@@ -149,9 +161,10 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
             """
             SELECT * FROM sessions
             WHERE source_ip=? AND honeypot=? AND service=? AND protocol=? AND destination_port=?
+              AND """ + scope_sql + """
             ORDER BY last_seen DESC LIMIT 1
             """,
-            (source_ip, honeypot, service, protocol, destination_port),
+            (source_ip, honeypot, service, protocol, destination_port, like),
         ).fetchone()
         if row and should_join(row["last_seen"], event["timestamp"]):
             conn.execute(
@@ -160,7 +173,7 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
             )
             return row["id"]
 
-        session_id = session_id_for(identity, event["timestamp"])
+        session_id = prefix + session_id_for(identity, event["timestamp"])
         conn.execute(
             """
             INSERT INTO sessions(
@@ -179,7 +192,22 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
         asn_data = asn.get("data") if isinstance(asn.get("data"), dict) else {}
         return data.get("country"), asn_data.get("asn"), data.get("latitude"), data.get("longitude")
 
-    def ingest(self, event: dict[str, Any], collector_received_at: str | None = None) -> dict[str, Any]:
+    def ingest(
+        self,
+        event: dict[str, Any],
+        collector_received_at: str | None = None,
+        *,
+        simulation: bool = False,
+    ) -> dict[str, Any]:
+        """Persist one normalized event.
+
+        ``simulation=True`` is reserved for the collector-side scenario loader: the row is
+        forced to ``derived.data_mode='simulation'``, kept out of the tamper-evident hash
+        chain and out of the sensor-sequence ledger, so removing simulation data can never
+        break integrity verification of real telemetry.
+        """
+        if simulation:
+            event = {**event, "derived": {**event.get("derived", {}), "data_mode": "simulation"}}
         observed = event["observed"]
         received_at = collector_received_at or datetime.now(timezone.utc).isoformat()
         country, asn, latitude, longitude = self._geo(event["enrichment"])
@@ -204,12 +232,13 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
                 json.dumps(event.get("collector", {}), ensure_ascii=False),
                 event["schema_version"], received_at,
             ))
-            stored = conn.execute(
-                f"SELECT {', '.join(HASHED_COLUMNS)} FROM events WHERE id=?", (event["id"],)
-            ).fetchone()
-            append_record(conn, dict(zip(HASHED_COLUMNS, tuple(stored), strict=False)))
+            if not simulation:
+                stored = conn.execute(
+                    f"SELECT {', '.join(HASHED_COLUMNS)} FROM events WHERE id=?", (event["id"],)
+                ).fetchone()
+                append_record(conn, dict(zip(HASHED_COLUMNS, tuple(stored), strict=False)))
             sequence = observed.get(SEQUENCE_FIELD)
-            if isinstance(sequence, dict):
+            if isinstance(sequence, dict) and not simulation:
                 # Same transaction as the event row: a sequence counts as received
                 # only if the event it numbers was actually stored.
                 record_event_sequence(conn, event["honeypot"], sequence, received_at)
@@ -222,6 +251,67 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
             "received_at": received_at,
             "collector_received_at": received_at,
         }
+
+    def simulation_status(self) -> dict[str, Any]:
+        """Counts of loader-created simulation data (read-only)."""
+        sim = event_scope_sql(scope="sim")
+        with self.connect() as conn:
+            events = int(conn.execute(f"SELECT COUNT(*) FROM events WHERE {sim}").fetchone()[0])
+            sessions = int(conn.execute(
+                f"SELECT COUNT(*) FROM sessions WHERE {prefix_scope_sql('id', SIM_SESSION_PREFIX, 'sim')}"
+            ).fetchone()[0])
+            cases = int(conn.execute(
+                f"SELECT COUNT(*) FROM cases WHERE {prefix_scope_sql('id', SIM_CASE_PREFIX, 'sim')}"
+            ).fetchone()[0])
+            alerts = 0
+            try:
+                alerts = int(conn.execute(
+                    f"SELECT COUNT(*) FROM alerts WHERE {prefix_scope_sql('session_id', SIM_SESSION_PREFIX, 'sim')}"
+                ).fetchone()[0])
+            except sqlite3.Error:
+                pass
+            meta = conn.execute(
+                f"SELECT derived FROM events WHERE {sim} ORDER BY timestamp DESC LIMIT 1"
+            ).fetchone()
+            real = int(conn.execute(f"SELECT COUNT(*) FROM events WHERE {event_scope_sql(scope='real')}").fetchone()[0])
+        scenario: dict[str, Any] = {}
+        if meta:
+            try:
+                scenario = (json.loads(meta[0]) or {}).get("simulation") or {}
+            except (TypeError, ValueError):
+                scenario = {}
+        return {"events": events, "sessions": sessions, "alerts": alerts, "cases": cases,
+                "real_events": real, "scenario": scenario, "loaded": events > 0}
+
+    def remove_simulation(self) -> dict[str, int]:
+        """Delete ONLY loader-created simulation data; real telemetry and its hash chain are untouched."""
+        sim = event_scope_sql(scope="sim")
+        sim_sessions = prefix_scope_sql("id", SIM_SESSION_PREFIX, "sim")
+        sim_alert_sessions = prefix_scope_sql("session_id", SIM_SESSION_PREFIX, "sim")
+        sim_cases = prefix_scope_sql("id", SIM_CASE_PREFIX, "sim")
+        with self.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            counts: dict[str, int] = {}
+            ids = [row[0] for row in conn.execute(
+                f"SELECT id FROM events WHERE {sim} AND chain_seq IS NULL"
+            ).fetchall()]
+            counts["alerts"] = conn.execute(f"DELETE FROM alerts WHERE {sim_alert_sessions}").rowcount
+            counts["cases"] = conn.execute(f"DELETE FROM cases WHERE {sim_cases}").rowcount
+            if self._table_has(conn, "correlation_links", "source_session_id"):
+                conn.execute(
+                    f"DELETE FROM correlation_links WHERE source_session_id IN (SELECT id FROM sessions WHERE {sim_sessions}) "
+                    f"OR related_session_id IN (SELECT id FROM sessions WHERE {sim_sessions})"
+                )
+            for start in range(0, len(ids), 500):
+                chunk = ids[start:start + 500]
+                conn.execute(f"DELETE FROM events WHERE id IN ({','.join('?' for _ in chunk)})", chunk)
+            counts["events"] = len(ids)
+            counts["sessions"] = conn.execute(f"DELETE FROM sessions WHERE {sim_sessions}").rowcount
+        return counts
+
+    @staticmethod
+    def _table_has(conn: sqlite3.Connection, table: str, column: str) -> bool:
+        return any(row[1] == column for row in conn.execute(f"PRAGMA table_info({table})").fetchall())
 
     def verify_event_chain(self) -> dict[str, Any]:
         """Verify the tamper-evident event hash chain (read-only)."""
@@ -361,7 +451,9 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
     def ip_profile(self, ip: str) -> dict[str, Any]:
         with self.connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM events WHERE source_ip=? ORDER BY timestamp DESC LIMIT 500",
+                "SELECT * FROM events WHERE source_ip=?"
+                + (" AND " + event_scope_sql() if event_scope_sql() else "")
+                + " ORDER BY timestamp DESC LIMIT 500",
                 (ip,),
             ).fetchall()
         events = [self._decode(row) for row in rows]
@@ -498,7 +590,7 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
         if database_ready:
             try:
                 with self.connect() as conn:
-                    event_count = int(conn.execute("SELECT COUNT(*) FROM events").fetchone()[0])
+                    event_count = int(conn.execute(f"SELECT COUNT(*) FROM events WHERE {event_scope_sql(scope='real')}").fetchone()[0])
             except sqlite3.Error:
                 event_count = None
 
@@ -590,6 +682,7 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
                     COUNT(*) AS total_events,
                     SUM(CASE WHEN collector_received_at >= ? THEN 1 ELSE 0 END) AS recent_events
                 FROM events
+                WHERE """ + event_scope_sql(scope="real") + """
                 GROUP BY honeypot
                 ORDER BY honeypot COLLATE NOCASE
                 """,

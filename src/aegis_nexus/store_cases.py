@@ -24,6 +24,8 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 
+from .store_common import SIM_CASE_PREFIX, prefix_scope_sql
+
 
 class CaseStoreMixin:
     @staticmethod
@@ -69,7 +71,7 @@ class CaseStoreMixin:
 
     def create_case(self, data: dict[str, Any]) -> dict[str, Any]:
         self.prune_cases()
-        case_id = "case_" + uuid.uuid4().hex[:20]
+        case_id = str(data.get("_case_id") or "") or "case_" + uuid.uuid4().hex[:20]
         now = self._case_now()
         closed_at = now if data["status"] == "closed" else None
         with self.connect() as conn:
@@ -129,6 +131,8 @@ class CaseStoreMixin:
     ) -> list[dict[str, Any]]:
         clauses: list[str] = []
         params: list[Any] = []
+        if scope_clause := prefix_scope_sql("id", SIM_CASE_PREFIX):
+            clauses.append(scope_clause)
         if status:
             clauses.append("status=?")
             params.append(status[:32])

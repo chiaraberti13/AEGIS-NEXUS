@@ -1910,6 +1910,33 @@ setCaseSeeder((payload) => {
     refresh();
   });
 
+  // Simulation manager: load/regenerate/remove ONLY simulation data (operator-gated server side).
+  const simDialog = $("sim-dialog");
+  const simStatus = async () => {
+    const box = $("sim-status");
+    try {
+      const st = await getJSON("/api/v1/simulation");
+      box.textContent = st.loaded
+        ? t("sim.status").replace("{events}", st.events).replace("{sessions}", st.sessions)
+          .replace("{alerts}", st.alerts).replace("{cases}", st.cases).replace("{real}", st.real_events)
+        : t("sim.empty");
+    } catch { box.textContent = t("sim.error"); }
+  };
+  const simAct = async (method, payload) => {
+    try {
+      await requestJSON("/api/v1/simulation", method, payload);
+      $("sim-status").textContent = t("sim.done");
+      await simStatus();
+      refresh();
+    } catch { $("sim-status").textContent = t("sim.error"); }
+  };
+  $("sim-manage").addEventListener("click", () => {
+    if (typeof simDialog.showModal === "function") simDialog.showModal(); else simDialog.setAttribute("open", "");
+    simStatus();
+  });
+  $("sim-load").addEventListener("click", () => simAct("POST", {state: $("sim-state").value}));
+  $("sim-remove").addEventListener("click", () => simAct("DELETE"));
+
   let searchTimer;
   $("global-search").addEventListener("input", () => {
     clearTimeout(searchTimer);

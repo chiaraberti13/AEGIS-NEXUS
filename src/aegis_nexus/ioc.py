@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .migrations import enable_wal
+from .store_common import event_scope_sql
 
 
 def ioc_id(ioc_type: str, value: str) -> str:
@@ -48,6 +49,7 @@ class IOCWorkspace:
                 SELECT id,timestamp,source_ip,session_id,honeypot,service,derived
                 FROM events
                 WHERE timestamp>=?
+                """ + (" AND " + event_scope_sql() if event_scope_sql() else "") + """
                 ORDER BY timestamp DESC,id DESC
                 LIMIT ?
                 """,

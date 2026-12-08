@@ -70,7 +70,11 @@ def verify_chain(conn: sqlite3.Connection, *, max_problems: int = 20) -> dict[st
         else:
             truncated = True
 
-    legacy = int(conn.execute("SELECT COUNT(*) FROM events WHERE chain_seq IS NULL").fetchone()[0])
+    # Loader-created simulation rows are deliberately outside the chain: not "legacy" evidence.
+    legacy = int(conn.execute(
+        "SELECT COUNT(*) FROM events WHERE chain_seq IS NULL "
+        "AND COALESCE(json_extract(derived,'$.data_mode'),'') <> 'simulation'"
+    ).fetchone()[0])
     columns = ", ".join(HASHED_COLUMNS)
     cursor = conn.execute(
         f"SELECT chain_seq, prev_hash, record_hash, {columns} FROM events "

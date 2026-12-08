@@ -93,6 +93,11 @@ console_url() { printf 'http://127.0.0.1:%s' "$(env_value AEGIS_CONSOLE_PORT | s
 http_code() { curl -s -o /dev/null -m 6 -w '%{http_code}' "$1" 2>/dev/null || echo 000; }
 
 # Authenticated GET; the key is passed through a curl config on stdin (not argv).
+operator_call() { # method path [json-body]
+  local key; key="$(env_tool show-key AEGIS_OPERATOR_API_KEY)" || return 1
+  { printf 'header = "X-Aegis-Operator-Key: %s"\n' "$key"; printf 'header = "Content-Type: application/json"\n'; } \
+    | curl -s -m 60 -K - -X "$1" ${3:+--data "$3"} "$(console_url)$2"
+}
 operator_get() { # path
   local key; key="$(env_tool show-key AEGIS_OPERATOR_API_KEY)" || return 1
   printf 'header = "X-Aegis-Operator-Key: %s"\n' "$key" | curl -s -m 8 -K - "$(console_url)$1"
