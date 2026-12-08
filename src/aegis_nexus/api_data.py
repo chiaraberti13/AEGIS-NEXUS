@@ -6,7 +6,6 @@ Every action is written to the operator audit log (the audit log itself survives
 from __future__ import annotations
 
 import os
-import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -74,8 +73,7 @@ def make_data_blueprint(*, store, quarantine_store, pcap_store, record_audit: Ca
         dry_run = request.args.get("dry_run") in {"1", "true", "yes"}
         if not dry_run and request.args.get("confirm", "").upper() not in CONFIRM_IMPORT:
             return jsonify({"error": "confirmation_required", "expected": sorted(CONFIRM_IMPORT)}), 400
-        work = Path(tempfile.mkdtemp(prefix="aegis-import-"))
-        work.chmod(0o700)
+        work = data_admin.staging_dir(db_path(), "aegis-import-")
         upload = work / "upload.db"
         try:
             total = 0

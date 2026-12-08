@@ -129,3 +129,27 @@ def test_reset_clears_simulation_state_and_evidence_files(app, tmp_path):
     st = _status(c)
     assert st["simulation"]["events"] == 0 and st["database"]["events"] == 0 and st["database"]["alerts"] == 0
     assert st["ingest"]["paused"] is False  # a reset restores the previous ingest state
+
+
+def test_export_stages_on_the_data_volume_not_in_tmp(tmp_path, monkeypatch):
+    """The container /tmp is a 16 MB tmpfs: staging there made real exports fail with HTTP 500."""
+    import sqlite3
+    import tempfile
+
+    from aegis_nexus import data_admin
+
+    db = tmp_path / "data" / "aegis.db"
+    db.parent.mkdir()
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE t(x)")
+    conn.commit()
+    conn.close()
+    other_tmp = tmp_path / "tiny-tmp"
+    other_tmp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(other_tmp))
+    archive, _ = data_admin.export_archive(db)
+    try:
+        assert db.parent.resolve() in archive.resolve().parents
+        assert not list(other_tmp.iterdir())
+    finally:
+        data_admin.safe_remove_tree(archive.parent)

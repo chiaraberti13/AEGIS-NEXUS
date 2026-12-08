@@ -82,10 +82,23 @@ def database_summary(db_path: str | Path) -> dict[str, Any]:
 
 # ── export ───────────────────────────────────────────────────────────────────
 
+def staging_dir(db_path: str | Path, prefix: str) -> Path:
+    """Private work directory on the DATA volume (next to the database), not in /tmp.
+
+    The container's /tmp is a tiny tmpfs (16 MB), far smaller than a real database, so staging a snapshot
+    or an uploaded archive there fails with "database or disk is full" (HTTP 500).
+    """
+    base = Path(db_path).resolve().parent / ".staging"
+    base.mkdir(parents=True, exist_ok=True)
+    base.chmod(0o700)
+    work = Path(tempfile.mkdtemp(prefix=prefix, dir=base))
+    work.chmod(0o700)
+    return work
+
+
 def export_archive(db_path: str | Path) -> tuple[Path, str]:
     """Write a consistent snapshot to a private temp dir; returns (file, sha256). Caller deletes the directory."""
-    work = Path(tempfile.mkdtemp(prefix="aegis-export-"))
-    work.chmod(0o700)
+    work = staging_dir(db_path, "aegis-export-")
     try:
         archive = backup_database(Path(db_path), work, keep=365, name_prefix="aegis-archive")
         digest = hashlib.sha256()
@@ -115,7 +128,7 @@ def _reference_programmable_objects() -> dict[tuple[str, str], str]:
 
         work = Path(tempfile.mkdtemp(prefix="aegis-schema-"))
         try:
-            conn = sqlite3.connect(work / "ref.db")
+            conn = sqlite3.connect(":memory:")
             try:
                 apply_migrations(conn)
                 _REFERENCE = {(r[0], r[1]): _normalise_sql(r[2]) for r in conn.execute(
