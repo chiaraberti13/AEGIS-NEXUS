@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Stack diagnostics for install.sh / aegisctl (standard library only).
+
+  status    stdin: `docker compose ps -a --format json`  -> table, exit 0/3
+  diagnose  stdin: container logs (already redacted)     -> bilingual hints
+
+`status` exit codes: 0 all services healthy/running, 3 at least one service is
+Restarting / Exited / Unhealthy / not created. `diagnose` always exits 0 and
+prints nothing when no known failure signature is found.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+EXPECTED_ALWAYS_UP_PREFIXES = ("collector", "ssh-decoy", "web-decoy", "legacy-decoy", "smtp-decoy",
+                               "redis-decoy", "mysql-decoy", "smb-decoy")
+
+# (needle in logs, hint IT, hint EN). First match of each distinct hint is printed.
+SIGNATURES = [
+    ("AEGIS_OPERATOR_KEYS must be valid JSON",
+     "AEGIS_OPERATOR_KEYS contiene un valore non-JSON (di solito una chiave incollata per errore). Per un singolo "
+     "operatore deve restare VUOTA: la credenziale della console è AEGIS_OPERATOR_API_KEY. Correggi con "
+     "`./aegisctl env-fix` oppure svuota la riga in .env, poi `./aegisctl restart`.",
+     "AEGIS_OPERATOR_KEYS holds a non-JSON value (usually a key pasted by mistake). For a single operator it must "
+     "stay EMPTY: the console login is AEGIS_OPERATOR_API_KEY. Fix with `./aegisctl env-fix` or empty that line "
+     "in .env, then `./aegisctl restart`."),
+    ("AEGIS_OPERATOR_KEYS must be a JSON object", "AEGIS_OPERATOR_KEYS deve essere un oggetto JSON {\"nome\":\"chiave\"} oppure vuota.",
+     "AEGIS_OPERATOR_KEYS must be a JSON object {\"name\":\"key\"} or empty."),
+    ("invalid operator identity", "Nome identità operatore non valido in AEGIS_OPERATOR_KEYS (ammessi A-Z a-z 0-9 . _ @ -).",
+     "Invalid operator identity name in AEGIS_OPERATOR_KEYS (allowed A-Z a-z 0-9 . _ @ -)."),
+    ("Worker failed to boot", "Gunicorn non ha avviato il worker: cerca sopra la riga `ValueError`/`Error` per la causa "
+     "(spesso una variabile di .env non valida). Esegui `./aegisctl env-check`.",
+     "Gunicorn could not boot the worker: look above for the `ValueError`/`Error` line for the cause (often an "
+     "invalid .env variable). Run `./aegisctl env-check`."),
+    ("must be valid JSON", "Una variabile JSON in .env non è valida: esegui `./aegisctl env-check`.",
+     "A JSON variable in .env is invalid: run `./aegisctl env-check`."),
+    ("Pool overlaps", "Una subnet Docker si sovrappone a una rete esistente: cambia i valori AEGIS_*_SUBNET in .env "
+     "(vedi `docker network ls`).", "A Docker subnet overlaps an existing network: change the AEGIS_*_SUBNET values "
+     "in .env (see `docker network ls`)."),
+    ("address already in use", "Una porta è già occupata sull'host: `./aegisctl ports --remap` assegna porte libere.",
+     "A port is already in use on the host: `./aegisctl ports --remap` picks free ports."),
+    ("port is already allocated", "Una porta è già occupata sull'host: `./aegisctl ports --remap` assegna porte libere.",
+     "A port is already in use on the host: `./aegisctl ports --remap` picks free ports."),
+    ("permission denied", "Permessi insufficienti (volume dati o socket Docker). Verifica l'appartenenza al gruppo "
+     "docker o usa sudo.", "Insufficient permissions (data volume or Docker socket). Check docker group membership "
+     "or use sudo."),
+    ("no space left on device", "Spazio su disco esaurito: libera spazio (`docker system df`, `docker image prune`).",
+     "Out of disk space: free space (`docker system df`, `docker image prune`)."),
+    ("database is locked", "Database bloccato: evita copie/backup del volume a stack acceso e riavvia con `./aegisctl restart`.",
+     "Database locked: avoid copying the volume while the stack runs and restart with `./aegisctl restart`."),
+    ("set AEGIS_", "Manca una variabile obbligatoria in .env: esegui `./aegisctl env-fix`.",
+     "A required variable is missing from .env: run `./aegisctl env-fix`."),
+    ("Failed to resolve", "Risoluzione DNS fallita durante la build: verifica rete/proxy dell'host.",
+     "DNS resolution failed during the build: check the host network/proxy."),
+]
+
+
+def _rows(raw: str) -> list[dict]:
+    raw = raw.strip()
+    if not raw:
+        return []
+    if raw.startswith("["):
+        return json.loads(raw)
+    return [json.loads(line) for line in raw.splitlines() if line.strip()]
+
+
+def classify(row: dict) -> str:
+    state = str(row.get("State", "")).lower()
+    health = str(row.get("Health", "")).lower()
+    if state == "restarting":
+        return "restarting"
+    if state in ("exited", "dead"):
+        return "exited"
+    if state == "created":
+        return "created"
+    if health == "unhealthy":
+        return "unhealthy"
+    if health == "starting":
+        return "starting"
+    if state == "running":
+        return "healthy" if health == "healthy" else "running"
+    return state or "unknown"
+
+
+def cmd_status(lang: str, quiet: bool) -> int:
+    rows = _rows(sys.stdin.read())
+    it = lang == "it"
+    problems = 0
+    seen = set()
+    for row in sorted(rows, key=lambda r: r.get("Service", "")):
+        service = row.get("Service", "?")
+        seen.add(service)
+        kind = classify(row)
+        bad = kind in ("restarting", "exited", "unhealthy", "created")
+        problems += bad
+        if not quiet:
+            mark = "✗" if bad else ("…" if kind == "starting" else "✓")
+            print(f"  {mark} {service:<14} {kind}")
+    for expected in EXPECTED_ALWAYS_UP_PREFIXES:
+        if expected not in seen:
+            problems += 1
+            print(f"  ✗ {expected:<14} " + ("non creato" if it else "not created"))
+    return 3 if problems else 0
+
+
+def cmd_diagnose(lang: str) -> int:
+    text = sys.stdin.read()
+    lowered = text.lower()
+    printed = set()
+    for needle, hint_it, hint_en in SIGNATURES:
+        if needle.lower() in lowered:
+            hint = hint_it if lang == "it" else hint_en
+            if hint not in printed:
+                printed.add(hint)
+                print("→ " + hint)
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--lang", default="en", choices=("it", "en"))
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    st = sub.add_parser("status")
+    st.add_argument("--quiet", action="store_true")
+    sub.add_parser("diagnose")
+    args = parser.parse_args()
+    return cmd_status(args.lang, args.quiet) if args.cmd == "status" else cmd_diagnose(args.lang)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

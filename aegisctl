@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# aegisctl — day-to-day management of an AEGIS-NEXUS install (start, stop, status,
+# diagnose, update, backup, credentials, test telemetry). Thin wrapper over docker compose.
+set -Eeuo pipefail
+AEGIS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export AEGIS_ROOT
+# shellcheck source=scripts/lib/common.sh
+. "$AEGIS_ROOT/scripts/lib/common.sh"
+# shellcheck source=scripts/lib/stack.sh
+. "$AEGIS_ROOT/scripts/lib/stack.sh"
+cd "$AEGIS_ROOT"
+
+usage() {
+  cat <<USAGE
+aegisctl $(T 'comando' 'command')
+  start | up         $(T 'avvia (o ricrea) i servizi' 'start (or recreate) the services')
+  stop | down        $(T 'ferma e rimuove i container; DATI E CHIAVI CONSERVATI' 'stop and remove containers; DATA AND KEYS ARE KEPT')
+  restart [svc]      $(T 'riavvia tutto o un servizio' 'restart everything or one service')
+  status             $(T 'stato dei servizi e della console' 'service and console status')
+  logs [svc]         $(T 'log in tempo reale (segreti oscurati)' 'follow logs (secrets masked)')
+  doctor             $(T 'diagnosi completa con suggerimenti risolutivi' 'full diagnosis with fix suggestions')
+  key                $(T 'mostra la credenziale operatore (campo «Accesso operatore»)' 'show the operator credential ("Operator access" field)')
+  rotate-keys [operator|sensors|all]   $(T 'ruota le chiavi (backup di .env automatico)' 'rotate keys (automatic .env backup)')
+  env-check          $(T 'valida .env prima dell’avvio' 'validate .env before starting')
+  env-fix            $(T 'ripara .env in modo sicuro (backup + chiavi mancanti + JSON non valido)' 'safely repair .env (backup + missing keys + invalid JSON)')
+  ports [--remap]    $(T 'controlla/riassegna le porte occupate' 'check/reassign busy ports')
+  test               $(T 'genera telemetria REALE di prova dal decoy web locale' 'generate REAL test telemetry from the local web decoy')
+  demo               $(T 'carica lo scenario di SIMULAZIONE (dati sintetici etichettati)' 'load the SIMULATION scenario (labelled synthetic data)')
+  backup             $(T 'backup del database (volume dati)' 'database backup (data volume)')
+  update             $(T 'aggiorna il codice (git pull --ff-only) e ricostruisce, conservando dati' 'update code (git pull --ff-only) and rebuild, keeping data')
+  geoip [status|install-dbip|use PATH...]   $(T 'configura GeoIP/ASN per la mappa' 'configure GeoIP/ASN for the map')
+Opzioni / Options: --lang it|en
+USAGE
+}
+
+while [ "${1:-}" = "--lang" ]; do LANG_UI="${2:-en}"; shift 2; done
+CMD="${1:-help}"; shift || true
+
+need_docker() {
+  local rc=0; docker_access || rc=$?
+  case "$rc" in
+    0) ;;
+    2) die "$(T 'Docker non installato: esegui ./install.sh' 'Docker is not installed: run ./install.sh')" ;;
+    *) die "$(T 'Docker non accessibile (daemon fermo o permessi): esegui ./aegisctl doctor' 'Docker not accessible (daemon stopped or permissions): run ./aegisctl doctor')" ;;
+  esac
+  [ -f "$AEGIS_ROOT/.env" ] || die "$(T '.env mancante: esegui ./install.sh' '.env missing: run ./install.sh')"
+}
+
+case "$CMD" in
+  help|-h|--help) usage ;;
+
+  start|up)
+    need_docker; env_tool validate >/dev/null || { env_tool validate; die "$(T 'Configurazione non valida (./aegisctl env-fix).' 'Invalid configuration (./aegisctl env-fix).')"; }
+    dc up -d --remove-orphans
+    wait_stack 150 && ok "$(T 'Servizi attivi e stabili' 'Services up and stable')" || { diagnose_stack; exit 1; } ;;
+
+  stop|down)
+    need_docker; dc down --remove-orphans; ok "$(T 'Servizi fermati. Volume dati e .env conservati (usa ./aegisctl start per riavviare).' 'Services stopped. Data volume and .env kept (use ./aegisctl start to restart).')" ;;
+
+  restart)
+    need_docker; if [ $# -gt 0 ]; then dc restart "$@"; else dc restart; fi
+    wait_stack 150 && ok "$(T 'Servizi attivi e stabili' 'Services up and stable')" || { diagnose_stack; exit 1; } ;;
+
+  status)
+    need_docker; step "$(T 'Servizi' 'Services')"; stack_status || true
+    step "$(T 'Console' 'Console')"; URL="$(console_url)"; echo "  $URL → $(http_code "$URL/health")"
+    operator_get /api/v1/sensors/health 2>/dev/null | python3 -c '
+import json,sys
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(0)
+for s in d.get("sensors", []): print("  •", s.get("sensor_id") or s.get("id"), "—", s.get("status") or s.get("state") or "")
+' || true ;;
+
+  logs)
+    need_docker; dc logs -f --no-color --tail 100 "$@" | python3 "$ENV_TOOL" --root "$AEGIS_ROOT" redact ;;
+
+  doctor)
+    step "$(T 'Diagnosi AEGIS-NEXUS' 'AEGIS-NEXUS diagnosis')"; PROBLEMS=0
+    # shellcheck source=scripts/lib/preflight.sh
+    . "$AEGIS_ROOT/scripts/lib/preflight.sh"
+    detect_platform; ok "$OS_NAME · $ARCH"
+    rc=0; docker_access || rc=$?
+    case "$rc" in
+      0) ok "$(T 'Docker raggiungibile' 'Docker reachable') (${DOCKER[*]})" ;;
+      2) err "$(T 'Docker non installato' 'Docker not installed')"; hint "./install.sh"; exit 1 ;;
+      4) err "$(T 'Permessi Docker insufficienti' 'Insufficient Docker permissions')"; hint "$(T 'Usa sudo oppure ./install.sh --docker-group (nota: ≈ root sull’host).' 'Use sudo or ./install.sh --docker-group (note: ≈ root on the host).')"; exit 1 ;;
+      *) err "$(T 'Daemon Docker non attivo' 'Docker daemon not running')"; hint "sudo systemctl enable --now docker"; exit 1 ;;
+    esac
+    if [ -f .env ]; then
+      if env_tool validate | sed 's/^/  /'; then :; else PROBLEMS=1; hint "./aegisctl env-fix"; fi
+    else err ".env $(T 'mancante' 'missing')"; hint "./install.sh"; exit 1; fi
+    flags=(); stack_running && flags+=(--ignore-listening)
+    env_tool ports ${flags[@]+"${flags[@]}"} >/dev/null 2>&1 && ok "$(T 'Porte libere' 'Ports free')" || { err "$(T 'Conflitto di porte' 'Port conflict')"; env_tool ports ${flags[@]+"${flags[@]}"} || true; hint "./aegisctl ports --remap"; PROBLEMS=1; }
+    quiet dc config -q && ok "$(T 'Compose valido' 'Compose valid')" || { err "$(T 'Compose non valido' 'Compose invalid')"; tail -n 4 "$LOG_FILE" 2>/dev/null || true; PROBLEMS=1; }
+    if stack_status; then ok "$(T 'Servizi sani' 'Services healthy')"; else PROBLEMS=1; diagnose_stack; fi
+    URL="$(console_url)"; c="$(http_code "$URL/health")"
+    if [ "$c" = 200 ]; then ok "$URL/health → 200"; else err "$URL/health → $c  ($(T 'se 000: il collector non ascolta; vedi i log sopra' 'if 000: the collector is not listening; see the logs above'))"; PROBLEMS=1; fi
+    operator_get /api/v1/operator/status 2>/dev/null | grep -q '"authenticated":[ ]*true' \
+      && ok "$(T 'La credenziale operatore autentica' 'The operator credential authenticates')" || { warn "$(T 'Autenticazione operatore non verificata' 'Operator authentication not verified')"; }
+    free_kb="$(df -Pk "$AEGIS_ROOT" | awk 'NR==2{print $4}')"; [ "${free_kb:-0}" -gt 1000000 ] && ok "$(T 'Spazio disco' 'Disk space') $((free_kb/1024)) MiB" || { warn "$(T 'Poco spazio disco' 'Low disk space')"; }
+    [ "$PROBLEMS" = 0 ] && ok "$(T 'Nessun problema rilevato.' 'No problems found.')" || { err "$(T 'Problemi rilevati: segui i suggerimenti (→).' 'Problems found: follow the hints (→).')"; exit 1; } ;;
+
+  key)
+    [ -f .env ] || die "$(T '.env mancante: esegui ./install.sh' '.env missing: run ./install.sh')"
+    if [ "${1:-}" != "--raw" ] && [ ! -t 1 ]; then die "$(T 'Output non interattivo: per evitare di salvare il segreto in file/log usa --raw consapevolmente.' 'Non-interactive output: to avoid storing the secret in files/logs, use --raw deliberately.')"; fi
+    say "$(T 'Credenziale per il campo «Accesso operatore» della console (AEGIS_OPERATOR_API_KEY):' 'Credential for the console "Operator access" field (AEGIS_OPERATOR_API_KEY):')"
+    env_tool show-key AEGIS_OPERATOR_API_KEY || die "AEGIS_OPERATOR_API_KEY $(T 'mancante: ./aegisctl env-fix' 'missing: ./aegisctl env-fix')"
+    [ -t 1 ] && say "${C_DIM}$(T 'È un segreto: non condividerla. Non è la password di Ubuntu né AEGIS_OPERATOR_KEYS. Cancella lo schermo dopo l’uso (clear).' 'It is a secret: do not share it. It is not your OS password nor AEGIS_OPERATOR_KEYS. Clear your screen after use (clear).')${C_OFF}" || true ;;
+
+  rotate-keys)
+    [ -f .env ] || die ".env missing"
+    env_tool rotate "$@"
+    say "$(T 'Applico: i container vengono ricreati con le nuove chiavi.' 'Applying: containers are recreated with the new keys.')"
+    if docker_access; then dc up -d --remove-orphans && wait_stack 150 && ok "OK" || diagnose_stack; fi
+    case "${1:-operator}" in operator) say "$(T 'La vecchia chiave operatore resta valida in AEGIS_OPERATOR_API_KEY_PREVIOUS finché non la svuoti.' 'The old operator key stays valid in AEGIS_OPERATOR_API_KEY_PREVIOUS until you clear it.')" ;; esac ;;
+
+  env-check) env_tool validate ;;
+  env-fix) env_tool fix ;;
+  ports) flags=(); docker_access 2>/dev/null && stack_running && flags+=(--ignore-listening); env_tool ports ${flags[@]+"${flags[@]}"} "$@" ;;
+
+  test)
+    need_docker; PORT="$(env_value AEGIS_PUBLIC_WEB_PORT)"; PORT="${PORT:-8080}"
+    TAG="aegis-selftest-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+    info "$(T "Invio una richiesta HTTP al decoy web su 127.0.0.1:$PORT (User-Agent: $TAG)" "Sending one HTTP request to the web decoy on 127.0.0.1:$PORT (User-Agent: $TAG)")"
+    [ "$(curl -s -o /dev/null -m 6 -A "$TAG" -w '%{http_code}' "http://127.0.0.1:$PORT/aegis-selftest")" != 000 ] || die "$(T 'Il decoy web non risponde (./aegisctl doctor).' 'The web decoy does not answer (./aegisctl doctor).')"
+    for _ in $(seq 1 15); do
+      if operator_get "/api/v1/events?limit=5&q=$TAG" 2>/dev/null | grep -q "$TAG"; then
+        ok "$(T 'Telemetria REALE acquisita: sensore → collector → console.' 'REAL telemetry captured: sensor → collector → console.')"
+        say "  $(T 'Aprila in Live Feed / Dashboard. L’IP sorgente è privato (rete Docker), quindi sulla mappa conta come «non mappato»: è corretto.' 'Find it in Live Feed / Dashboard. The source IP is private (Docker network), so on the map it counts as "unmapped": that is expected.')"
+        exit 0
+      fi
+      sleep 2
+    done
+    die "$(T 'Evento non visto entro 30s: ./aegisctl doctor e ./aegisctl logs collector' 'Event not seen within 30s: ./aegisctl doctor and ./aegisctl logs collector')" ;;
+
+  demo)
+    need_docker
+    info "$(T 'Carico lo scenario demo dal contenitore del sensore SSH (IP RFC 5737, dati sintetici).' 'Loading the demo scenario from the SSH sensor container (RFC 5737 IPs, synthetic data).')"
+    dc exec -T -e AEGIS_URL=http://collector:8600/api/v1/events ssh-decoy python scripts/load_demo.py --simulation
+    say "$(T 'Dati di SIMULAZIONE: nella console attiva la casella «Dati di simulazione» (in alto) per vederli. Non sono telemetria reale.' 'SIMULATION data: tick “Simulation data” (top bar) in the console to see it. It is not real telemetry.')" ;;
+
+  backup)
+    need_docker; dc --profile ops run --rm backup
+    ok "$(T 'Backup completato nel volume dati (AEGIS_BACKUP_DIR). Salva .env separatamente: contiene le chiavi (chmod 600).' 'Backup written to the data volume (AEGIS_BACKUP_DIR). Store .env separately: it holds your keys (chmod 600).')" ;;
+
+  update)
+    need_docker
+    [ -d .git ] || die "$(T 'Non è un checkout git.' 'Not a git checkout.')"
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then die "$(T 'Modifiche locali ai file tracciati: salvale o annullale prima di aggiornare.' 'Local changes to tracked files: stash or revert them before updating.')"; fi
+    stack_running && { info "$(T 'Backup preventivo…' 'Pre-update backup…')"; dc --profile ops run --rm backup >/dev/null 2>&1 || warn "$(T 'Backup non riuscito' 'Backup failed')"; }
+    git pull --ff-only
+    exec "$AEGIS_ROOT/install.sh" --yes --lang "$LANG_UI" ;;
+
+  geoip)
+    exec "$AEGIS_ROOT/scripts/aegis_geoip.sh" "$@" ;;
+
+  *) err "$(T "Comando sconosciuto: $CMD" "Unknown command: $CMD")"; usage; exit 64 ;;
+esac

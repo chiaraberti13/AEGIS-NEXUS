@@ -18,3 +18,7 @@ build/
 
 # Operator-supplied threat context feeds
 /threat-context/
+
+# Local install state (logs, rotation backups of .env)
+/.aegis/
+.env.bak.*

@@ -117,10 +117,14 @@ def _load_operator_keys(raw: str) -> dict[str, str | list[str]]:
         return {}
     try:
         parsed = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise ValueError("AEGIS_OPERATOR_KEYS must be valid JSON") from exc
+    except json.JSONDecodeError:
+        raise ValueError(
+            "AEGIS_OPERATOR_KEYS must be valid JSON (an object such as {\"alice\":\"long-key\"}) or empty. "
+            "A single-operator install must leave it empty: the console login is AEGIS_OPERATOR_API_KEY. "
+            "Run ./aegisctl env-check to validate .env"
+        ) from None
     if not isinstance(parsed, dict):
-        raise ValueError("AEGIS_OPERATOR_KEYS must be a JSON object")
+        raise ValueError("AEGIS_OPERATOR_KEYS must be a JSON object (or empty). See ./aegisctl env-check")
     if len(parsed) > MAX_OPERATOR_IDENTITIES:
         raise ValueError(f"AEGIS_OPERATOR_KEYS supports at most {MAX_OPERATOR_IDENTITIES} identities")
 

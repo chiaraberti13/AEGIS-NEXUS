@@ -1,0 +1,353 @@
+"""End-to-end tests of install.sh / aegisctl with a fake `docker` and a fake console.
+
+Real Docker is not used: the shim records every call and simulates the scenarios the
+real Ubuntu 25.10 installation hit (no Docker, no socket permission, a collector that
+crash-loops on AEGIS_OPERATOR_KEYS, busy ports, re-runs). What is NOT proven here is
+the container build/runtime itself; that is covered by the Docker smoke in the roadmap.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+SERVICES = ["collector", "ssh-decoy", "web-decoy", "legacy-decoy", "smtp-decoy", "redis-decoy", "mysql-decoy", "smb-decoy"]
+
+FAKE_DOCKER = r'''#!/usr/bin/env python3
+import json, os, sys
+state = json.load(open(os.environ["FAKE_STATE"]))
+calls = os.environ["FAKE_CALLS"]
+args = sys.argv[1:]
+open(calls, "a").write(" ".join(args) + "\n")
+mode = state.get("mode", "ok")
+services = %(services)s
+def ps_rows():
+    rows = []
+    for s in services:
+        row = {"Service": s, "State": "running", "Health": "healthy" if s == "collector" else ""}
+        if mode == "crashloop" and s == "collector":
+            row.update({"State": "restarting", "Health": ""})
+        rows.append(row)
+    return rows
+if args[:1] == ["info"]:
+    if mode == "noperm":
+        sys.stderr.write("permission denied while trying to connect to the Docker daemon socket\n"); sys.exit(1)
+    sys.exit(0)
+if args[:1] == ["--version"]:
+    print("Docker version 27.0.0, build fake"); sys.exit(0)
+if args[:1] == ["buildx"]:
+    sys.exit(0 if state.get("buildx", True) else 1)
+if args[:1] == ["inspect"]:
+    print("collector 0"); sys.exit(0)
+if args[:1] == ["compose"]:
+    rest = [a for a in args[1:] if a not in ("--project-directory",) and not a.startswith("/")]
+    if "version" in rest:
+        print("5.0.0" if "--short" in rest else "Docker Compose version v5.0.0"); sys.exit(0)
+    if "config" in rest:
+        sys.exit(0)
+    if "build" in rest:
+        if mode == "buildfail":
+            sys.stderr.write("failed to solve: boom\n"); sys.exit(1)
+        sys.exit(0)
+    if "up" in rest:
+        sys.exit(0)
+    if "ps" in rest:
+        if "-q" in rest:
+            if any(" up" in line and line.startswith("compose") for line in open(calls)):
+                print("abc123")
+            sys.exit(0)
+        rows = ps_rows()
+        if "collector" in rest and "--format" in rest:
+            rows = [r for r in rows if r["Service"] == "collector"]
+        print("\n".join(json.dumps(r, separators=(",", ":")) for r in rows)); sys.exit(0)
+    if "logs" in rest:
+        if mode == "crashloop":
+            sys.stdout.write("collector-1  | ValueError: AEGIS_OPERATOR_KEYS must be valid JSON (an object such as ...)\n"
+                             "collector-1  | gunicorn.errors.HaltServer: <HaltServer 'Worker failed to boot.' 3>\n"
+                             "collector-1  | leaked %(leak)s here\n")
+        sys.exit(0)
+    sys.exit(0)
+sys.exit(0)
+''' % {"services": json.dumps(SERVICES), "leak": "@LEAK@"}
+
+
+class Console(BaseHTTPRequestHandler):
+    key = ""
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        if self.path == "/health":
+            self._send(200, '{"status":"ok"}')
+        elif self.path == "/":
+            self._send(200, "<html></html>")
+        elif self.path.startswith("/api/v1/operator/status"):
+            ok = self.headers.get("X-Aegis-Operator-Key") == Console.key
+            self._send(200, json.dumps({"authenticated": ok}))
+        elif self.path.startswith("/api/v1/sensors/health"):
+            self._send(200, json.dumps({"sensors": [{"sensor_id": "ssh-decoy-01"}]}))
+        else:
+            self._send(404, "{}")
+
+    def _send(self, code, body):
+        data = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture()
+def box(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for name in ("install.sh", "aegisctl", "docker-compose.yml", ".env.example"):
+        shutil.copy(ROOT / name, repo / name)
+    shutil.copytree(ROOT / "scripts", repo / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    # Minimal PATH: only the tools the scripts may use, so "no docker" is reproducible.
+    for tool in ("bash", "env", "python3", "curl", "awk", "sed", "grep", "df", "uname", "id", "date", "mkdir", "chmod", "cat",
+                 "tr", "tail", "head", "sort", "du", "cut", "nproc", "sleep", "od", "seq", "dirname", "tee", "wc", "mktemp",
+                 "cp", "mv", "rm", "git", "stat", "basename", "gzip", "sudo"):
+        found = shutil.which(tool)
+        if found and tool != "sudo":
+            (bindir / tool).symlink_to(found)
+    state = tmp_path / "state.json"
+    calls = tmp_path / "calls.log"
+    state.write_text(json.dumps({"mode": "ok"}))
+    calls.write_text("")
+    docker = bindir / "docker"
+    docker.write_text(FAKE_DOCKER)
+    docker.chmod(0o755)
+    return {"repo": repo, "bin": bindir, "state": state, "calls": calls, "tmp": tmp_path}
+
+
+def run_install(box, *args, mode="ok", with_docker=True, env_extra=None, input_text=None):
+    box["state"].write_text(json.dumps({"mode": mode}))
+    if not with_docker and (box["bin"] / "docker").exists():
+        (box["bin"] / "docker").unlink()
+    env = {
+        "PATH": str(box["bin"]), "HOME": str(box["tmp"]), "FAKE_STATE": str(box["state"]), "FAKE_CALLS": str(box["calls"]),
+        "AEGIS_WAIT_GRACE": "0", "AEGIS_SETTLE": "0", "AEGIS_POLL": "1", "NO_COLOR": "1", "LANG": "C",
+    }
+    env.update(env_extra or {})
+    return subprocess.run(["bash", str(box["repo"] / "install.sh"), "--lang", "en", *args], cwd=box["repo"], env=env,
+                          capture_output=True, text=True, timeout=120, input=input_text or "")
+
+
+def calls(box):
+    return box["calls"].read_text()
+
+
+def verbs(box):
+    """Compose sub-commands invoked so far (tokens of `docker compose ...` lines)."""
+    found = set()
+    for line in calls(box).splitlines():
+        tokens = line.split()
+        if tokens[:1] == ["compose"]:
+            found.update(tokens[1:])
+    return found
+
+
+@pytest.fixture()
+def console(box):
+    server = HTTPServer(("127.0.0.1", 0), Console)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield server.server_address[1]
+    server.shutdown()
+
+
+def mark_stack_running(box):
+    """Simulate a stack that already owns the console port (the fake console stands in for it)."""
+    with open(box["calls"], "a") as handle:
+        handle.write("compose --project-directory x up -d\n")
+
+
+def seed_env(box, port):
+    subprocess.run([sys.executable, str(box["repo"] / "scripts" / "aegis_env.py"), "--root", str(box["repo"]), "init"], check=True,
+                   capture_output=True)
+    env = box["repo"] / ".env"
+    text = re.sub(r"^AEGIS_CONSOLE_PORT=.*$", f"AEGIS_CONSOLE_PORT={port}", env.read_text(), flags=re.M)
+    env.write_text(text)
+    key = re.search(r"^AEGIS_OPERATOR_API_KEY=(.*)$", text, re.M).group(1)
+    Console.key = key
+    return key
+
+
+def test_no_docker_fails_clearly_and_installs_nothing_with_yes(box):
+    result = run_install(box, "--yes", with_docker=False)
+    out = result.stdout + result.stderr
+    assert result.returncode == 20
+    assert "Docker/Compose V2 required" in out and "--install-docker" in out
+    assert not (box["repo"] / ".env").exists()  # nothing touched before prerequisites are met
+
+
+def test_docker_permission_denied_without_sudo_explains_options(box):
+    result = run_install(box, "--yes", mode="noperm")
+    out = result.stdout + result.stderr
+    assert result.returncode == 23
+    assert "cannot use the Docker socket" in out and "docker group" in out and "root on the host" in out
+
+
+def test_check_mode_is_read_only(box):
+    result = run_install(box, "--check")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (box["repo"] / ".env").exists() and not (box["repo"] / ".aegis").exists()
+    assert "up" not in verbs(box)
+
+
+def test_fresh_install_prepares_env_without_manual_steps(box):
+    result = run_install(box, "--yes", "--no-start")
+    assert result.returncode == 0, result.stdout + result.stderr
+    env = (box["repo"] / ".env").read_text()
+    assert not re.search(r"=\s*change-me", env)
+    assert (os.stat(box["repo"] / ".env").st_mode & 0o777) == 0o600
+    assert "config" in verbs(box) and "up" not in verbs(box)
+
+
+def test_full_install_reports_console_login_and_never_prints_secrets(box, console):
+    key = seed_env(box, console)
+    mark_stack_running(box)
+    result = run_install(box, "--yes")
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out
+    assert f"http://127.0.0.1:{console}" in out
+    assert "AEGIS_OPERATOR_API_KEY" in out and "NOT your OS password" in out and "./aegisctl key" in out
+    assert "Operator credential verified" in out
+    assert key not in out
+    assert key not in (box["repo"] / ".aegis" / "install.log").read_text()
+    assert (os.stat(box["repo"] / ".aegis").st_mode & 0o777) == 0o700
+    assert "127.0.0.1 only" in out
+
+
+def test_rerun_is_idempotent_and_preserves_config(box, console):
+    seed_env(box, console)
+    mark_stack_running(box)
+    first = run_install(box, "--yes")
+    assert first.returncode == 0, first.stdout + first.stderr
+    before = (box["repo"] / ".env").read_text()
+    second = run_install(box, "--yes")
+    assert second.returncode == 0
+    assert (box["repo"] / ".env").read_text() == before
+    assert "kept (8)" in second.stdout or "Valid keys already present" in second.stdout
+    assert "down" not in verbs(box) and "-v" not in verbs(box) and "--volumes" not in verbs(box)  # never destroys volumes
+
+
+def test_invalid_operator_keys_aborts_before_any_container_is_touched(box):
+    run_install(box, "--yes", "--no-start")
+    env = box["repo"] / ".env"
+    env.write_text(re.sub(r"^AEGIS_OPERATOR_KEYS=.*$", "AEGIS_OPERATOR_KEYS=not-json", env.read_text(), flags=re.M))
+    box["calls"].write_text("")
+    result = run_install(box, "--yes")
+    out = result.stdout + result.stderr
+    assert result.returncode == 40
+    assert "must be empty" in out or "leave AEGIS_OPERATOR_KEYS empty" in out
+    assert "aegisctl env-fix" in out
+    assert not ({"up", "build"} & verbs(box))
+
+
+def test_crash_looping_collector_is_diagnosed_with_redacted_logs(box, console):
+    key = seed_env(box, console)
+    leak = FAKE_DOCKER  # keep linter quiet
+    del leak
+    box["docker_leak"] = key
+    # Make the fake logs leak the real key to prove redaction.
+    shim = box["bin"] / "docker"
+    shim.write_text(shim.read_text().replace("@LEAK@", key))
+    result = run_install(box, "--yes", mode="crashloop")
+    out = result.stdout + result.stderr
+    assert result.returncode == 52
+    assert "collector" in out and "Restarting" in out
+    assert "AEGIS_OPERATOR_KEYS holds a non-JSON value" in out
+    assert "gunicorn" in out.lower()
+    assert key not in out, "secret leaked in diagnostics"
+    assert "***" in out
+
+
+def test_build_failure_shows_log_tail_and_exit_code(box):
+    seed_env(box, free_port())
+    result = run_install(box, "--yes", mode="buildfail")
+    assert result.returncode == 50 and "failed to solve" in (result.stdout + result.stderr)
+
+
+def test_busy_ports_are_remapped_not_fatal(box):
+    run_install(box, "--yes", "--no-start")
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen(1)
+        port = busy.getsockname()[1]
+        env = box["repo"] / ".env"
+        env.write_text(re.sub(r"^AEGIS_PUBLIC_WEB_PORT=.*$", f"AEGIS_PUBLIC_WEB_PORT={port}", env.read_text(), flags=re.M))
+        result = run_install(box, "--yes", "--no-start")
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "AEGIS_PUBLIC_WEB_PORT" in result.stdout
+        assert f"AEGIS_PUBLIC_WEB_PORT={port}" not in env.read_text()
+
+
+def test_expose_sensors_is_explicit_and_warned(box):
+    run_install(box, "--yes", "--no-start")
+    result = run_install(box, "--yes", "--no-start", "--expose-sensors")
+    assert result.returncode == 0
+    assert "AEGIS_SENSOR_BIND=0.0.0.0" in (box["repo"] / ".env").read_text()
+    assert "exposed beyond loopback" in result.stdout
+
+
+def test_secure_default_binds_decoys_to_loopback():
+    compose = (ROOT / "docker-compose.yml").read_text()
+    decoy_ports = re.findall(r'^\s+- "(\$\{AEGIS_SENSOR_BIND:-127\.0\.0\.1\}:\$\{AEGIS_PUBLIC_[A-Z_]+_PORT:-\d+\}:\d+)"', compose, re.M)
+    assert len(decoy_ports) == 10
+    assert not re.findall(r'^\s+- "\$\{AEGIS_PUBLIC_[A-Z_]+_PORT:-\d+\}:\d+"', compose, re.M)
+
+
+def run_ctl(box, *args, mode="ok"):
+    box["state"].write_text(json.dumps({"mode": mode}))
+    env = {"PATH": str(box["bin"]), "HOME": str(box["tmp"]), "FAKE_STATE": str(box["state"]), "FAKE_CALLS": str(box["calls"]),
+           "AEGIS_WAIT_GRACE": "0", "AEGIS_SETTLE": "0", "AEGIS_POLL": "1", "NO_COLOR": "1", "LANG": "C"}
+    return subprocess.run(["bash", str(box["repo"] / "aegisctl"), "--lang", "en", *args], cwd=box["repo"], env=env,
+                          capture_output=True, text=True, timeout=60)
+
+
+def test_aegisctl_key_refuses_non_tty_unless_raw(box):
+    run_install(box, "--yes", "--no-start")
+    refused = run_ctl(box, "key")
+    assert refused.returncode != 0 and "--raw" in refused.stderr + refused.stdout
+    allowed = run_ctl(box, "key", "--raw")
+    key = re.search(r"^AEGIS_OPERATOR_API_KEY=(.*)$", (box["repo"] / ".env").read_text(), re.M).group(1)
+    assert key in allowed.stdout
+
+
+def test_aegisctl_doctor_reports_crash_loop_with_fix_hint(box, console):
+    seed_env(box, console)
+    shim = box["bin"] / "docker"
+    shim.write_text(shim.read_text().replace("@LEAK@", "x"))
+    result = run_ctl(box, "doctor", mode="crashloop")
+    out = result.stdout + result.stderr
+    assert result.returncode == 1
+    assert "restarting" in out and "env-fix" in out
+
+
+def test_aegisctl_stop_never_removes_volumes(box):
+    run_install(box, "--yes", "--no-start")
+    result = run_ctl(box, "stop")
+    assert result.returncode == 0
+    assert "down" in verbs(box) and "-v" not in verbs(box) and "--volumes" not in verbs(box)
+    assert "KEPT" in result.stdout or "kept" in result.stdout
