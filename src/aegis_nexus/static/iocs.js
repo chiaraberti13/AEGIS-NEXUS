@@ -12,7 +12,7 @@ export function setIocEventOpener(fn) {
   openEventInInvestigate = fn;
 }
 
-function renderIocList() {
+export function renderIocList() {
   const root = $("ioc-list");
   if (!root) return;
   root.replaceChildren();

@@ -101,3 +101,29 @@ def test_geo_attacks_endpoint_is_operator_gated(tmp_path):
     body = ok.get_json()
     assert body["provenance"] == "enrichment"
     assert "points" in body and "unmapped" in body
+
+
+def test_geo_attacks_exposes_top_ips_first_seen_and_replay_buckets(tmp_path):
+    store = Store(str(tmp_path / "aegis.db"))
+    for ip in ("203.0.113.5", "203.0.113.5", "203.0.113.6"):
+        event = _geo_event(ip, 37.75, -122.68)
+        store.ingest(event, collector_received_at=event["timestamp"])
+
+    geo = store.geo_attacks(hours=24)
+    point = geo["points"][0]
+    assert point["top_source_ips"] == [{"ip": "203.0.113.5", "count": 2}, {"ip": "203.0.113.6", "count": 1}]
+    assert point["first_seen"] <= point["last_seen"]
+    replay = geo["replay"]
+    assert len(replay["buckets"]) == 24 and replay["bucket_seconds"] == 3600
+    # Every event of the point lands in exactly one bucket (now => the last bucket window).
+    total = sum(n for bucket in replay["buckets"] for idx, n in bucket["counts"] if idx == 0)
+    assert total == 3
+
+
+def test_geo_attacks_replay_never_invents_unmapped_points(tmp_path):
+    store = Store(str(tmp_path / "aegis.db"))
+    event = _plain_event("10.0.0.5")
+    store.ingest(event, collector_received_at=event["timestamp"])
+    geo = store.geo_attacks(hours=24)
+    assert geo["points"] == []
+    assert all(bucket["counts"] == [] for bucket in geo["replay"]["buckets"])

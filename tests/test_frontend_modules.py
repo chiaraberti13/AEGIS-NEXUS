@@ -44,17 +44,27 @@ def test_core_is_a_leaf_module():
     )
 
 
-def test_view_modules_import_only_core():
+def _pure_leaf_libraries() -> set[str]:
+    """Modules with no local imports other than core.js's own role: pure helpers/data
+    (e.g. `mapgeo.js`, `worldmap.js`). Importing one cannot create a cycle."""
+    return {
+        name for name, p in _modules().items()
+        if name not in {ENTRY, LEAF} and not _local_imports(p)
+    }
+
+
+def test_view_modules_import_only_core_or_pure_leaf_libraries():
     modules = _modules()
-    views = {name: p for name, p in modules.items() if name not in {ENTRY, LEAF}}
+    leaves = _pure_leaf_libraries()
+    views = {name: p for name, p in modules.items() if name not in {ENTRY, LEAF} | leaves}
     offenders = {
-        name: sorted(imports - {LEAF})
+        name: sorted(imports - {LEAF} - leaves)
         for name, p in views.items()
-        if (imports := _local_imports(p)) - {LEAF}
+        if (imports := _local_imports(p)) - {LEAF} - leaves
     }
     assert offenders == {}, (
-        "view modules may import only from core.js (anything else risks an "
-        f"import cycle): {offenders}"
+        "view modules may import only core.js or pure leaf libraries that import nothing "
+        f"local (anything else risks an import cycle): {offenders}"
     )
 
 

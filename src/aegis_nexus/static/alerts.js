@@ -17,7 +17,7 @@ export function setCaseSeeder(fn) {
   caseSeeder = fn;
 }
 
-function renderAlertList() {
+export function renderAlertList() {
   const root = $("alert-list");
   if (!root) return;
   root.replaceChildren();

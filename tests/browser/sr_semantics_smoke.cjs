@@ -41,7 +41,10 @@ function fail(msg) {
       const unnamed = controls.filter((el) => !accName(el))
         .map((el) => (el.id ? "#" + el.id : el.tagName + "." + String(el.className).split(" ")[0]));
       const svgs = [...document.querySelectorAll("svg")].filter(visible);
-      const svgBad = svgs.filter((el) => el.getAttribute("role") !== "img" || !accName(el))
+      // The Attack Map is interactive (markers are role=button), so it is a named role=group
+      // (role=img would hide the markers from assistive technology); charts stay role=img.
+      const expectedRole = (el) => (el.id === "attack-map" ? "group" : "img");
+      const svgBad = svgs.filter((el) => el.getAttribute("role") !== expectedRole(el) || !accName(el))
         .map((el) => el.id || "(anon-svg)");
       const vp = (document.querySelector('meta[name="viewport"]') || {}).content || "";
       const maxScale = (vp.match(/maximum-scale\s*=\s*([\d.]+)/) || [])[1];

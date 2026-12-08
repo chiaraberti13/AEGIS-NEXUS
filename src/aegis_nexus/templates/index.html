@@ -16,6 +16,13 @@
     <input id="operator-key" type="password" data-i18n-placeholder="auth.placeholder" data-i18n-aria="auth.placeholder" autocomplete="current-password">
     <button class="compact auth-submit" type="submit" data-i18n="auth.submit"></button>
     <p id="operator-error" class="auth-error" role="alert" hidden data-i18n="auth.invalid"></p>
+    <details class="auth-help">
+      <summary data-i18n="auth.help.title"></summary>
+      <p data-i18n="auth.help.which"></p>
+      <p><code>./aegisctl key</code></p>
+      <p data-i18n="auth.help.notThese"></p>
+      <p><a href="https://github.com/chiaraberti13/AEGIS-NEXUS/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener noreferrer" data-i18n="auth.help.docs"></a></p>
+    </details>
     <button class="compact auth-language" type="button" data-lang-toggle>EN</button>
   </form>
 </div>
@@ -131,23 +138,39 @@
               <span id="map-count" class="badge">0</span>
               <span id="map-unmapped" class="badge" data-i18n-title="map.unmappedTitle">—</span>
               <button id="map-live" class="icon-button" type="button" aria-pressed="false" data-i18n-title="map.live" data-i18n-aria="map.live">▶</button>
+              <button id="map-heat-toggle" class="icon-button" type="button" aria-pressed="false" data-i18n-title="map.heat" data-i18n-aria="map.heat">◍</button>
               <button id="map-zoom-in" class="icon-button" type="button" data-i18n-title="map.zoomIn" data-i18n-aria="map.zoomIn">+</button>
               <button id="map-zoom-out" class="icon-button" type="button" data-i18n-title="map.zoomOut" data-i18n-aria="map.zoomOut">−</button>
               <button id="map-reset" class="icon-button" type="button" data-i18n-title="map.reset" data-i18n-aria="map.reset">↺</button>
+              <button id="map-fullscreen" class="icon-button" type="button" data-i18n-title="map.fullscreen" data-i18n-aria="map.fullscreen" hidden>⛶</button>
             </div>
           </div>
-          <svg id="attack-map" class="attack-map" viewBox="0 0 800 390" role="img" data-i18n-aria="map.title">
-            <g class="land">
-              <path d="M86 85l78-40 86 15 35 55-30 42-71 1-42 54-55-43z"/>
-              <path d="M251 226l50 11 28 55-18 70-39-20-27-67z"/>
-              <path d="M353 74l90-33 104 16 60 46-23 35-63 2-12 42-75-3-22-45-59-18z"/>
-              <path d="M418 188l78 0 43 47-17 90-55 47-44-48-17-79z"/>
-              <path d="M616 242l70-14 47 37-21 45-75 2-28-37z"/>
-            </g>
-            <g id="map-points"></g>
-          </svg>
+          <div id="map-stage" class="map-stage">
+            <svg id="attack-map" class="attack-map" viewBox="0 0 1000 394.4" role="group" tabindex="0" aria-describedby="map-keys" data-i18n-aria="map.title"></svg>
+            <div id="map-tooltip" class="map-tooltip" role="tooltip" hidden></div>
+            <div id="map-overlay" class="map-overlay" role="status" aria-live="polite" hidden></div>
+          </div>
+          <div class="map-toolbar">
+            <button id="map-replay" class="compact" type="button" aria-pressed="false" data-i18n="map.replay" disabled></button>
+            <div id="map-replay-controls" class="map-replay-controls" hidden>
+              <input id="map-replay-range" type="range" min="0" max="23" value="0" data-i18n-aria="map.replayRange">
+              <span id="map-replay-label" class="map-replay-label" aria-live="off"></span>
+            </div>
+          </div>
+          <div id="map-detail" class="map-detail" role="region" data-i18n-aria="map.detail.title" hidden></div>
+          <ul class="map-legend" data-i18n-aria="map.legend.title">
+            <li><span class="lg lg-0"></span><span data-i18n="map.sev.0"></span></li>
+            <li><span class="lg lg-1"></span><span data-i18n="map.sev.1"></span></li>
+            <li><span class="lg lg-2"></span><span data-i18n="map.sev.2"></span></li>
+            <li><span class="lg lg-3"></span><span data-i18n="map.sev.3"></span></li>
+            <li><span class="lg lg-4"></span><span data-i18n="map.sev.4"></span></li>
+            <li><span class="lg lg-cluster"></span><span data-i18n="map.legend.cluster"></span></li>
+            <li class="lg-text" data-i18n="map.legend.size"></li>
+          </ul>
+          <p id="map-keys" class="panel-note" data-i18n="map.legend.controls"></p>
           <p class="panel-note" data-i18n="map.attributionCaveat"></p>
           <p class="panel-note" data-i18n="map.limit"></p>
+          <p class="panel-note" data-i18n="map.basemap"></p>
           <!-- Screen-reader data-table equivalent of the map. Wrapped in a
                visually-hidden *block*: a bare visually-hidden <table> keeps its
                content's intrinsic width (table/caption layout ignores width:1px),

@@ -10,11 +10,11 @@ import {
   formatDate, fact,
   setUnauthorizedHandler,
 } from "./core.js";
-import { applyMapBox, zoomMap, loadGeoMap, toggleMapLive, setMapRefresh } from "./map.js";
+import { initMap, loadGeoMap, setMapRefresh, rerenderMapText } from "./map.js";
 import { loadHealth } from "./health.js";
-import { loadIocs, renderIocDetail, setIocEventOpener } from "./iocs.js";
+import { loadIocs, renderIocDetail, renderIocList, setIocEventOpener } from "./iocs.js";
 import {
-  loadAlerts, renderAlertDetail, saveAlert, addAlertNote, seedCaseFromAlert,
+  loadAlerts, renderAlertDetail, renderAlertList, saveAlert, addAlertNote, seedCaseFromAlert,
   setAlertEventOpener, setCaseSeeder,
 } from "./alerts.js";
 import { loadAudit, renderAuditList } from "./audit.js";
@@ -134,6 +134,7 @@ setCaseSeeder((payload) => {
     renderEnrichmentStatus();
     renderOperationsStatus();
     renderEventPagination();
+    rerenderMapText();
     if (state.relationGraph) {
       populateGraphKindFilter(state.relationGraph.nodes || []);
       renderRelations(state.relationGraph);
@@ -213,6 +214,7 @@ setCaseSeeder((payload) => {
     if (!data) return;
     state.enrichmentStatus = data;
     renderEnrichmentStatus();
+    rerenderMapText();
   }
 
   function renderThreatContextStatus() {
@@ -1979,17 +1981,10 @@ setCaseSeeder((payload) => {
   $("report-csv").addEventListener("click", downloadReportCSV);
   $("report-markdown").addEventListener("click", downloadReportMarkdown);
   $("export-stats").addEventListener("click", exportStats);
-  $("map-live").addEventListener("click", toggleMapLive);
-  $("map-zoom-in").addEventListener("click", () => zoomMap(.75));
-  $("map-zoom-out").addEventListener("click", () => zoomMap(1.33));
-  $("map-reset").addEventListener("click", () => {
-    state.mapBox = [0, 0, 800, 390];
-    applyMapBox();
-  });
 
   async function bootstrap() {
     i18n();
-    applyMapBox();
+    initMap();
     updateFilterCount();
     resetCaseEditor([]);
     try {

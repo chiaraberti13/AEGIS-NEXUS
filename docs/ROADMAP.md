@@ -52,11 +52,11 @@ Matrice di evidenze iniziale (baseline `685c8df`, 526 test dichiarati; 544 super
 | IN-02 | FEATURE_DONE | P0 · 2 g | — | `scripts/aegis_env.py`: variabili obbligatorie derivate da `docker-compose.yml`, chiavi da 384 bit indipendenti, `.env` 0600 atomico, completamento senza toccare valori validi, rilevamento di segnaposto/duplicati/chiavi corte, JSON (`AEGIS_OPERATOR_KEYS` vuota di default, speculare al loader dell'app), porte, CIDR, bool, `AEGIS_ALLOW_UNAUTHENTICATED_OPERATOR`, rotazione con backup (operatore a zero downtime), redazione dei log. 24 test in `tests/test_env_tool.py`, inclusi i casi reali di regressione. |
 | IN-03 | FEATURE_DONE | P0 · 0,5 g | IN-01 | Healthcheck del collector in Compose; messaggio di errore dell'app per `AEGIS_OPERATOR_KEYS` esplicito e senza eco del valore. |
 | IN-04 | FEATURE_DONE | P0 · 0,5 g | — | Default sicuro: decoy in ascolto su `127.0.0.1` (`AEGIS_SENSOR_BIND`), esposizione solo esplicita (`--expose-sensors`/`.env`), porta console configurabile. Nota di migrazione per installazioni esistenti. |
-| IN-05 | TODO | P1 · 3 g | — | Attack Map: base cartografica reale offline (Natural Earth 110m), confini, zoom/pan, clustering, heatmap, tooltip, legenda, stati vuoto/caricamento/errore, replay temporale, responsive e accessibile. |
-| IN-06 | TODO | P1 · 1 g | IN-05 | `aegisctl geoip` (status/use/install-dbip), stato GeoIP guidato in UI. |
-| IN-07 | TODO | P1 · 1 g | IN-01 | Schermata di accesso con istruzioni contestuali IT/EN e onboarding. |
-| IN-08 | TODO | P1 · 2 g | IN-01…IN-07 | README IT/EN, guide correlate, troubleshooting con gli errori reali. |
-| IN-09 | TODO | P2 · 1 g | IN-05 | Test browser (mappa con/senza dati, responsive, regressioni visive). |
+| IN-05 | FEATURE_DONE | P1 · 3 g | — | Natural Earth 1:110m (pubblico dominio) convertita offline da `scripts/build_world_map.py` in `worldmap.js`; `mapgeo.js` (proiezione, clustering, test Node), zoom/pan/tastiera, heatmap, tooltip, legenda, stati vuoto/errore, replay a 24 bucket, nomi paesi via `Intl.DisplayNames`, nessuna richiesta esterna (CSP `style-src 'self'`). Evidenze: `tests/test_js_unit.py`, `tests/test_browser_map.py` (Chromium: con/senza dati, mobile, SR), `tests/test_geo_attacks.py`. Corretto bug preesistente (import mancanti `renderAlertList`/`renderIocList`). |
+| IN-06 | PARTIAL | P1 · 1 g | IN-05 | `aegisctl geoip` (status, use, install-dbip) implementato (`scripts/aegis_geoip.sh`, overlay via `COMPOSE_FILE`). NON verificato: download DB-IP reale (policy di rete) e test automatici dello script; manca il suggerimento di stato GeoIP in UI oltre allo stato vuoto della mappa. Chiusura: test con `AEGIS_GEOIP_DBIP_BASE_URL` locale + hint UI. |
+| IN-07 | FEATURE_DONE | P1 · 1 g | IN-01 | Schermata di accesso con pannello «Quale chiave devo inserire?» IT/EN (`AEGIS_OPERATOR_API_KEY`, `./aegisctl key`, non password OS/chiave sensore/`AEGIS_OPERATOR_KEYS`, link a DEPLOYMENT.md) e errore esplicito. Evidenza: `tests/browser/nav_smoke.cjs` (Chromium), parità chiavi i18n nei test frontend. |
+| IN-08 | FEATURE_DONE | P1 · 2 g | IN-01…IN-07 | README.md/README.it.md riscritti (avvio automatizzato, installazione manuale come alternativa, nota porte sicura, troubleshooting con gli errori reali, GeoIP), nuovo `docs/DEPLOYMENT.md` bilingue (VPS/OVH, macchina separata, firewall Docker). Limite: link/anchor controllati a mano, non con un link checker. |
+| IN-09 | FEATURE_DONE | P2 · 1 g | IN-05 | Test browser Chromium della mappa (`map_smoke.cjs`, `sr_semantics_smoke.cjs`) con/senza dati, responsive e semantica per lettori di schermo. Regressioni visive pixel-based non implementate (OBSOLETE: coperte da asserzioni su DOM/contrasto). |
 
 ## Supply chain
 
@@ -197,3 +197,13 @@ Eseguite queste due azioni, si può applicare un tag stabile coerente con il ver
 La branch protection su `main` è stata abilitata e verificata (`gh api .../rules/branches/main`): ruleset `active` sul branch di default con 8 required status checks (i job di `ci.yml`), `strict` attivo, pull request obbligatoria (0 approvazioni, adatta a maintainer singolo) e blocco cancellazione del branch. I controlli CI sono ora **vincolanti al merge su `main`**.
 
 Stato finale del progetto: AN-01…AN-09 **FEATURE_DONE**. La verifica tecnica di release è completa e il gate definitivo è attivo. L'unico elemento non automatizzabile resta il test con software di tecnologia assistiva reale (obiettivo continuo dichiarato in ACCESSIBILITY.md). L'applicazione di un **tag stabile** è la sola azione residua ed è una decisione del proprietario; questa sessione non crea tag (operazione comunque vietata dal proxy di sessione).
+
+
+### Verifiche differite del ciclo IN (2026-12-08)
+
+| Verifica | Stato | Criterio di accettazione |
+| --- | --- | --- |
+| Installazione da checkout pulito su Ubuntu 25.10 reale (build immagini, avvio, `aegisctl test`) | DEFERRED | Eseguire `./install.sh` su host reale; build bloccata qui da Docker Hub 429. Installer provato con docker finto e dockerd reale fino alla build. |
+| ARM64 reale | DEFERRED | Solo logica di rilevamento arch testata. |
+| Download DB-IP live | DEFERRED | Vedi IN-06. |
+| Suite completa | Eseguita: 548 passati, 24 saltati; ruff pulito | Ripetere nella fase finale con PostgreSQL. |

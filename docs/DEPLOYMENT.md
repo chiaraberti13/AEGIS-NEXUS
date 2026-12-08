@@ -1,0 +1,92 @@
+# Deployment: local lab, separate machine, public VPS
+
+[Italiano](#italiano) · English below
+
+## English
+
+AEGIS-NEXUS is a honeypot: its decoys are *meant* to be attacked. Deploy it on infrastructure you own and
+that holds nothing else of value.
+
+### 1. Start it (all scenarios)
+
+```bash
+git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git && cd AEGIS-NEXUS
+./install.sh            # keys, .env, build, start, health checks
+./aegisctl status       # services + console
+./aegisctl key          # console login (AEGIS_OPERATOR_API_KEY)
+./aegisctl test         # REAL test telemetry through the web decoy
+```
+
+Out of the box everything listens on `127.0.0.1` only: it works, and nobody else can reach it.
+
+### 2. Choosing where to run it
+
+| Scenario | When | Exposure |
+|---|---|---|
+| Local lab (laptop/VM) | learning, demos, detections | loopback only (default) |
+| **Separate Ubuntu machine on a separate network** | home/office lab with real network traffic | forward only chosen ports from the router/firewall; VLAN with no route to your LAN |
+| Public VPS / dedicated server (e.g. OVH) | real Internet attack data | explicit `AEGIS_SENSOR_BIND=0.0.0.0` + provider firewall + egress guard |
+
+A separate machine on a separate network is the safest choice for a first real exposure.
+
+### 3. Checklist before exposing anything
+
+1. **Dedicated host.** Nothing else on it: no personal data, no other services, no credentials, no SSH keys you use elsewhere. Make a snapshot so you can wipe and restore.
+2. **Network isolation (separate machine).** Put it in its own VLAN/guest network. Firewall rules: *machine → your LAN: deny*; *Internet → chosen decoy ports: allow (port forward)*; *your admin PC → machine SSH: allow*. A compromised decoy must not be able to reach your other devices. On a Mac VM (Apple Virtualization) use a bridged interface on the isolated network, not shared access to your LAN.
+3. **Administration.** Reach the console through an SSH tunnel, never by publishing it:
+   `ssh -L 8600:127.0.0.1:8600 user@server` then open `http://127.0.0.1:8600`. Never put port 8600 on the Internet.
+4. **Your real SSH.** The SSH decoy listens on 2222 by default and does not touch your real `sshd` on port 22. Do **not** remap the decoy to port 22 until your real `sshd` has been moved to another port, uses key-only authentication, and you have confirmed you can log in on the new port in a second session (otherwise you lock yourself out).
+5. **Expose deliberately.** `./install.sh --expose-sensors` (or `AEGIS_SENSOR_BIND=0.0.0.0` in `.env`, then `./aegisctl restart`). Start with SSH and web only: `docker compose up -d collector ssh-decoy web-decoy`. Database/Redis/SMB decoys attract more noise and are rarely needed first.
+6. **Docker bypasses `ufw`.** Published container ports are opened by Docker in the `DOCKER` iptables chain regardless of `ufw allow/deny`. Enforce what is reachable with the **provider's network firewall** (or `DOCKER-USER` rules) and publish only the ports you want.
+7. **Outbound traffic.** Enable the egress guard on the host so a compromised decoy cannot attack others from your IP: `make egress-validate` then `make egress-guard` (root, explicit; see [SENSOR_ISOLATION.md](SENSOR_ISOLATION.md)).
+8. **Provider rules and law.** Check your provider's acceptable-use policy for honeypots before deploying. Source IPs are personal data: read [PRIVACY.md](PRIVACY.md), set retention (`AEGIS_RETENTION_DAYS`) and do not publish raw data. Never "hack back".
+9. **Maintenance.** `./aegisctl update`, `./aegisctl backup`, keep the OS patched, watch disk space (`./aegisctl doctor`).
+10. **Keys.** `.env` holds all secrets (mode 600). Back it up separately; rotate with `./aegisctl rotate-keys`.
+
+### 4. Is it working?
+
+`./aegisctl doctor` checks Docker, `.env`, ports, containers (Restarting/Exited/Unhealthy), console reachability and your login. Real attacks appear after the decoys are exposed; until then use `./aegisctl test` (real telemetry from your own machine) or `./aegisctl demo` (clearly labelled *simulation* data, shown with the “Simulation data” toggle).
+
+## Italiano
+
+AEGIS-NEXUS è un honeypot: i decoy sono fatti per essere attaccati. Installalo solo su infrastrutture tue e che non contengano altro di valore.
+
+### 1. Avvio (tutti gli scenari)
+
+```bash
+git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git && cd AEGIS-NEXUS
+./install.sh            # chiavi, .env, build, avvio, controlli
+./aegisctl status       # servizi + console
+./aegisctl key          # credenziale della console (AEGIS_OPERATOR_API_KEY)
+./aegisctl test         # telemetria REALE di prova tramite il decoy web
+```
+
+Di default tutto ascolta solo su `127.0.0.1`: funziona e nessun altro può raggiungerlo.
+
+### 2. Dove installarlo
+
+| Scenario | Quando | Esposizione |
+|---|---|---|
+| Laboratorio locale (portatile/VM) | studio, demo, detection | solo loopback (default) |
+| **Macchina Ubuntu separata su rete separata** | laboratorio casa/ufficio con traffico di rete reale | inoltra solo le porte scelte dal router/firewall; VLAN senza rotta verso la tua LAN |
+| VPS/server pubblico (es. OVH) | dati di attacco reali da Internet | `AEGIS_SENSOR_BIND=0.0.0.0` esplicito + firewall del provider + egress guard |
+
+Per una prima esposizione reale la macchina separata su rete separata è la scelta più sicura.
+
+### 3. Checklist prima di esporre qualcosa
+
+1. **Host dedicato.** Niente altro: nessun dato personale, altri servizi, credenziali o chiavi SSH usate altrove. Fai uno snapshot per poter ripristinare.
+2. **Isolamento di rete (macchina separata).** VLAN o rete ospiti dedicata. Regole: *macchina → tua LAN: nega*; *Internet → porte decoy scelte: consenti (port forward)*; *tuo PC di amministrazione → SSH della macchina: consenti*. Un decoy compromesso non deve raggiungere gli altri tuoi dispositivi. Su una VM Mac (Apple Virtualization) usa un’interfaccia bridged sulla rete isolata, non l’accesso condiviso alla tua LAN.
+3. **Amministrazione.** Raggiungi la console con un tunnel SSH, mai pubblicandola:
+   `ssh -L 8600:127.0.0.1:8600 utente@server` e apri `http://127.0.0.1:8600`. Non esporre mai la porta 8600 su Internet.
+4. **Il tuo SSH reale.** Il decoy SSH ascolta sulla 2222 e non tocca il vero `sshd` sulla 22. **Non** rimappare il decoy sulla 22 finché il vero `sshd` non è spostato su un’altra porta, con sola autenticazione a chiave, e hai verificato l’accesso sulla nuova porta da una seconda sessione (altrimenti resti chiusa fuori).
+5. **Espandi in modo consapevole.** `./install.sh --expose-sensors` (oppure `AEGIS_SENSOR_BIND=0.0.0.0` in `.env` e `./aegisctl restart`). Inizia solo con SSH e web: `docker compose up -d collector ssh-decoy web-decoy`. I decoy database/Redis/SMB attirano più rumore e raramente servono all’inizio.
+6. **Docker aggira `ufw`.** Le porte pubblicate dai container sono aperte da Docker nella catena iptables `DOCKER` a prescindere da `ufw allow/deny`. Controlla cosa è raggiungibile con il **firewall di rete del provider** (o regole `DOCKER-USER`) e pubblica solo le porte volute.
+7. **Traffico in uscita.** Attiva l’egress guard sull’host perché un decoy compromesso non attacchi altri dal tuo IP: `make egress-validate` poi `make egress-guard` (root, esplicito; vedi [SENSOR_ISOLATION.md](SENSOR_ISOLATION.md)).
+8. **Regole del provider e legge.** Verifica la policy d’uso accettabile del provider per gli honeypot prima di installare. Gli IP sorgente sono dati personali: leggi [PRIVACY.md](PRIVACY.md), imposta la retention (`AEGIS_RETENTION_DAYS`) e non pubblicare dati grezzi. Mai “hack back”.
+9. **Manutenzione.** `./aegisctl update`, `./aegisctl backup`, sistema aggiornato, controlla il disco (`./aegisctl doctor`).
+10. **Chiavi.** `.env` contiene tutti i segreti (permessi 600). Salvalo a parte; ruota con `./aegisctl rotate-keys`.
+
+### 4. Funziona?
+
+`./aegisctl doctor` verifica Docker, `.env`, porte, container (Restarting/Exited/Unhealthy), raggiungibilità della console e il tuo accesso. Gli attacchi reali compaiono dopo l’esposizione dei decoy; prima usa `./aegisctl test` (telemetria reale dalla tua macchina) o `./aegisctl demo` (dati di *simulazione* etichettati, visibili con l’opzione «Dati di simulazione»).

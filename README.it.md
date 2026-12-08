@@ -18,7 +18,7 @@
 <p align="center"><a href="SECURITY.md">Sicurezza</a> · <a href="docs/THREAT_MODEL.md">Modello di minaccia</a> · <a href="docs/DATA_PROVENANCE.md">Provenienza dei dati</a> · <a href="docs/NETWORK_EVIDENCE.md">Evidenza di rete</a> · <a href="docs/PRIVACY.md">Privacy e retention</a> · <a href="docs/INVESTIGATION.md">Investigazione</a> · <a href="docs/ONBOARDING.md">Onboarding</a> · <a href="docs/OPERATIONS.md">Operations</a> · <a href="docs/PERFORMANCE.md">Performance</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="LICENSE">Licenza</a></p>
 
 > [!IMPORTANT]
-> Esponi i sensori honeypot solo su infrastruttura di tua proprietà o che sei esplicitamente autorizzato a monitorare. La console si associa al loopback. Le porte dei sensori sono pubblicate sulle interfacce dell’host per impostazione predefinita. Prima di esporre qualcosa su Internet, leggi la documentazione su sicurezza, privacy e isolamento.
+> Esponi i sensori honeypot solo su infrastruttura di tua proprietà o che sei esplicitamente autorizzato a monitorare. La console si associa al loopback. Per impostazione predefinita anche i sensori sono legati a `127.0.0.1` (`AEGIS_SENSOR_BIND`): l'esposizione è una scelta esplicita. Prima di esporre qualcosa su Internet, leggi la documentazione su sicurezza, privacy e isolamento.
 
 ---
 
@@ -37,70 +37,26 @@
 
 👉 **Vuoi solo provarlo?** Vai all'[avvio rapido in 5 minuti](#-avvio-rapido-in-5-minuti). Nuovo con i termini? Vedi [Parole in parole semplici](#-parole-in-parole-semplici).
 
-## ⏱️ Avvio rapido (in 5 minuti)
-
-I container girano sul tuo computer. Per l’esercizio usa un host isolato o limita le porte dei sensori col firewall.
-
-**Prerequisiti — ti servono Docker Engine *e* il plugin Docker Compose v2.** Il sottocomando `docker compose` (con lo spazio) deve funzionare:
+## ⏱️ Avvio rapido (automatizzato, ~5 minuti)
 
 ```bash
-docker compose version      # deve stampare una versione, es. "Docker Compose version v2.x"
-```
-
-Se non funziona, installa il plugin. Su Ubuntu/Debian il pacchetto `docker.io` **non** lo include, quindi installa entrambi:
-
-```bash
-sudo apt update && sudo apt install -y docker.io docker-compose-v2
-sudo usermod -aG docker "$USER"   # per usare docker senza sudo — poi esci e rientra
-```
-
-Poi configura:
-
-```bash
-# 1. Scarica il codice
 git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git
 cd AEGIS-NEXUS
-
-# 2. Crea il file delle impostazioni
-cp .env.example .env
-
-# 3. Genera un segreto casuale e incolla un valore DIVERSO in ogni riga
-#    `change-me-...` di .env (esegui una volta per chiave — vedi elenco sotto)
-python3 -c "import secrets; print(secrets.token_urlsafe(48))"
-
-# 4. Avvia tutto (il primo avvio costruisce le immagini)
-docker compose up -d --build
-
-# 5. Verifica che sia sano (dovrebbe stampare {"status":"ok"})
-curl -fsS http://127.0.0.1:8600/health
+./install.sh
 ```
 
-Al passo 3, sostituisci **ogni** valore `change-me-...` in `.env` con un segreto generato a parte. Lo stack di default le richiede tutte (lasciarne una come `change-me-...` è insicuro):
+L'installer controlla il sistema (Linux amd64/arm64, macOS con Docker), Docker + Compose V2 + buildx, daemon e permessi, porte e disco, **genera da solo tutte le otto chiavi di sicurezza**, crea un `.env` privato, lo valida *prima* di avviare qualsiasi cosa, compila, avvia, attende che ogni container sia sano e stabile e mostra l'indirizzo della console. Si può rieseguire senza rischi: `.env`, chiavi e dati vengono conservati.
 
-```text
-AEGIS_SSH_SENSOR_API_KEY=<segreto-casuale-1>
-AEGIS_WEB_SENSOR_API_KEY=<segreto-casuale-2>
-AEGIS_LEGACY_SENSOR_API_KEY=<segreto-casuale-3>
-AEGIS_SMTP_SENSOR_API_KEY=<segreto-casuale-4>
-AEGIS_REDIS_SENSOR_API_KEY=<segreto-casuale-5>
-AEGIS_MYSQL_SENSOR_API_KEY=<segreto-casuale-6>
-AEGIS_SMB_SENSOR_API_KEY=<segreto-casuale-7>
-AEGIS_OPERATOR_API_KEY=<segreto-casuale-8>     # questa è il login della console
-```
+1. Apri **http://127.0.0.1:8600**.
+2. Nel campo **«Accesso operatore»** incolla il valore di **`AEGIS_OPERATOR_API_KEY`**. Mostralo in modo sicuro con `./aegisctl key`. **Non** è la password di Ubuntu, **non** è una chiave sensore e **non** è `AEGIS_OPERATOR_KEYS`.
+3. Genera la prima telemetria: `./aegisctl test` (evento **reale** tramite il decoy web) oppure `./aegisctl demo` (scenario di **simulazione**; attiva «Dati di simulazione» nella console).
 
-(`AEGIS_GENERIC_SENSOR_API_KEY` e `AEGIS_SURICATA_SENSOR_API_KEY` restano vuote se non abiliti quei profili opzionali.)
+Opzioni: `--yes` (non interattivo), `--check` (solo verifiche), `--install-docker` (consente di installare Docker/Compose con apt+sudo su Debian/Ubuntu), `--docker-group`, `--expose-sensors`, `--demo`, `--lang it|en`, `--verbose`. Nulla di privilegiato avviene senza il tuo consenso: di default Docker è usato con `sudo` comando per comando; aggiungere l'utente al gruppo `docker` (equivale a root sull'host) è solo su richiesta.
 
-**Se il passo 4 fallisce con `address already in use`**, un altro programma usa già una delle porte host di default dei decoy (tipicamente `8080`). Imposta una porta libera in `.env` e rilancia `docker compose up -d` — es. `AEGIS_PUBLIC_WEB_PORT=8081`. La console è su `127.0.0.1:8600`, legata solo a localhost.
+Uso quotidiano: `./aegisctl status | logs | restart | stop | update | backup | doctor | key | test | demo`.
+Dove installarlo e a cosa fare attenzione (macchina separata, VPS come OVH): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-Ora apri **http://127.0.0.1:8600** nel browser e, quando richiesto, incolla il tuo `AEGIS_OPERATOR_API_KEY`. Quella è la console SOC. 🎉
-
-Vuoi vedere apparire dei dati? Genera un po' di traffico di test locale e sicuro (vedi [Provalo](#-provalo)), poi guardalo comparire nel **Live Feed**. Quando hai finito:
-
-```bash
-docker compose down        # ferma tutto (conserva i tuoi dati)
-```
-
-> Bloccato? Vedi [Problemi comuni](#-problemi-comuni-troubleshooting).
+> Bloccata? Esegui `./aegisctl doctor` oppure vedi [Problemi comuni](#-problemi-comuni-troubleshooting).
 
 ## 🧩 Parole in parole semplici
 
@@ -215,7 +171,7 @@ flowchart LR
 
 Il diagramma riflette la topologia Compose predefinita. I tre decoy **non** condividono una rete di management laterale: ogni sensore ha la propria rete di esposizione e la propria rete di management `internal: true` collegata al collector. Le reti di esposizione sono normali bridge Docker, quindi **non sono un confine di controllo egress**; i deployment esposti su Internet devono limitare il traffico in uscita con il firewall host/VLAN.
 
-La console SOC è pubblicata solo su `127.0.0.1:8600` per default. Le porte dei sensori sono pubblicate sull'host senza binding su loopback, quindi la loro raggiungibilità reale da Internet dipende dall'host Docker, dal firewall e dalla policy NAT. Il forwarder Suricata opzionale punta all'endpoint di ingestione del collector; l'inoltro remoto dovrebbe passare per un percorso autorizzato protetto da TLS, non esporre direttamente la console operatore.
+La console SOC è pubblicata solo su `127.0.0.1:8600` per default. I decoy sono legati a `127.0.0.1` per default; se li esponi (`AEGIS_SENSOR_BIND=0.0.0.0`) la raggiungibilità reale da Internet dipende anche da host Docker, firewall e NAT (Docker aggira ufw: vedi docs/DEPLOYMENT.md). Il forwarder Suricata opzionale punta all'endpoint di ingestione del collector; l'inoltro remoto dovrebbe passare per un percorso autorizzato protetto da TLS, non esporre direttamente la console operatore.
 
 Il servizio di backup condivide solo il volume persistente `aegis-data` e gira con `network_mode: none`.
 
@@ -236,83 +192,59 @@ Il flusso tipico dell'analista è:
 
 Vedi il [Flusso di investigazione](docs/INVESTIGATION.md) per il modello di evidenza completo.
 
-## 🚀 Installazione completa (passo passo)
+## 🚀 Installazione completa (alternativa manuale)
 
-L'[avvio rapido](#-avvio-rapido-in-5-minuti) qui sopra basta per provare AEGIS. Questa sezione spiega ogni passo con un po' più di dettaglio.
+Usa questo percorso solo se non puoi eseguire `./install.sh` (ad esempio su un OS non supportato). Esegue a mano gli stessi passi.
 
-### 1. Prerequisiti
+### 1. Prerequisiti e compatibilità
 
-Ti serve, sul tuo computer:
+| Voce | Requisito |
+|---|---|
+| OS | Linux (percorso testato Ubuntu/Debian; altre distro: installa Docker a mano), macOS con Docker Desktop/OrbStack/Colima, WSL2 |
+| CPU | amd64 o arm64 (le immagini si compilano localmente) |
+| Risorse | ≥ 2 GiB RAM, ≈ 3 GiB di disco libero per la build |
+| Software | Docker Engine, **Docker Compose v2** (`docker compose version`), Docker Buildx (evita l'avviso «legacy builder is deprecated»), python3 |
 
-- **Docker Engine / Docker Desktop**, in esecuzione.
-- **Docker Compose v2** — verifica con `docker compose version` (nota lo spazio; deve stampare una versione). Su Ubuntu/Debian il pacchetto `docker.io` *non* lo include: `sudo apt install -y docker.io docker-compose-v2`. Per usare `docker` senza `sudo`: `sudo usermod -aG docker "$USER"`, poi esci e rientra.
-- **Git** per scaricare il codice.
-- Le porte host `2222`, `8080`, `2121`, `2323` e la porta locale `8600` libere (se una è occupata, vedi [Problemi comuni](#-problemi-comuni-troubleshooting)).
-- Per gli esempi da riga di comando: `curl`, un client SSH e `nc`/netcat.
+Ubuntu/Debian: `sudo apt update && sudo apt install -y docker.io docker-compose-v2 docker-buildx` (il solo pacchetto `docker.io` non include Compose v2).
 
-Python 3.12+ serve solo per lo sviluppo locale o gli script helper lato host (come il forwarder Suricata), non per il normale deployment Docker.
-
-### 2. Clona il repository
-
-```bash
-git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git
-cd AEGIS-NEXUS
-```
-
-### 3. Crea il file di ambiente
+### 2. Clona e crea `.env`
 
 ```bash
-cp .env.example .env
+git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git && cd AEGIS-NEXUS
+python3 scripts/aegis_env.py init        # crea .env (permessi 600) con 8 chiavi casuali; conserva i valori validi
+python3 scripts/aegis_env.py validate    # gli stessi controlli dell'installer
 ```
 
-`.env` è il tuo file privato di impostazioni (non viene mai committato). Genera un valore ad alta entropia diverso per **ogni** sensore e per l'account operatore:
+Preferisci chiavi del tutto manuali? `cp .env.example .env`, poi sostituisci ogni `change-me-...` con un valore indipendente da `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` (il validatore rifiuta segnaposto, duplicati e chiavi sotto 32 caratteri).
+
+### 3. Riferimento `.env` — cosa devi, puoi e non devi impostare
+
+`python3 scripts/aegis_env.py describe` stampa questa classificazione leggendo il file Compose.
+
+| Classe | Variabili | Regola |
+|---|---|---|
+| **Obbligatorie, generate automaticamente** | `AEGIS_SSH_SENSOR_API_KEY`, `AEGIS_WEB_SENSOR_API_KEY`, `AEGIS_LEGACY_SENSOR_API_KEY`, `AEGIS_SMTP_SENSOR_API_KEY`, `AEGIS_REDIS_SENSOR_API_KEY`, `AEGIS_MYSQL_SENSOR_API_KEY`, `AEGIS_SMB_SENSOR_API_KEY`, `AEGIS_OPERATOR_API_KEY` | un valore casuale indipendente ciascuna (≥ 32 caratteri). **`AEGIS_OPERATOR_API_KEY` è la credenziale della console.** |
+| **Da lasciare vuote** (installazione standard) | `AEGIS_OPERATOR_KEYS`, `AEGIS_OPERATOR_API_KEY_PREVIOUS`, `AEGIS_INGEST_API_KEY` | `AEGIS_OPERATOR_KEYS` è una mappa JSON per la modalità multi-analista; un valore non-JSON ferma il collector. Non incollarci mai la chiave della console. |
+| **Funzioni facoltative** | `AEGIS_GENERIC_SENSOR_API_KEY` (profilo TCP generico), `AEGIS_SURICATA_SENSOR_API_KEY`, `AEGIS_GEOIP_*`, `AEGIS_THREAT_CONTEXT_*`, `AEGIS_FORWARD_*`, `AEGIS_PCAP_*` | lascia vuote/commentate finché non attivi la funzione |
+| **Valori JSON** | `AEGIS_OPERATOR_KEYS`, `AEGIS_DECOY_PERSONA_JSON`, `AEGIS_DETECTION_RULES_JSON`, `AEGIS_THREAT_CONTEXT_ADAPTER_JSON` | un oggetto JSON, oppure vuote |
+| **Default personalizzabili** | `AEGIS_CONSOLE_PORT` (8600), `AEGIS_PUBLIC_*_PORT`, `AEGIS_SENSOR_BIND` (127.0.0.1), `AEGIS_RETENTION_DAYS`, `*_SUBNET`, … | cambia solo se serve |
+
+Esempio multi-operatore (facoltativo): `AEGIS_OPERATOR_KEYS={"alice":"una-chiave-lunga-casuale","bob":"un-altra-chiave-lunga"}`.
+
+### 4. Avvio
 
 ```bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"
-```
-
-Eseguilo una volta per chiave e sostituisci **ogni** valore `change-me-...` in `.env`:
-
-```text
-AEGIS_SSH_SENSOR_API_KEY=<segreto-casuale-1>
-AEGIS_WEB_SENSOR_API_KEY=<segreto-casuale-2>
-AEGIS_LEGACY_SENSOR_API_KEY=<segreto-casuale-3>
-AEGIS_SMTP_SENSOR_API_KEY=<segreto-casuale-4>
-AEGIS_REDIS_SENSOR_API_KEY=<segreto-casuale-5>
-AEGIS_MYSQL_SENSOR_API_KEY=<segreto-casuale-6>
-AEGIS_SMB_SENSOR_API_KEY=<segreto-casuale-7>
-AEGIS_OPERATOR_API_KEY=<segreto-casuale-8>
-```
-
-Queste chiavi sono il modo in cui i decoy provano la propria identità al collector, e il modo in cui *tu* accedi alla console (`AEGIS_OPERATOR_API_KEY`). I placeholder esistono solo per far funzionare `docker compose config`; un deployment che tiene un valore `change-me-...` è insicuro. Lascia vuoto `AEGIS_INGEST_API_KEY` quando usi l'allowlist per-sensore predefinita. `AEGIS_GENERIC_SENSOR_API_KEY` e `AEGIS_SURICATA_SENSOR_API_KEY` restano vuote se non abiliti quei profili opzionali. Non committare `.env`.
-
-### 4. Builda e avvia AEGIS-NEXUS
-
-```bash
+docker compose config -q          # pre-verifica: fallisce subito se la configurazione è errata
 docker compose up -d --build
-```
-
-Controlla lo stato dei container:
-
-```bash
-docker compose ps
-```
-
-Controlla la readiness del collector:
-
-```bash
+docker compose ps                 # il collector deve essere "healthy"
 curl -fsS http://127.0.0.1:8600/health
 ```
 
-Un collector sano risponde:
+### 5. Primo accesso alla console
 
-```json
-{"status":"ok"}
-```
+Apri **http://127.0.0.1:8600** e incolla il valore di `AEGIS_OPERATOR_API_KEY` in **Accesso operatore** (`./aegisctl key` oppure `python3 scripts/aegis_env.py show-key`). Il browser lo tiene solo in `sessionStorage`. Chiavi per analista, audit log e rotazione: [docs/OPERATIONS.md](docs/OPERATIONS.md), [docs/AUDIT_LOG.md](docs/AUDIT_LOG.md).
 
-### 5. Apri la console SOC
-
-Apri **http://127.0.0.1:8600** e, quando richiesto, inserisci il valore di `AEGIS_OPERATOR_API_KEY` dal tuo `.env`. Il browser lo conserva solo in `sessionStorage`; chiudere la sessione o usare il pulsante di lock lo rimuove. L'identità operatore autenticata è mostrata nell'header della console. Per deployment multi-analista puoi emettere chiavi per-analista con `AEGIS_OPERATOR_KEYS` accanto alla singola chiave di laboratorio — vedi [`docs/OPERATIONS.md`](docs/OPERATIONS.md). Modifiche al ciclo di vita degli alert, modifiche ai casi, export e accessi a PCAP/artefatti sono registrati in un log di audit operatore append-only — vedi [`docs/AUDIT_LOG.md`](docs/AUDIT_LOG.md).
+**Dati reali, di test e simulati.** Gli eventi *reali* arrivano dai decoy (se esposti, da Internet). `./aegisctl test` invia *una richiesta reale dalla tua macchina* al decoy web: telemetria genuina del tuo test. `./aegisctl demo` carica uno *scenario sintetico con tag `data_mode=simulation`* (IP RFC 5737); si vede solo con «Dati di simulazione» attivo.
 
 ## 🔌 Porte predefinite
 
@@ -324,7 +256,7 @@ Apri **http://127.0.0.1:8600** e, quando richiesto, inserisci il valore di `AEGI
 | Decoy Telnet | `host:2323` | Telemetria legacy delle credenziali |
 | Console SOC | `http://127.0.0.1:8600` | Dashboard e API solo-operatore |
 
-Le porte dei sensori si cambiano con le variabili `AEGIS_PUBLIC_*_PORT`. A differenza della console, i sensori non sono vincolati a loopback per default: limita l'esposizione con policy di firewall/NAT. Mantieni privata la console operatore; per l'accesso remoto usa TLS e controlli perimetrali come l'esempio in `deploy/nginx.conf.example`.
+Le porte dei sensori si cambiano con le variabili `AEGIS_PUBLIC_*_PORT`. **Default sicuro:** i decoy sono legati a `127.0.0.1` (`AEGIS_SENSOR_BIND`), quindi una nuova installazione è raggiungibile solo dalla macchina stessa. Esporli a LAN/Internet è una scelta esplicita (`./install.sh --expose-sensors` oppure `AEGIS_SENSOR_BIND=0.0.0.0`): leggi prima [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). *Aggiornando da una versione precedente:* i decoy ascoltavano su tutte le interfacce; per mantenerlo imposta `AEGIS_SENSOR_BIND=0.0.0.0` in `.env`. Tieni privata la console; per l'accesso remoto usa un tunnel SSH o TLS e controlli perimetrali come `deploy/nginx.conf.example`.
 
 ## 🎮 Provalo
 
@@ -374,30 +306,37 @@ Il Live Feed mostra la telemetria recente. Nella vista di Investigazione usa **C
 
 ## 🆘 Problemi comuni (troubleshooting)
 
-| Sintomo | Causa probabile e soluzione |
+Parti da `./aegisctl doctor`: controlla Docker, `.env`, porte, ogni container (Restarting/Exited/Unhealthy), raggiungibilità della console e il tuo accesso, e indica la soluzione. Le prime righe sono errori reali di un'installazione su Ubuntu 25.10.
+
+| Sintomo / messaggio | Causa e soluzione |
 |---|---|
-| `docker compose version` fallisce o "command not found" | Docker Compose v2 non è installato/aggiornato. Installa Docker Desktop, o il pacchetto `docker-compose-v2` su Linux. |
-| `Cannot connect to the Docker daemon` | Docker non è in esecuzione. Avvia Docker Desktop, o su Linux `sudo systemctl start docker`. |
-| `curl http://127.0.0.1:8600/health` non risponde | Prima attendi qualche secondo (il collector può essere ancora in avvio) e controlla `docker compose logs collector`. Se `docker compose ps collector` mostra `8600/tcp` invece di `127.0.0.1:8600->8600/tcp`, la porta della console non è pubblicata — ricrea con `docker compose up -d --force-recreate collector`. |
-| `port is already allocated` / `address already in use` | Un altro programma usa quella porta. Fermalo, o cambia le porte dei decoy con `AEGIS_PUBLIC_*_PORT` in `.env`. |
-| La console chiede una chiave e la rifiuta | Hai incollato il valore sbagliato — deve essere uguale a `AEGIS_OPERATOR_API_KEY` nel tuo `.env` (non una chiave sensore). |
-| All'avvio esce un errore su `AEGIS_SSH_SENSOR_API_KEY` | Una chiave richiesta in `.env` è vuota. Compila **tutte** le chiavi elencate al passo 3 (un valore casuale ciascuna). |
-| Nessun dato nel Live Feed | Genera un po' di traffico di test (vedi [Provalo](#-provalo)); gli eventi compaiono in uno o due secondi. |
-| Permesso negato nell'eseguire `docker` su Linux | Aggiungi il tuo utente al gruppo `docker` (`sudo usermod -aG docker "$USER"`) poi esci e rientra. |
+| `ValueError: AEGIS_OPERATOR_KEYS must be valid JSON` poi `gunicorn.errors.HaltServer: Worker failed to boot.` | `AEGIS_OPERATOR_KEYS` contiene un valore non-JSON (tipicamente una chiave incollata nella riga sbagliata). Per un solo operatore lasciala **vuota**. Soluzione: `./aegisctl env-fix` (backup di `.env` e svuotamento), poi `./aegisctl restart`. L'installer ora rifiuta di avviare con questo errore. |
+| `curl: (7) Failed to connect to 127.0.0.1 port 8600` | Il collector non è in esecuzione (di solito per l'errore sopra) o la 8600 è occupata. `./aegisctl doctor` mostra `Restarting`/`Exited` e la causa; `./aegisctl ports --remap` risolve una porta occupata. |
+| Container «avviato» ma in continuo riavvio | `docker compose ps` non basta: `./aegisctl status` segnala Restarting/Exited/Unhealthy e `./aegisctl logs collector` mostra i log con segreti oscurati. |
+| «DEPRECATED: The legacy builder is deprecated … install buildx» | Manca Docker Buildx. `./install.sh --install-docker` lo installa, oppure `sudo apt install docker-buildx`. Innocuo ma rumoroso. |
+| `docker compose` non trovato / Compose v1 | Installa Compose v2 (`docker-compose-v2`). Installer: `./install.sh --install-docker`. |
+| `permission denied … /var/run/docker.sock` | L'utente non è nel gruppo `docker`. L'installer usa `sudo docker` in automatico. Entrare nel gruppo (`./install.sh --docker-group`) equivale a root sull'host e richiede un nuovo login. |
+| `Cannot connect to the Docker daemon` | Avvialo: `sudo systemctl enable --now docker` (l'installer lo propone). |
+| `port is already allocated` / `address already in use` | `./aegisctl ports --remap` assegna porte libere (cambia solo `AEGIS_*_PORT` in `.env`). |
+| La console rifiuta la chiave | Il campo vuole `AEGIS_OPERATOR_API_KEY` (`./aegisctl key`) — non la password di Ubuntu, non una chiave sensore, non `AEGIS_OPERATOR_KEYS`. |
+| `set AEGIS_..._API_KEY in .env` | Una chiave obbligatoria è vuota. `./aegisctl env-fix` genera quelle mancanti. |
+| `Pool overlaps with other one on this address space` | Una subnet Docker collide con la tua rete: cambia i valori `AEGIS_*_SUBNET` in `.env`. |
+| La mappa mostra «GeoIP disattivato» / nessun punto | Normale finché GeoIP/ASN non è configurato e gli attacchi non arrivano da IP pubblici: vedi [GeoIP/ASN](#-opzionale-enrichment-geoip--asn-locale-alimenta-la-attack-map). |
+| Nessun dato | `./aegisctl test`; gli eventi compaiono in pochi secondi. |
 
-Ancora bloccato? Apri i log del collector con `docker compose logs -f collector`, oppure [segnala un problema](https://github.com/chiaraberti13/AEGIS-NEXUS/issues/new/choose).
+Log: `./aegisctl logs [servizio]` (segreti oscurati) e `.aegis/install.log`. Ancora bloccata? [Segnala un problema](https://github.com/chiaraberti13/AEGIS-NEXUS/issues/new/choose) (non incollare mai `.env`).
 
-## 🌍 Opzionale: enrichment GeoIP / ASN locale
+## 🌍 Opzionale: enrichment GeoIP / ASN locale (alimenta la Attack Map)
 
-AEGIS può usare file MaxMind GeoIP2/GeoLite2 MMDB forniti dall'operatore senza inviare gli IP catturati a un'API esterna.
+La Attack Map mostra sempre una vera mappa del mondo, offline (Natural Earth, pubblico dominio). I punti compaiono solo se gli eventi hanno **enrichment GeoIP**, locale e offline: nessun IP viene inviato a servizi esterni.
 
 ```bash
-mkdir -p geoip
-# metti GeoLite2-City.mmdb e GeoLite2-ASN.mmdb in ./geoip
-docker compose -f docker-compose.yml -f docker-compose.geoip.yml up -d --build
+./aegisctl geoip status
+./aegisctl geoip install-dbip             # DB-IP Lite (CC BY 4.0, attribuzione richiesta), scaricato da QUESTO host
+./aegisctl geoip use City.mmdb ASN.mmdb   # oppure i tuoi file MaxMind GeoLite2 (account/licenza MaxMind)
 ```
 
-Vedi [Enrichment locale](docs/ENRICHMENT.md).
+Abilita `docker-compose.geoip.yml` tramite `COMPOSE_FILE` in `.env` e ricrea il collector. L'enrichment vale per gli eventi acquisiti dopo; gli IP privati e di documentazione restano «non mappati». Una posizione GeoIP è contesto infrastrutturale approssimato, non identità né attribuzione. Limite: il download di `install-dbip` non ha potuto essere provato sul server reale nell'ambiente di build (policy di rete); la gestione dei file è testata in locale. Vedi [Enrichment locale](docs/ENRICHMENT.md).
 
 ## 🔎 Opzionale: threat context locale
 

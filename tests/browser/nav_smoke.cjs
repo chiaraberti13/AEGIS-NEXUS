@@ -60,7 +60,8 @@ function fail(msg) {
     await key.fill("wrong-test-key");
     await key.press("Enter");
     await page.getByRole("alert").waitFor();
-    assert.equal(await page.getByRole("alert").textContent(), "Invalid operator key.");
+    assert.match(await page.getByRole("alert").textContent(), /^Invalid operator key\. Use AEGIS_OPERATOR_API_KEY/);
+    assert.ok(await page.locator(".auth-help summary").isVisible(), "gate help is visible");
     assert.equal(await key.getAttribute("aria-invalid"), "true");
     await key.fill("operator-test-key");
     await key.press("Enter");

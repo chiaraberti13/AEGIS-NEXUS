@@ -26,6 +26,18 @@ from .store_common import EVENT_FILTERS
 
 
 class AnalyticsStoreMixin:
+    @staticmethod
+    def _geo_bucket(timestamp: Any, start: datetime, bucket_seconds: int) -> int | None:
+        """Replay bucket (0..23) of an event timestamp, or None when unparsable/out of range."""
+        try:
+            moment = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            return None
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        index = int((moment - start).total_seconds() // bucket_seconds)
+        return index if 0 <= index < 24 else (23 if index >= 24 else None)
+
     def geo_attacks(
         self,
         hours: int = 24,
@@ -42,7 +54,10 @@ class AnalyticsStoreMixin:
         """
         _SEVERITY = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
         bounded_hours = max(1, min(int(hours), 720))
-        since = (datetime.now(timezone.utc) - timedelta(hours=bounded_hours)).isoformat()
+        since_dt = datetime.now(timezone.utc) - timedelta(hours=bounded_hours)
+        since = since_dt.isoformat()
+        bucket_count = 24
+        bucket_seconds = max(60, bounded_hours * 3600 // bucket_count)
         cap = max(1, min(int(max_points), 2000))
         clauses = ["timestamp >= ?"]
         params: list[Any] = [since]
@@ -81,18 +96,26 @@ class AnalyticsStoreMixin:
                 point = {
                     "lat": key[0], "lon": key[1], "country": row["country"], "asn": row["asn"],
                     "count": 0, "severity_level": 0, "last_seen": row["timestamp"],
-                    "accuracy_radius_km": None,
-                    "_ips": set(), "_sessions": set(),
+                    "accuracy_radius_km": None, "first_seen": row["timestamp"],
+                    "_ips": set(), "_sessions": set(), "_ip_counts": {}, "_buckets": {},
                 }
                 points[key] = point
             point["count"] += 1
             point["severity_level"] = max(point["severity_level"], _SEVERITY.get(str(row["severity"]), 0))
             if source_ip:
                 point["_ips"].add(str(source_ip))
+                counts = point["_ip_counts"]
+                if str(source_ip) in counts or len(counts) < 64:
+                    counts[str(source_ip)] = counts.get(str(source_ip), 0) + 1
             if row["session_id"]:
                 point["_sessions"].add(str(row["session_id"]))
             if row["timestamp"] and str(row["timestamp"]) > str(point["last_seen"]):
                 point["last_seen"] = row["timestamp"]
+            if row["timestamp"] and str(row["timestamp"]) < str(point["first_seen"]):
+                point["first_seen"] = row["timestamp"]
+            bucket = self._geo_bucket(row["timestamp"], since_dt, bucket_seconds)
+            if bucket is not None:
+                point["_buckets"][bucket] = point["_buckets"].get(bucket, 0) + 1
             try:
                 enrichment = json.loads(row["enrichment"] or "{}")
                 radius = (enrichment.get("geo") or {}).get("data", {}).get("accuracy_radius_km")
@@ -106,7 +129,9 @@ class AnalyticsStoreMixin:
         ordered = sorted(points.values(), key=lambda p: (p["count"], p["severity_level"]), reverse=True)
         truncated = len(ordered) > cap
         result_points = []
-        for point in ordered[:cap]:
+        replay: list[dict[str, Any]] = [{"index": i, "counts": []} for i in range(bucket_count)]
+        for index, point in enumerate(ordered[:cap]):
+            top_ips = sorted(point["_ip_counts"].items(), key=lambda item: (-item[1], item[0]))[:5]
             result_points.append({
                 "lat": point["lat"], "lon": point["lon"],
                 "country": point["country"], "asn": point["asn"],
@@ -115,8 +140,13 @@ class AnalyticsStoreMixin:
                 "session_count": len(point["_sessions"]),
                 "severity_level": point["severity_level"],
                 "accuracy_radius_km": point["accuracy_radius_km"],
+                "first_seen": point["first_seen"],
                 "last_seen": point["last_seen"],
+                "top_source_ips": [{"ip": ip, "count": n} for ip, n in top_ips],
             })
+            if index < 300:  # replay is bounded: the busiest origins only
+                for bucket, n in point["_buckets"].items():
+                    replay[bucket]["counts"].append([index, n])
         return {
             "schema_version": "1.0",
             "window_hours": bounded_hours,
@@ -126,6 +156,12 @@ class AnalyticsStoreMixin:
             "points": result_points,
             "points_truncated": truncated,
             "point_cap": cap,
+            "replay": {
+                "start": since,
+                "bucket_seconds": bucket_seconds,
+                "point_limit": 300,
+                "buckets": replay,
+            },
             "unmapped": {
                 "events": unmapped_events,
                 "unique_source_ips": len(unmapped_ips),

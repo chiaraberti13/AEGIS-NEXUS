@@ -41,7 +41,7 @@ export const state = {
   relationPathEdges: [],
   caseSeed: [],
   filters: {},
-  mapBox: [0, 0, 800, 390],
+  mapBox: [0, 0, 1000, 394.4],
   operatorKey: sessionStorage.getItem("aegis-operator-key") || "",
 };
 
