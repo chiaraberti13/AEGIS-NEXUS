@@ -97,7 +97,7 @@ class AnalyticsStoreMixin:
                     "lat": key[0], "lon": key[1], "country": row["country"], "asn": row["asn"],
                     "count": 0, "severity_level": 0, "last_seen": row["timestamp"],
                     "accuracy_radius_km": None, "first_seen": row["timestamp"],
-                    "_ips": set(), "_sessions": set(), "_ip_counts": {}, "_buckets": {},
+                    "_ips": set(), "_sessions": set(), "_ip_counts": {}, "_buckets": {}, "place": None,
                 }
                 points[key] = point
             point["count"] += 1
@@ -118,6 +118,9 @@ class AnalyticsStoreMixin:
                 point["_buckets"][bucket] = point["_buckets"].get(bucket, 0) + 1
             try:
                 enrichment = json.loads(row["enrichment"] or "{}")
+                geo_block = enrichment.get("geo") or {}
+                if geo_block.get("source") == "aegis-lab-mapping" and not point["place"]:
+                    point["place"] = str((geo_block.get("data") or {}).get("city") or "Lab")[:64]
                 radius = (enrichment.get("geo") or {}).get("data", {}).get("accuracy_radius_km")
                 if radius is not None:
                     radius = int(radius)
@@ -134,7 +137,7 @@ class AnalyticsStoreMixin:
             top_ips = sorted(point["_ip_counts"].items(), key=lambda item: (-item[1], item[0]))[:5]
             result_points.append({
                 "lat": point["lat"], "lon": point["lon"],
-                "country": point["country"], "asn": point["asn"],
+                "country": point["country"], "asn": point["asn"], "place": point["place"],
                 "count": point["count"],
                 "unique_source_ips": len(point["_ips"]),
                 "session_count": len(point["_sessions"]),

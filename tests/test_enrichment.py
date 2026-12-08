@@ -148,3 +148,16 @@ def test_lab_geo_maps_private_test_ips_with_honest_provenance(tmp_path):
     assert "geo" not in (by_ip["10.1.2.3"].get("enrichment") or {})
     # Public IPs are never overridden by lab mapping.
     assert "geo" not in enricher.enrich({"observed": {"source_ip": "8.8.8.8"}}).get("enrichment", {})
+
+
+def test_geo_api_labels_lab_points_instead_of_unknown_country(tmp_path):
+    enricher = LocalGeoIPEnricher(lab_geo="172.30.0.0/16=45.46,9.19,Lab Docker")
+    app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "g.db"), "INGEST_API_KEY": "secret",
+                      "OPERATOR_API_KEY": "o" * 40, "ENRICHER": enricher})
+    client = app.test_client()
+    client.post("/api/v1/events", headers={"X-Aegis-Key": "secret"}, json={
+        "honeypot": "web-01", "event_type": "connection",
+        "observed": {"source_ip": "172.30.102.1", "service": "http", "protocol": "tcp", "destination_port": 80}})
+    geo = client.get("/api/v1/geo/attacks", headers={"X-Aegis-Operator-Key": "o" * 40}).get_json()
+    assert len(geo["points"]) == 1 and geo["points"][0]["place"] == "Lab Docker"
+    assert geo["unmapped"]["events"] == 0

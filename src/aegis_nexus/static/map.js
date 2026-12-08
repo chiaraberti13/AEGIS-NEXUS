@@ -73,6 +73,12 @@ function regionName(code) {
   } catch { return code; }
 }
 
+// Operator-declared lab locations (AEGIS_LAB_GEO) have a label but no country: show the label, not "unknown country".
+function placeName(point) {
+  if (point && point.place) return point.place + " · " + t("map.lab");
+  return regionName(point && point.country);
+}
+
 function fmtTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
@@ -226,7 +232,7 @@ function renderLayers() {
 
 function pointLabel(view) {
   const p = view.point;
-  return [regionName(p.country), t("common.count") + " " + fmtInt(view.count), t("map.ips") + " " + (p.unique_source_ips ?? "—")].join(", ");
+  return [placeName(p), t("common.count") + " " + fmtInt(view.count), t("map.ips") + " " + (p.unique_source_ips ?? "—")].join(", ");
 }
 
 function clusterKey(cluster) {
@@ -241,7 +247,7 @@ function showTip(cluster, anchor) {
   const add = (cls, text) => { const row = document.createElement("div"); row.className = cls; row.textContent = text; tip.append(row); };
   if (cluster.single) {
     const p = cluster.single.point;
-    add("tip-title", regionName(p.country));
+    add("tip-title", placeName(p));
     add("tip-row", cluster.single.lat.toFixed(2) + ", " + cluster.single.lon.toFixed(2) + (p.asn ? " · " + p.asn : ""));
     add("tip-row", t("common.count") + ": " + fmtInt(cluster.count) + " · " + t("map.ips") + ": " + (p.unique_source_ips ?? "—"));
     add("tip-row", t("map.sessions") + ": " + (p.session_count ?? "—") + " · " + t("map.accuracy") + ": " + (p.accuracy_radius_km == null ? "—" : "±" + p.accuracy_radius_km + " km"));
@@ -249,7 +255,7 @@ function showTip(cluster, anchor) {
   } else {
     add("tip-title", t("map.detail.cluster").replace("{n}", fmtInt(cluster.members.length)));
     add("tip-row", t("common.count") + ": " + fmtInt(cluster.count));
-    const names = [...new Set(cluster.members.map((m) => regionName(m.point.country)))].slice(0, 4).join(", ");
+    const names = [...new Set(cluster.members.map((m) => placeName(m.point)))].slice(0, 4).join(", ");
     add("tip-muted", names);
   }
   tip.hidden = false;
@@ -338,7 +344,7 @@ function renderDetail() {
 
   if (selected.view) {
     const v = selected.view, p = v.point;
-    title.textContent = regionName(p.country) + (p.asn ? " · " + p.asn : "");
+    title.textContent = placeName(p) + (p.asn ? " · " + p.asn : "");
     fact(t("map.location"), v.lat.toFixed(2) + ", " + v.lon.toFixed(2));
     fact(t("common.count"), fmtInt(v.count));
     fact(t("map.ips"), String(p.unique_source_ips ?? "—"));
@@ -346,7 +352,7 @@ function renderDetail() {
     fact(t("map.accuracy"), p.accuracy_radius_km == null ? "—" : "±" + p.accuracy_radius_km + " km");
     if (p.first_seen) fact(t("map.detail.firstSeen"), fmtTime(p.first_seen));
     if (p.last_seen) fact(t("map.detail.lastSeen"), fmtTime(p.last_seen));
-    if (p.country) actions.append(detailButton(t("map.detail.filterCountry").replace("{c}", regionName(p.country)), () => applyCountryFilter(p.country)));
+    if (p.country) actions.append(detailButton(t("map.detail.filterCountry").replace("{c}", placeName(p)), () => applyCountryFilter(p.country)));
     actions.append(detailButton(t("map.detail.zoomHere"), () => { state.mapBox = boxFor([[v.x, v.y]], 0.5); applyMapBox(); }));
     const ips = Array.isArray(p.top_source_ips) ? p.top_source_ips : [];
     if (ips.length) {
@@ -367,7 +373,7 @@ function renderDetail() {
     const list = document.createElement("div");
     list.className = "map-detail-ips";
     members.slice().sort((a, b) => b.count - a.count).slice(0, 8).forEach((m) => {
-      list.append(detailButton(regionName(m.point.country) + " · " + fmtInt(m.count), () => {
+      list.append(detailButton(placeName(m.point) + " · " + fmtInt(m.count), () => {
         selected = {key: m.key, view: m}; renderDetail(); renderLayers();
       }, "compact ip-chip"));
     });
@@ -426,7 +432,7 @@ function trackLiveChanges(payload) {
     if (!first && delta > 0) {
       pulses.set(view.key, now + PULSE_MS);
       flashes.set(view.key, delta);
-      ticker = [{key: view.key, country: point.country, asn: point.asn, delta, isNew: before === undefined, at: now,
+      ticker = [{key: view.key, country: point.country, place: point.place, asn: point.asn, delta, isNew: before === undefined, at: now,
                  x: view.x, y: view.y}, ...ticker.filter((i) => i.key !== view.key)].slice(0, TICKER_MAX);
     }
     prevStats.set(view.key, view.count);
@@ -455,7 +461,7 @@ function renderTicker() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "map-ticker-item" + (item.isNew ? " is-new" : "");
-    btn.textContent = (item.isNew ? "● " : "") + regionName(item.country) + " · " +
+    btn.textContent = (item.isNew ? "● " : "") + placeName(item) + " · " +
       t("map.ticker.delta").replace("{n}", fmtInt(item.delta)) + " · " + fmtTime(new Date(item.at).toISOString());
     btn.addEventListener("click", () => focusKey(item.key));
     li.append(btn);
@@ -487,7 +493,7 @@ export function renderGeoMap(payload) {
   body.replaceChildren();
   points.slice(0, 50).forEach((point) => {
     const tr = document.createElement("tr");
-    [regionName(point.country), String(point.count ?? "—"), String(point.session_count ?? "—"),
+    [placeName(point), String(point.count ?? "—"), String(point.session_count ?? "—"),
      point.accuracy_radius_km == null ? "—" : point.accuracy_radius_km + " km"].forEach((value) => {
       const td = document.createElement("td");
       td.textContent = value;
