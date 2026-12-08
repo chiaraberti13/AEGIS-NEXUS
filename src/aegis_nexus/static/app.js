@@ -1919,6 +1919,34 @@ setCaseSeeder((payload) => {
     refresh();
   });
 
+  // Visible simulation indicator: whenever simulated events can be arriving, say so and offer pause/remove.
+  let simPaused = false;
+  const updateSimBanner = async () => {
+    const banner = $("sim-banner");
+    try {
+      const st = await getJSON("/api/v1/simulation");
+      const show = Boolean(st && st.loaded && $("include-simulation").checked);
+      banner.hidden = !show;
+      simPaused = Boolean(st && st.paused);
+      $("sim-banner-pause").textContent = t(simPaused ? "sim.resume" : "sim.pause");
+      const sub = $("kpi-events-sim");
+      sub.hidden = !show;
+      if (show) sub.textContent = t("sim.kpiSim").replace("{n}", st.events);
+    } catch { banner.hidden = true; }
+  };
+  $("sim-banner-pause").addEventListener("click", async () => {
+    try { await requestJSON("/api/v1/simulation/" + (simPaused ? "resume" : "pause"), "POST", {}); } catch { /* gated */ }
+    updateSimBanner();
+  });
+  $("sim-banner-remove").addEventListener("click", async () => {
+    try { await requestJSON("/api/v1/simulation", "DELETE"); } catch { /* gated */ }
+    updateSimBanner();
+    refresh();
+  });
+  $("include-simulation").addEventListener("change", updateSimBanner);
+  window.setInterval(() => { if (!document.hidden && $("operator-gate").hidden) updateSimBanner(); }, 5000);
+  updateSimBanner();
+
   // Simulation manager: load/regenerate/remove ONLY simulation data (operator-gated server side).
   const simDialog = $("sim-dialog");
   const simStatus = async () => {

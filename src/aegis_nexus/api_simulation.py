@@ -19,7 +19,7 @@ def make_simulation_blueprint(*, store, detection_engine, alert_store, record_au
 
     @bp.get("/api/v1/simulation")
     def status():
-        return jsonify({**store.simulation_status(), "states": sorted(simulation.STATES),
+        return jsonify({**store.simulation_status(), "paused": simulation.is_paused(current_app), "states": sorted(simulation.STATES),
                         "default_seed": simulation.DEFAULT_SEED})
 
     @bp.post("/api/v1/simulation")
@@ -38,6 +38,18 @@ def make_simulation_blueprint(*, store, detection_engine, alert_store, record_au
         record_audit("simulation.load", target_type="simulation", target_id=f"{state}:{seed}",
                      detail={"events": result["generated_events"], "alerts": result["alert_findings"]})
         return jsonify(result), 201
+
+    @bp.post("/api/v1/simulation/pause")
+    def pause():
+        simulation.mark_state(current_app, "paused")
+        record_audit("simulation.pause", target_type="simulation")
+        return jsonify({"paused": True})
+
+    @bp.post("/api/v1/simulation/resume")
+    def resume():
+        simulation.mark_state(current_app, "loaded")
+        record_audit("simulation.resume", target_type="simulation")
+        return jsonify({"paused": False})
 
     @bp.post("/api/v1/simulation/tick")
     def tick():

@@ -479,3 +479,15 @@ td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;o
 .sim-dialog h2{margin:0 0 8px;font-size:18px}
 .sim-dialog label{display:flex;gap:8px;align-items:center;margin:10px 0}
 .sim-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+.sim-banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;border-radius:8px;
+  background:#2a2208;border:1px solid #8a6d1a;color:#f3deb0;font-size:12px}
+.sim-banner span{flex:1 1 280px}
+.kpi-sub{display:block;margin-top:2px;font-size:11px;color:var(--muted)}
+.map-badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;background:#0b1822;border:1px solid var(--line-strong);color:var(--cyan);white-space:nowrap}
+.map-badge.is-paused,.map-badge.is-history{color:#f3deb0;border-color:#8a6d1a}
+.map-flash-text{fill:#e9fbff;font-weight:700;pointer-events:none;paint-order:stroke;stroke:#05101a;stroke-width:3px}
+@media (prefers-reduced-motion: no-preference){
+  .map-flash-text{animation:map-flash 3s ease-out forwards}
+  @keyframes map-flash{0%{opacity:0;transform:translateY(0)}12%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+}

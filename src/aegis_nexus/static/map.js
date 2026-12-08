@@ -32,6 +32,7 @@ let replayTimer = null;
 let built = false;
 let dragging = null;
 const prevStats = new Map();   // stable point key -> last seen event count (live diff)
+const flashes = new Map();     // stable point key -> events added in the latest refresh (floating +N label)
 const pulses = new Map();      // stable point key -> expiry timestamp (ripple on new activity)
 let lastSignature = "";
 let ticker = [];               // newest-first live activity list
@@ -194,6 +195,13 @@ function renderLayers() {
     if (pulseUntil > Date.now()) {
       group.classList.add("is-pulse");
       group.append(svgEl("circle", {r: r.toFixed(2), class: "map-pulse", "vector-effect": "non-scaling-stroke"}));
+      const added = cluster.members.reduce((n, v) => n + (flashes.get(v.key) || 0), 0);
+      if (added > 0) {
+        const flash = svgEl("text", {class: "map-flash-text", "text-anchor": "middle", y: (-(r + 6 * k)).toFixed(2)});
+        flash.setAttribute("font-size", (12 * k).toFixed(2));
+        flash.textContent = "+" + fmtInt(added);
+        group.append(flash);
+      }
     }
     group.append(svgEl("circle", {r: r.toFixed(2), class: "map-marker-dot", "vector-effect": "non-scaling-stroke"}));
     if (!cluster.single) {
@@ -417,13 +425,14 @@ function trackLiveChanges(payload) {
     const delta = before === undefined ? view.count : view.count - before;
     if (!first && delta > 0) {
       pulses.set(view.key, now + PULSE_MS);
+      flashes.set(view.key, delta);
       ticker = [{key: view.key, country: point.country, asn: point.asn, delta, isNew: before === undefined, at: now,
                  x: view.x, y: view.y}, ...ticker.filter((i) => i.key !== view.key)].slice(0, TICKER_MAX);
     }
     prevStats.set(view.key, view.count);
   });
   [...prevStats.keys()].forEach((key) => { if (!seen.has(key)) prevStats.delete(key); });
-  [...pulses.keys()].forEach((key) => { if ((pulses.get(key) || 0) < now) pulses.delete(key); });
+  [...pulses.keys()].forEach((key) => { if ((pulses.get(key) || 0) < now) { pulses.delete(key); flashes.delete(key); } });
 }
 
 function focusKey(key) {
@@ -569,6 +578,12 @@ function toggleReplay(force) {
 }
 
 function syncControls() {
+  const badge = $("map-badge");
+  if (badge) {
+    const mode = replayOn ? "history" : (state.mapLive ? "live" : "paused");
+    badge.textContent = t("map.badge." + mode);
+    badge.className = "map-badge" + (mode === "live" ? "" : " is-" + mode);
+  }
   const live = $("map-live");
   live.setAttribute("aria-pressed", state.mapLive ? "true" : "false");
   live.textContent = state.mapLive ? "⏸" : "▶";

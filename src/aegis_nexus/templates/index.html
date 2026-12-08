@@ -93,8 +93,13 @@
     <p id="analytics-warning" class="analytics-warning" hidden></p>
 
     <section class="workspace active" data-view="dashboard">
+      <div id="sim-banner" class="sim-banner" role="status" hidden>
+        <span data-i18n="sim.banner"></span>
+        <button id="sim-banner-pause" class="compact" type="button"></button>
+        <button id="sim-banner-remove" class="compact" type="button" data-i18n="sim.removeShort"></button>
+      </div>
       <section class="kpis">
-        <article><span data-i18n="kpi.events"></span><strong id="kpi-events">0</strong></article>
+        <article><span data-i18n="kpi.events"></span><strong id="kpi-events">0</strong><small id="kpi-events-sim" class="kpi-sub" hidden></small></article>
         <article><span data-i18n="kpi.ips"></span><strong id="kpi-ips">0</strong></article>
         <article><span data-i18n="kpi.sessions"></span><strong id="kpi-sessions">0</strong></article>
         <article><span data-i18n="kpi.critical"></span><strong id="kpi-critical">0</strong></article>
@@ -136,6 +141,7 @@
           <div class="panel-head">
             <div><span class="eyebrow" data-i18n="panel.map.eyebrow"></span><h2 data-i18n="panel.map.title"></h2></div>
             <div class="panel-tools">
+              <span id="map-badge" class="map-badge" role="status" aria-live="off"></span>
               <span id="map-count" class="badge">0</span>
               <span id="map-unmapped" class="badge" data-i18n-title="map.unmappedTitle">—</span>
               <button id="map-live" class="icon-button" type="button" aria-pressed="false" data-i18n-title="map.live" data-i18n-aria="map.live">▶</button>

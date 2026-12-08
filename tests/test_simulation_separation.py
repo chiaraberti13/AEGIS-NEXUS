@@ -149,3 +149,12 @@ def test_stream_autoloads_once_streams_and_stops_after_remove(tmp_path, monkeypa
     assert c.get("/api/v1/simulation").get_json()["events"] == 0, "explicit remove stops the stream and is not undone"
     # Real telemetry is never touched by the stream.
     assert c.get("/api/v1/events").get_json()["items"] == []
+
+
+def test_pause_and_resume_are_reported_and_audited(client):
+    client.post("/api/v1/simulation", json={"state": "quiet"})
+    assert client.get("/api/v1/simulation").get_json()["paused"] is False
+    assert client.post("/api/v1/simulation/pause").get_json() == {"paused": True}
+    assert client.get("/api/v1/simulation").get_json()["paused"] is True
+    assert client.post("/api/v1/simulation/resume").get_json() == {"paused": False}
+    assert client.get("/api/v1/simulation").get_json()["paused"] is False

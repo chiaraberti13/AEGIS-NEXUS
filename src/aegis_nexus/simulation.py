@@ -369,6 +369,15 @@ def mark_state(app, value: str) -> None:
         pass
 
 
+def is_paused(app) -> bool:
+    from pathlib import Path
+
+    try:
+        return Path(str(app.config["DATABASE_PATH"]) + ".simstate").read_text().strip() == "paused"
+    except OSError:
+        return False
+
+
 def start_stream(app, *, interval: float = 5.0, count: int = 8) -> bool:
     """Continuously append simulated events while a simulation is loaded (no manual command needed).
 
@@ -410,6 +419,8 @@ def start_stream(app, *, interval: float = 5.0, count: int = 8) -> bool:
                         load(store, detection_engine=engine, alert_store=alerts)
                         status = store.simulation_status()
                     mark_state(app, "autoloaded")
+                    if is_paused(app):
+                        continue
                     if status["events"] > 0:
                         tick(store, detection_engine=engine, alert_store=alerts, count=count, roll=True)
                     handle.seek(0)
