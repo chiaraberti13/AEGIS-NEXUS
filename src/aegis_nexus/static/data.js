@@ -1,6 +1,6 @@
 "use strict";
 
-// "Data & control" view: ingestion start/stop, simulation start/stop, archive export/import and full reset.
+// "Data & control" view: archive export/import and full reset (ingestion/simulation controls live on the dashboard).
 // Leaf module (imports only core.js); the orchestration refresh is injected by app.js through setDataChanged().
 import { $, t, state, apiHeaders, getJSON, requestJSON, fact } from "./core.js";
 
@@ -47,13 +47,6 @@ async function guarded(action) {
 export async function loadData() {
   let status;
   try { status = await getJSON("/api/v1/data/status"); } catch (error) { message(errorText(error), "error"); return; }
-  const paused = Boolean(status.ingest && status.ingest.paused);
-  const pill = $("data-ingest-state");
-  pill.className = "status-pill state-" + (paused ? "degraded" : "ok");
-  pill.textContent = t(paused ? "data.ingest.paused" : "data.ingest.running");
-  const sim = status.simulation || {};
-  $("data-sim-status").textContent = sim.loaded
-    ? fmt(t("data.sim.status"), {events: sim.events, alerts: sim.alerts, cases: sim.cases}) : t("data.sim.none");
   const db = status.database || {};
   const box = $("data-db");
   box.replaceChildren();
@@ -110,23 +103,6 @@ async function exportArchive() {
 }
 
 export function initData() {
-  $("data-ingest-start").addEventListener("click", () => guarded(async () => {
-    await requestJSON("/api/v1/data/ingest", "POST", {paused: false});
-    await loadData(); message(t("data.ingest.running"), "ok");
-  }));
-  $("data-ingest-stop").addEventListener("click", () => guarded(async () => {
-    await requestJSON("/api/v1/data/ingest", "POST", {paused: true});
-    await loadData(); message(t("data.ingest.paused"), "ok");
-  }));
-  $("data-sim-start").addEventListener("click", () => guarded(async () => {
-    await requestJSON("/api/v1/simulation", "POST", {state: "normal"});
-    $("include-simulation").checked = true;
-    await loadData(); onChanged(); message(t("data.sim.start"), "ok");
-  }));
-  $("data-sim-stop").addEventListener("click", () => guarded(async () => {
-    await requestJSON("/api/v1/simulation", "DELETE");
-    await loadData(); onChanged(); message(t("data.sim.stop"), "ok");
-  }));
   $("data-export").addEventListener("click", () => guarded(exportArchive));
   $("data-import-file").addEventListener("change", () => { verified = null; syncConfirm(); });
   $("data-import-confirm").addEventListener("input", syncConfirm);

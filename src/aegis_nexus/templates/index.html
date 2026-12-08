@@ -94,10 +94,13 @@
     <p id="analytics-warning" class="analytics-warning" hidden></p>
 
     <section class="workspace active" data-view="dashboard">
-      <div id="sim-banner" class="sim-banner" role="status" hidden>
-        <span data-i18n="sim.banner"></span>
-        <button id="sim-banner-pause" class="compact" type="button"></button>
-        <button id="sim-banner-remove" class="compact" type="button" data-i18n="sim.removeShort"></button>
+      <div id="sim-banner" class="sim-banner" role="group" data-i18n-aria="ctl.label">
+        <span id="ctl-state" class="status-pill" role="status">—</span>
+        <span id="ctl-sim" class="ctl-sim" hidden></span>
+        <button id="ctl-start" class="compact" type="button" data-i18n="ctl.start"></button>
+        <button id="ctl-pause" class="compact warn" type="button" data-i18n="ctl.pause"></button>
+        <button id="ctl-remove" class="compact" type="button" data-i18n="ctl.remove" hidden></button>
+        <span id="ctl-msg" class="ctl-msg" role="status" aria-live="polite"></span>
       </div>
       <section class="kpis">
         <article><span data-i18n="kpi.events"></span><strong id="kpi-events">0</strong><small id="kpi-events-sim" class="kpi-sub" hidden></small></article>
@@ -675,23 +678,6 @@
           <div class="panel-head"><div><span class="eyebrow" data-i18n="data.eyebrow"></span><h2 data-i18n="data.title"></h2></div></div>
           <p class="panel-note" data-i18n="data.note"></p>
           <p id="data-message" class="data-message" role="status" aria-live="polite"></p>
-        </article>
-        <article class="panel">
-          <div class="panel-head"><h3 data-i18n="data.ingest.title"></h3><span id="data-ingest-state" class="status-pill">—</span></div>
-          <p class="panel-note" data-i18n="data.ingest.note"></p>
-          <div class="data-actions">
-            <button id="data-ingest-start" type="button" data-i18n="data.ingest.start"></button>
-            <button id="data-ingest-stop" type="button" class="warn" data-i18n="data.ingest.stop"></button>
-          </div>
-        </article>
-        <article class="panel">
-          <div class="panel-head"><h3 data-i18n="data.sim.title"></h3></div>
-          <p class="panel-note" data-i18n="data.sim.note"></p>
-          <p id="data-sim-status" class="data-summary"></p>
-          <div class="data-actions">
-            <button id="data-sim-start" type="button" data-i18n="data.sim.start"></button>
-            <button id="data-sim-stop" type="button" data-i18n="data.sim.stop"></button>
-          </div>
         </article>
         <article class="panel">
           <div class="panel-head"><h3 data-i18n="data.db.title"></h3></div>

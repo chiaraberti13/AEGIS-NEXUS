@@ -15,15 +15,18 @@ const baseURL = process.argv[2];
     await page.locator("#operator-key").fill("operator-test-key");
     await page.locator("#operator-key").press("Enter");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
+    // Dashboard control bar: same button names whether data is real or simulated.
+    await page.waitForFunction(() => /attiva|active/i.test(document.getElementById("ctl-state").textContent));
+    assert.equal(await page.locator("#ctl-start").isDisabled(), true);
+    await page.locator("#ctl-pause").click();
+    await page.waitForFunction(() => /pausa|paused/i.test(document.getElementById("ctl-state").textContent));
+    assert.equal(await page.locator("#ctl-pause").isDisabled(), true);
+    await page.locator("#ctl-start").click();
+    await page.waitForFunction(() => /attiva|active/i.test(document.getElementById("ctl-state").textContent));
+    assert.equal(await page.locator("#ctl-remove").isHidden(), true);
     await page.locator('[data-view-target="data"]').click();
     await page.locator('[data-view="data"].active').waitFor();
     await page.locator("#data-db .fact").first().waitFor();
-    assert.match(await page.locator("#data-ingest-state").textContent(), /In esecuzione|Running/);
-
-    await page.locator("#data-ingest-stop").click();
-    await page.waitForFunction(() => /pausa|paused/i.test(document.getElementById("data-ingest-state").textContent));
-    await page.locator("#data-ingest-start").click();
-    await page.waitForFunction(() => /In esecuzione|Running/.test(document.getElementById("data-ingest-state").textContent));
 
     const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#data-export").click()]);
     const archive = await download.path();
@@ -47,6 +50,16 @@ const baseURL = process.argv[2];
     assert.equal(await page.locator("#data-import-run").isDisabled(), false);
     await page.locator("#data-import-run").click();
     await page.waitForFunction(() => document.querySelector("#data-db .fact strong")?.textContent !== "0");
+    await page.locator('[data-view-target="dashboard"]').click();
+    await page.request.post(baseURL + "/api/v1/simulation", { headers: { "X-Aegis-Operator-Key": "operator-test-key" }, data: { state: "normal" } });
+    await page.waitForFunction(() => !document.getElementById("ctl-remove").hidden, null, { timeout: 15000 });
+    page.once("dialog", (d) => d.accept());
+    await page.locator("#ctl-remove").click();
+    await page.waitForFunction(() => document.getElementById("ctl-remove").hidden, null, { timeout: 15000 });
+
+    // Remove simulation also zeroes every counter (full reset).
+    await page.locator('[data-view-target="data"]').click();
+    await page.waitForFunction(() => document.querySelector("#data-db .fact strong")?.textContent === "0", null, { timeout: 15000 });
     assert.deepEqual(jsErrors, []);
     console.log("DATA SMOKE OK");
   } catch (error) {

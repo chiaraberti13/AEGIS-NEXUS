@@ -507,3 +507,9 @@ td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;o
 .data-message.is-ok{color:#9fe0c0}
 .data-summary{font-size:13px;margin:6px 0}
 .danger-zone{border-color:#6e2a33}
+
+.sim-banner .ctl-sim{flex:1 1 260px;font-size:12px}
+.sim-banner .warn{border-color:#c9a227}
+.ctl-msg{flex:1 1 100%;min-height:1em;font-size:12px}
+.ctl-msg.is-error{color:#ff8a8a}
+.sim-banner button:disabled{opacity:.5;cursor:not-allowed}

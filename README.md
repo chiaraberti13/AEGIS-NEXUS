@@ -402,8 +402,7 @@ The **Data & control** view (left menu) lets an operator manage the dataset with
 
 | Control | What it does |
 |---|---|
-| **Start / Stop ingestion** | Pauses or resumes acceptance of sensor events (the collector answers `503 ingest_paused`; heartbeats are still accepted). The decoy containers themselves keep running — stop them with `./aegisctl stop`. The console never touches `docker.sock`. |
-| **Start / Stop simulation** | Loads or removes the labelled synthetic dataset (same as `./aegisctl sim load` / `sim remove`); real data is never touched. |
+| **Dashboard control bar** (Start ingestion · Pause · Remove simulation) | Always visible on the dashboard. *Pause* stops acceptance of sensor events (`503 ingest_paused`; heartbeats still accepted) and the synthetic stream; *Start ingestion* resumes. *Remove simulation* (shown only while a simulation is loaded) removes it **and resets all data and counters** after a confirmation, with an automatic safety backup. Decoy containers keep running — stop them with `./aegisctl stop`; the console never touches `docker.sock`. |
 | **Export** | Downloads a consistent SQLite snapshot (`.sqlite`) with its SHA-256. Treat it as sensitive: it contains captured attacker data. |
 | **Import** | Validates an archive first (**Check only** = dry run: format, schema, integrity, hash chain), then restores it after you type `RESTORE`. A safety copy of the current database is saved in `pre-restore` (backup directory) before replacing anything. |
 | **Reset** | Deletes events, sessions, alerts and cases. Type `RESET` to confirm; an automatic backup is saved in `pre-reset` unless you untick it. The operator audit log, detection suppressions and the sensor replay ledger are kept. |

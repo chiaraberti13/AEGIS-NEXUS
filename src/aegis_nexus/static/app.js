@@ -1924,29 +1924,55 @@ setCaseSeeder((payload) => {
     refresh();
   });
 
-  // Visible simulation indicator: whenever simulated events can be arriving, say so and offer pause/remove.
-  let simPaused = false;
+  // Dashboard control bar: ingestion status + one consistent set of buttons (Start / Pause / Remove simulation).
+  // Pause/Start act on sensor ingestion AND on the synthetic stream, so the same button names always apply.
+  const ctlMsg = (text, bad) => { const n = $("ctl-msg"); n.textContent = text || ""; n.className = "ctl-msg" + (bad ? " is-error" : ""); };
+  let ctlBusy = false;
   const updateSimBanner = async () => {
-    const banner = $("sim-banner");
     try {
-      const st = await getJSON("/api/v1/simulation");
-      const show = Boolean(st && st.loaded && $("include-simulation").checked);
-      banner.hidden = !show;
-      simPaused = Boolean(st && st.paused);
-      $("sim-banner-pause").textContent = t(simPaused ? "sim.resume" : "sim.pause");
+      const [data, sim] = await Promise.all([getJSON("/api/v1/data/status"), getJSON("/api/v1/simulation")]);
+      if (!data) throw new Error("status");
+      const paused = Boolean(data.ingest && data.ingest.paused);
+      const loaded = Boolean(sim && sim.loaded);
+      const pill = $("ctl-state");
+      pill.className = "status-pill state-" + (paused ? "degraded" : "ok");
+      pill.textContent = t(paused ? "ctl.paused" : "ctl.running");
+      $("ctl-start").disabled = ctlBusy || !paused;
+      $("ctl-pause").disabled = ctlBusy || paused;
+      $("ctl-remove").hidden = !loaded;
+      $("ctl-remove").disabled = ctlBusy;
+      const info = $("ctl-sim");
+      info.hidden = !loaded;
+      if (loaded) info.textContent = t("ctl.simInfo").replace("{n}", sim.events);
       const sub = $("kpi-events-sim");
-      sub.hidden = !show;
-      if (show) sub.textContent = t("sim.kpiSim").replace("{n}", st.events);
-    } catch { banner.hidden = true; }
+      const showSub = loaded && $("include-simulation").checked;
+      sub.hidden = !showSub;
+      if (showSub) sub.textContent = t("sim.kpiSim").replace("{n}", sim.events);
+    } catch { $("ctl-state").textContent = t("ctl.unavailable"); }
   };
-  $("sim-banner-pause").addEventListener("click", async () => {
-    try { await requestJSON("/api/v1/simulation/" + (simPaused ? "resume" : "pause"), "POST", {}); } catch { /* gated */ }
-    updateSimBanner();
-  });
-  $("sim-banner-remove").addEventListener("click", async () => {
-    try { await requestJSON("/api/v1/simulation", "DELETE"); } catch { /* gated */ }
-    updateSimBanner();
+  const ctlAct = async (work, okKey) => {
+    if (ctlBusy) return;
+    ctlBusy = true; ctlMsg(t("data.busy"));
+    try { await work(); ctlMsg(t(okKey)); } catch (error) { ctlMsg(t("ctl.error").replace("{detail}", String((error && error.message) || error)), true); }
+    ctlBusy = false;
+    await updateSimBanner();
     refresh();
+  };
+  const setIngest = async (paused) => {
+    await requestJSON("/api/v1/data/ingest", "POST", {paused});
+    const sim = await getJSON("/api/v1/simulation");
+    if (sim && sim.loaded && Boolean(sim.paused) !== paused) await requestJSON("/api/v1/simulation/" + (paused ? "pause" : "resume"), "POST", {});
+  };
+  $("ctl-start").addEventListener("click", () => ctlAct(() => setIngest(false), "ctl.running"));
+  $("ctl-pause").addEventListener("click", () => ctlAct(() => setIngest(true), "ctl.paused"));
+  // Remove = remove the simulation AND zero every counter/dataset (full reset, with an automatic safety backup).
+  $("ctl-remove").addEventListener("click", () => {
+    if (!window.confirm(t("ctl.removeConfirm"))) return;
+    ctlAct(async () => {
+      await requestJSON("/api/v1/simulation", "DELETE");
+      await requestJSON("/api/v1/data/reset", "POST", {confirm: state.lang === "it" ? "AZZERA" : "RESET", backup_first: true});
+      loadGeoMap();
+    }, "ctl.removed");
   });
   $("include-simulation").addEventListener("change", updateSimBanner);
   window.setInterval(() => { if (!document.hidden && $("operator-gate").hidden) updateSimBanner(); }, 5000);

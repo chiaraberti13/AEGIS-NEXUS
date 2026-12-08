@@ -401,8 +401,7 @@ La vista **Dati e controllo** (menu a sinistra) permette di gestire i dati senza
 
 | Comando | Cosa fa |
 |---|---|
-| **Avvia / Ferma acquisizione** | Mette in pausa o riprende l'accettazione degli eventi dai sensori (il collector risponde `503 ingest_paused`; gli heartbeat restano accettati). I container delle esche continuano a girare: si fermano con `./aegisctl stop`. La console non tocca mai `docker.sock`. |
-| **Avvia / Ferma simulazione** | Carica o rimuove il dataset sintetico etichettato (come `./aegisctl sim load` / `sim remove`); i dati reali non vengono mai toccati. |
+| **Barra di controllo in dashboard** (Avvia acquisizione · Metti in pausa · Rimuovi simulazione) | Sempre visibile in dashboard. *Metti in pausa* ferma l'accettazione degli eventi dai sensori (`503 ingest_paused`; gli heartbeat restano accettati) e il flusso sintetico; *Avvia acquisizione* riprende. *Rimuovi simulazione* (visibile solo con una simulazione caricata) la rimuove **e azzera tutti i dati e i contatori** dopo conferma, con backup di sicurezza automatico. I container delle esche restano accesi: si fermano con `./aegisctl stop`; la console non tocca `docker.sock`. |
 | **Esporta** | Scarica uno snapshot SQLite consistente (`.sqlite`) con SHA-256. Va trattato come sensibile: contiene dati di attaccanti catturati. |
 | **Importa** | Prima valida l'archivio (**Solo verifica** = prova a secco: formato, schema, integrità, catena di hash), poi lo ripristina dopo aver digitato `RIPRISTINA`. Prima di sostituire, una copia di sicurezza del database attuale viene salvata in `pre-restore` (backup directory). |
 | **Azzera** | Cancella eventi, sessioni, alert e casi. Conferma digitando `AZZERA`; un backup automatico finisce in `pre-reset` salvo deselezione. Log di audit operatore, soppressioni di detection e registro anti-replay dei sensori vengono conservati. |
