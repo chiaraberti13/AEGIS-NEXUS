@@ -1903,7 +1903,15 @@ setCaseSeeder((payload) => {
   // refresh the dashboard when it changes. Synthetic demo events carry
   // derived.data_mode=simulation and are excluded from analytics by default.
   try {
-    $("include-simulation").checked = localStorage.getItem("aegis-include-sim") === "true";
+    const stored = localStorage.getItem("aegis-include-sim");
+    $("include-simulation").checked = stored === "true";
+    if (stored === null) {
+      // First visit: if a simulation is loaded and no real telemetry exists yet, show it (still clearly
+      // labelled and toggleable). Never overrides an explicit choice.
+      getJSON("/api/v1/simulation").then((st) => {
+        if (st && st.loaded && st.real_events === 0) { $("include-simulation").checked = true; refresh(); }
+      }).catch(() => {});
+    }
   } catch { /* storage unavailable */ }
   $("include-simulation").addEventListener("change", (event) => {
     try { localStorage.setItem("aegis-include-sim", String(event.target.checked)); } catch { /* ignore */ }
@@ -1936,6 +1944,23 @@ setCaseSeeder((payload) => {
   });
   $("sim-load").addEventListener("click", () => simAct("POST", {state: $("sim-state").value}));
   $("sim-remove").addEventListener("click", () => simAct("DELETE"));
+  // Real-time simulation: a few fresh synthetic events every 5 s while enabled (browser-driven).
+  let simLiveTimer = null;
+  $("sim-live").addEventListener("change", (event) => {
+    clearInterval(simLiveTimer);
+    simLiveTimer = null;
+    if (!event.target.checked) return;
+    $("include-simulation").checked = true;
+    const step = async () => {
+      try {
+        const res = await requestJSON("/api/v1/simulation/tick", "POST", {count: 8});
+        if (res && res.capped) { event.target.checked = false; clearInterval(simLiveTimer); }
+        refresh();
+      } catch { event.target.checked = false; clearInterval(simLiveTimer); $("sim-status").textContent = t("sim.error"); }
+    };
+    step();
+    simLiveTimer = setInterval(step, 5000);
+  });
 
   let searchTimer;
   $("global-search").addEventListener("input", () => {

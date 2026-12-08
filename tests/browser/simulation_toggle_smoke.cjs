@@ -23,6 +23,8 @@ function fail(msg) {
     page.on("request", (req) => {
       if (req.url().includes("/api/v1/dashboard")) dashUrls.push(req.url());
     });
+    // An explicit stored choice ("off") is always respected.
+    await page.addInitScript(() => localStorage.setItem("aegis-include-sim", "false"));
     await page.goto(baseURL, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('section[data-view="dashboard"].active', { timeout: 20000 });
     await page.waitForFunction(() => document.getElementById("kpi-events") !== null);
@@ -49,6 +51,12 @@ function fail(msg) {
     if (!dashUrls.some((u) => /include_simulation=(true|1|yes)/.test(u))) {
       fail("no dashboard request carried include_simulation=true\n  " + dashUrls.join("\n  "));
     }
+
+    // First visit (no stored choice) with a loaded simulation and no real telemetry: shown by default.
+    const fresh = await browser.newPage({ viewport: { width: 1280, height: 1024 } });
+    await fresh.goto(baseURL, { waitUntil: "domcontentloaded" });
+    await fresh.waitForFunction(() => document.getElementById("include-simulation")?.checked === true, null, { timeout: 10000 })
+      .catch(() => fail("toggle should auto-enable on first visit when only simulation data exists"));
 
     console.log(`SIM TOGGLE OK: events KPI ${before} -> ${after} when simulation data is included`);
     await browser.close();

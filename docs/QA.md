@@ -32,6 +32,18 @@ Sources are RFC 5737 documentation addresses; credentials are fake (`sim-…`); 
 Known behaviour: opening a simulated object by its explicit id (e.g. `/api/v1/sessions/sim_…`) returns it, labelled by its id
 prefix and `data_mode`; list/aggregate views never include it unless `include_simulation` is set.
 
+### Automatic and real-time
+
+* `./install.sh` loads the simulation automatically (skip with `--no-sim`) and downloads the DB-IP GeoIP/ASN databases
+  (skip with `--no-geoip`; `--yes` accepts the CC BY 4.0 licence). On a first visit with a loaded simulation and no real
+  telemetry the console shows it by default (explicit choices are never overridden).
+* Real time: `./aegisctl sim live [--interval 5]` or the **Real time** switch in the Simulation dialog append a few fresh
+  simulated events every few seconds (`POST /api/v1/simulation/tick`, capped at 5000 simulation events); the console polling
+  shows them as they arrive. Before studying real attacks run `./aegisctl sim remove`.
+* Map points: only **public** IPs are geolocated. LAN/Docker/local-test sources (10.x, 172.16-31.x, 192.168.x) stay
+  "unmapped" by design; use the simulation (or real internet attackers) to see markers. `./aegisctl geoip status` now also
+  shows whether the collector loaded the databases.
+
 ## Permanent audit tool
 
 ```bash

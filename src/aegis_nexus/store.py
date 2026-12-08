@@ -174,6 +174,9 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
             return row["id"]
 
         session_id = prefix + session_id_for(identity, event["timestamp"])
+        if simulated and conn.execute("SELECT 1 FROM sessions WHERE id=?", (session_id,)).fetchone():
+            # Deterministic id already used (rapid simulation ticks): reuse the session.
+            return session_id
         conn.execute(
             """
             INSERT INTO sessions(

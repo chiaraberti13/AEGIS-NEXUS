@@ -287,6 +287,39 @@ def load(store, *, detection_engine=None, alert_store=None, threat_context=None,
             "cases": cases, "state": state, "seed": seed, "status": status}
 
 
+MAX_SIM_EVENTS = 5000
+
+
+def tick(store, *, detection_engine=None, alert_store=None, count: int = 8, seed: int | None = None) -> dict[str, Any]:
+    """Append a few simulation events stamped "now" so a browser can follow them in real time.
+
+    Only simulation rows are created; the total is capped so a forgotten live loop cannot grow unbounded.
+    """
+    count = max(1, min(int(count), 50))
+    if store.simulation_status()["events"] >= MAX_SIM_EVENTS:
+        return {"added": 0, "capped": True, "limit": MAX_SIM_EVENTS}
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    seed = int(seed if seed is not None else now.timestamp())
+    pool = build_events(seed, "busy", now)
+    rng = random.Random(seed)
+    chosen = rng.sample(pool, min(count, len(pool)))
+    token = DATA_SCOPE.set("all")
+    added = 0
+    try:
+        for i, payload in enumerate(sorted(chosen, key=lambda e: e["id"])):
+            payload = {**payload, "timestamp": _iso(now - timedelta(seconds=count - i))}
+            payload["id"] = str(uuid.uuid4())
+            event = derive_observed_artifacts(normalize_event(payload))
+            stored = store.ingest(event, collector_received_at=event["timestamp"], simulation=True)
+            added += 1
+            if detection_engine is not None and alert_store is not None:
+                for finding in detection_engine.evaluate(stored, store.detection_context(stored)):
+                    alert_store.record(finding, stored["timestamp"])
+    finally:
+        DATA_SCOPE.reset(token)
+    return {"added": added, "capped": False, "limit": MAX_SIM_EVENTS}
+
+
 def _create_cases(store, events: list[dict[str, Any]]) -> int:
     by_scenario: dict[str, list[dict[str, Any]]] = {}
     for ev in events:

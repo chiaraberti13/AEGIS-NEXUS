@@ -15,18 +15,20 @@ export AEGIS_ROOT
 # shellcheck source=scripts/lib/preflight.sh
 . "$AEGIS_ROOT/scripts/lib/preflight.sh"
 
-CHECK_ONLY=0; NO_START=0; LOAD_DEMO=0; NEED_RELOGIN=0; EXPOSE=0; SHOW_KEY=0
+CHECK_ONLY=0; NO_START=0; LOAD_DEMO=0; GEOIP=auto; SIM=auto; NEED_RELOGIN=0; EXPOSE=0; SHOW_KEY=0
 trap 'err "$(T "Errore inatteso alla riga $LINENO. Dettagli in .aegis/install.log" "Unexpected error at line $LINENO. Details in .aegis/install.log")"' ERR
 
 usage() {
   cat <<USAGE
 $(T 'Uso' 'Usage'): ./install.sh [options]
+  --geoip / --no-geoip  $(T 'scarica (o salta) i database GeoIP/ASN DB-IP Lite (CC BY 4.0) per la mappa; predefinito: li scarica, chiedendo conferma se interattivo (con --yes la licenza è accettata)' 'download (or skip) the DB-IP Lite GeoIP/ASN databases (CC BY 4.0) for the map; default: download, asking first when interactive (with --yes the licence is accepted)')
   -y, --yes             $(T 'non interattivo: accetta i default sicuri' 'non-interactive: accept safe defaults')
       --check           $(T 'solo verifiche, nessuna modifica' 'checks only, no changes')
       --no-start        $(T 'prepara .env e immagini ma non avvia' 'prepare .env and images but do not start')
       --install-docker  $(T 'consente a sudo/apt di installare Docker, Compose, buildx e avviare il servizio (Debian/Ubuntu)' 'allow sudo/apt to install Docker, Compose, buildx and start the service (Debian/Ubuntu)')
       --docker-group    $(T 'aggiunge l’utente al gruppo docker (≈ root sull’host)' 'add the user to the docker group (≈ root on the host)')
       --expose-sensors  $(T 'espone i decoy su tutte le interfacce IPv4 (scelta consapevole)' 'expose the decoys on all IPv4 interfaces (deliberate choice)')
+      --no-sim          $(T 'non caricare automaticamente la simulazione (predefinito: caricata, etichettata e separata dai dati reali)' 'do not auto-load the simulation (default: loaded, labelled and separated from real data)')
       --demo            $(T 'carica lo scenario demo (dati di SIMULAZIONE)' 'load the demo scenario (SIMULATION data)')
       --show-key        $(T 'mostra la credenziale operatore a fine installazione' 'print the operator credential at the end')
       --lang it|en      $(T 'lingua dei messaggi' 'message language')
@@ -44,6 +46,9 @@ while [ $# -gt 0 ]; do
     --docker-group) WANT_DOCKER_GROUP=1 ;;
     --expose-sensors) EXPOSE=1 ;;
     --demo) LOAD_DEMO=1 ;;
+    --no-sim) SIM=no ;;
+    --geoip) GEOIP=yes ;;
+    --no-geoip) GEOIP=no ;;
     --show-key) SHOW_KEY=1 ;;
     --lang) shift; LANG_UI="${1:-en}"; case "$LANG_UI" in it|en) ;; *) LANG_UI=en ;; esac ;;
     -v|--verbose) VERBOSE=1 ;;
@@ -134,6 +139,23 @@ except Exception: print(0)' 2>/dev/null || echo 0)"
 if [ "$N_SENSORS" -gt 0 ] 2>/dev/null; then ok "$(T "Sensori che hanno già contattato il collector: $N_SENSORS" "Sensors that already contacted the collector: $N_SENSORS")"
 else info "$(T 'I decoy inviano il primo heartbeat entro ~1 minuto: controlla con ./aegisctl status.' 'Decoys send their first heartbeat within ~1 minute: check with ./aegisctl status.')"; fi
 
+# ── GeoIP/ASN for the Attack Map (local, offline; non-blocking) ────────────────
+if [ "$GEOIP" != no ] && [ ! -f "$AEGIS_ROOT/geoip/GeoLite2-City.mmdb" ]; then
+  step "$(T 'GeoIP/ASN per la mappa (DB-IP Lite)' 'GeoIP/ASN for the map (DB-IP Lite)')"
+  if [ "$GEOIP" = yes ] || [ "$ASSUME_YES" = 1 ] || confirm "Scarico ora i database GeoIP/ASN DB-IP Lite (CC BY 4.0, ~100 MB) per posizionare gli IP pubblici sulla mappa?" "Download the DB-IP Lite GeoIP/ASN databases now (CC BY 4.0, ~100 MB) so public IPs are placed on the map?" y; then
+    LANG_UI="$LANG_UI" "$AEGIS_ROOT/scripts/aegis_geoip.sh" install-dbip --accept-license \
+      || warn "$(T 'GeoIP non installato (non bloccante). Riprova: ./aegisctl geoip install-dbip' 'GeoIP not installed (non-blocking). Retry: ./aegisctl geoip install-dbip')"
+  else
+    info "$(T 'GeoIP saltato. Quando vuoi: ./aegisctl geoip install-dbip' 'GeoIP skipped. Whenever you want: ./aegisctl geoip install-dbip')"
+  fi
+fi
+
+if [ "$SIM" != no ] && [ "$LOAD_DEMO" != 1 ]; then
+  step "$(T 'Simulazione (dati sintetici etichettati)' 'Simulation (labelled synthetic data)')"
+  "$AEGIS_ROOT/aegisctl" --lang "$LANG_UI" sim load >/dev/null 2>&1 \
+    && ok "$(T 'Simulazione caricata: nella console è già attiva «Dati di simulazione»; ./aegisctl sim live per eventi in tempo reale; ./aegisctl sim remove per toglierla.' 'Simulation loaded: “Simulation data” is on by default in the console; ./aegisctl sim live for real-time events; ./aegisctl sim remove to delete it.')" \
+    || warn "$(T 'Simulazione non caricata (non bloccante): ./aegisctl sim load' 'Simulation not loaded (non-blocking): ./aegisctl sim load')"
+fi
 if [ "$LOAD_DEMO" = 1 ]; then "$AEGIS_ROOT/aegisctl" demo || warn "$(T 'Caricamento demo non riuscito (non bloccante).' 'Demo load failed (non-blocking).')"; fi
 
 # ── Summary ─────────────────────────────────────────────────────────────────────
@@ -147,7 +169,8 @@ say "     $(T 'Incolla il valore di AEGIS_OPERATOR_API_KEY (NON la password di U
 say "     $(T 'Mostrala in modo sicuro con:' 'Show it safely with:')  ${C_BLD}./aegisctl key${C_OFF}   $(T '(oppure ./aegisctl key --copy-hint)' '')"
 say "  ${C_BLD}3. $(T 'Prima telemetria' 'First telemetry')${C_OFF}"
 say "     ${C_BLD}./aegisctl test${C_OFF}   $(T 'telemetria REALE di prova: una richiesta al decoy web locale' 'REAL test telemetry: one request to the local web decoy')"
-say "     ${C_BLD}./aegisctl demo${C_OFF}   $(T 'scenario di SIMULAZIONE (attiva «Dati di simulazione» nella console)' 'SIMULATION scenario (turn on “Simulation data” in the console)')"
+say "     ${C_DIM}$(T 'Mappa: gli IP privati (LAN/Docker/test locali) non sono geolocalizzabili e restano «non mappati»; i punti compaiono con IP pubblici reali oppure con la simulazione:' 'Map: private IPs (LAN/Docker/local tests) cannot be geolocated and stay “unmapped”; points appear with real public IPs or with the simulation:')${C_OFF}"
+say "     ${C_BLD}./aegisctl sim load${C_OFF}   $(T 'scenario di SIMULAZIONE (attiva «Dati di simulazione» nella console)' 'SIMULATION scenario (turn on “Simulation data” in the console)')"
 say ""
 if [ "$BIND" = "" ] || [ "$BIND" = 127.0.0.1 ]; then
   say "  ${C_DIM}$(T 'Sicurezza: console e decoy ascoltano solo su 127.0.0.1 (nessuna esposizione esterna). Per esporre i decoy è una scelta esplicita: README → «Esporre i sensori».' 'Security: console and decoys listen on 127.0.0.1 only (no external exposure). Exposing the decoys is an explicit choice: README → “Exposing the sensors”.')${C_OFF}"

@@ -13,13 +13,14 @@ detect_platform() {
     aarch64|arm64) ARCH=arm64 ;;
     *) ARCH="$(uname -m 2>/dev/null || echo unknown)" ;;
   esac
-  if [ "$OS_KIND" = linux ] && [ -r /etc/os-release ]; then
-    # shellcheck disable=SC1091
-    OS_ID="$(. /etc/os-release; echo "${ID:-linux}")"
-    OS_VERSION="$(. /etc/os-release; echo "${VERSION_ID:-}")"
-    OS_NAME="$(. /etc/os-release; echo "${PRETTY_NAME:-$ID}")"
+  local osrel="${AEGIS_OS_RELEASE:-/etc/os-release}"
+  if [ "$OS_KIND" = linux ] && [ -r "$osrel" ]; then
+    # shellcheck disable=SC1090
+    OS_ID="$(. "$osrel"; echo "${ID:-linux}")"
+    OS_VERSION="$(. "$osrel"; echo "${VERSION_ID:-}")"
+    OS_NAME="$(. "$osrel"; echo "${PRETTY_NAME:-$ID}")"
     case "$OS_ID" in ubuntu|debian|linuxmint|pop|raspbian|kali) PKG=apt ;; esac
-    case " ${ID_LIKE:-} $(. /etc/os-release; echo "${ID_LIKE:-}") " in *debian*|*ubuntu*) PKG="${PKG:-apt}" ;; esac
+    case " $(. "$osrel"; echo "${ID_LIKE:-}") " in *debian*|*ubuntu*) PKG="${PKG:-apt}" ;; esac
   elif [ "$OS_KIND" = macos ]; then
     OS_NAME="macOS $(sw_vers -productVersion 2>/dev/null || true)"
   else
@@ -29,10 +30,28 @@ detect_platform() {
   log "platform kind=$OS_KIND id=$OS_ID version=$OS_VERSION arch=$ARCH pkg=$PKG"
 }
 
+# Version-aware guidance. Nothing is hard-blocked except clearly unsupported old releases:
+# the installer relies only on distribution packages (docker.io, compose v2, buildx) that
+# exist under the same names on every supported Ubuntu release, so newer releases follow the
+# same code path. Releases newer than the last one verified are accepted with a note.
+OS_LAST_VERIFIED="26.04"
+distro_support_note() {
+  [ "$OS_ID" = ubuntu ] || return 0
+  local major="${OS_VERSION%%.*}" minor="${OS_VERSION#*.}"
+  case "$major$minor" in *[!0-9]*|"") return 0 ;; esac
+  local num=$((10#$major * 100 + 10#$minor))
+  if [ "$num" -lt 2204 ]; then
+    warn "$(T "Ubuntu $OS_VERSION è fuori supporto: servono 22.04 o successive. Procedo, ma Docker Compose V2 potrebbe mancare nei repository." "Ubuntu $OS_VERSION is out of support: 22.04 or newer is required. Continuing, but Docker Compose V2 may be missing from the repositories.")"
+  elif [ "$num" -gt 2604 ]; then
+    info "$(T "Ubuntu $OS_VERSION è più recente dell’ultima release verificata ($OS_LAST_VERIFIED): stesso percorso di installazione, nessun blocco." "Ubuntu $OS_VERSION is newer than the last verified release ($OS_LAST_VERIFIED): same install path, no block.")"
+  fi
+}
+
 check_platform() {
   step "$(T 'Verifica dell’ambiente' 'Checking the environment')"
   detect_platform
   ok "$OS_NAME · $ARCH"
+  distro_support_note
   case "$ARCH" in amd64|arm64) ;; *) die "$(T "Architettura non supportata: $ARCH (servono amd64 o arm64)." "Unsupported architecture: $ARCH (amd64 or arm64 required).")" ;; esac
   [ "$OS_KIND" = other ] && die "$(T 'Sistema operativo non supportato: usa Linux o macOS (con Docker).' 'Unsupported operating system: use Linux or macOS (with Docker).')"
   if [ "$OS_KIND" = macos ]; then info "$(T 'macOS: le porte e le risorse sono quelle della VM Docker.' 'macOS: ports and resources are those of the Docker VM.')"; fi
@@ -90,7 +109,10 @@ docker_install_apt() {
   [ ${#pkgs[@]} -ge 2 ] || { apt_has docker-compose && pkgs+=(docker-compose); }
   info "$(T 'Pacchetti della distribuzione:' 'Distribution packages:') ${pkgs[*]}"
   quiet run_priv apt-get update || return 1
-  quiet pkg_install "${pkgs[@]}"
+  quiet pkg_install "${pkgs[@]}" || return 1
+  if ! "${DOCKER[@]}" compose version >/dev/null 2>&1 && ! sudo -n docker compose version >/dev/null 2>&1; then
+    hint "$(T 'Questa release non offre il plugin Compose V2 nei repository Ubuntu: aggiungi il repository APT ufficiale Docker (docker-compose-plugin) seguendo https://docs.docker.com/engine/install/ubuntu/ e riesegui.' 'This release does not ship the Compose V2 plugin in the Ubuntu repositories: add the official Docker APT repository (docker-compose-plugin) following https://docs.docker.com/engine/install/ubuntu/ and re-run.')"
+  fi
 }
 
 docker_manual_help() {

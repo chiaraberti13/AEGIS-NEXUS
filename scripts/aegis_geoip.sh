@@ -50,6 +50,20 @@ case "${1:-status}" in
       if [ -f "$GEO_DIR/$f" ]; then ok "$f ($(du -h "$GEO_DIR/$f" | cut -f1), $(date -r "$GEO_DIR/$f" +%F))"; else info "$f: $(T 'assente' 'absent')"; fi
     done
     case ":$(env_value COMPOSE_FILE):" in *docker-compose.geoip.yml*) ok "$(T 'Overlay attivo' 'Overlay enabled')" ;; *) info "$(T 'Overlay non attivo: l’arricchimento è disattivato (la mappa mostra solo la base cartografica).' 'Overlay not enabled: enrichment is off (the map shows only the base map).')" ;; esac
+    if docker_access 2>/dev/null && stack_running 2>/dev/null; then
+      operator_get /api/v1/enrichment/status 2>/dev/null | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+for k in ("city", "asn"):
+    x = d.get(k) or {}
+    state = "ready" if x.get("ready") else ("ERROR: %s" % x.get("error") if x.get("error") else "not configured")
+    print("  collector %s database: %s" % (k, state))
+' | while IFS= read -r l; do info "$l"; done
+      say "$(T 'Mappa: solo gli IP PUBBLICI vengono geolocalizzati. LAN, Docker e test locali (10.x, 172.16-31.x, 192.168.x, 127.x) restano «non mappati»: è corretto. Per vedere i punti: ./aegisctl sim load + casella «Dati di simulazione».' 'Map: only PUBLIC IPs are geolocated. LAN, Docker and local tests (10.x, 172.16-31.x, 192.168.x, 127.x) stay "unmapped": that is expected. To see points: ./aegisctl sim load + the "Simulation data" box.')"
+    fi
     say "$(T 'Come configurarlo: ./aegisctl geoip install-dbip  oppure  ./aegisctl geoip use City.mmdb ASN.mmdb' 'How to set up: ./aegisctl geoip install-dbip  or  ./aegisctl geoip use City.mmdb ASN.mmdb')" ;;
 
   use)

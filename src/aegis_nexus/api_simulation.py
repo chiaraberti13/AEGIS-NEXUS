@@ -38,6 +38,16 @@ def make_simulation_blueprint(*, store, detection_engine, alert_store, record_au
                      detail={"events": result["generated_events"], "alerts": result["alert_findings"]})
         return jsonify(result), 201
 
+    @bp.post("/api/v1/simulation/tick")
+    def tick():
+        payload = request.get_json(silent=True) or {}
+        try:
+            count = int(payload.get("count", 8))
+        except (TypeError, ValueError):
+            return jsonify({"error": "invalid_count"}), 422
+        result = simulation.tick(store, detection_engine=detection_engine, alert_store=alert_store, count=count)
+        return jsonify({**result, "status": store.simulation_status()})
+
     @bp.delete("/api/v1/simulation")
     def remove():
         counts = store.remove_simulation()

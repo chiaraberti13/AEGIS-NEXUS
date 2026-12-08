@@ -26,7 +26,7 @@ aegisctl $(T 'comando' 'command')
   ports [--remap]    $(T 'controlla/riassegna le porte occupate' 'check/reassign busy ports')
   test               $(T 'genera telemetria REALE di prova dal decoy web locale' 'generate REAL test telemetry from the local web decoy')
   audit [--bootstrap] [--skip-browser] [--skip-tests]   $(T 'audit QA isolato: test, simulazione, API, browser/screenshot, report con evidenze' 'isolated QA audit: tests, simulation, API, browser/screenshots, evidence report')
-  sim load|regen|remove|status   $(T 'SIMULAZIONE completa (dati sintetici etichettati; remove non tocca i dati reali). Alias: demo' 'complete SIMULATION (labelled synthetic data; remove never touches real data). Alias: demo')
+  sim load|regen|remove|status|live   $(T 'SIMULAZIONE completa (live = nuovi eventi in tempo reale) (dati sintetici etichettati; remove non tocca i dati reali). Alias: demo' 'complete SIMULATION (labelled synthetic data; remove never touches real data). Alias: demo')
   backup             $(T 'backup del database (volume dati)' 'database backup (data volume)')
   update             $(T 'aggiorna il codice (git pull --ff-only) e ricostruisce, conservando dati' 'update code (git pull --ff-only) and rebuild, keeping data')
   live [check|enable|disable|status]   $(T 'espone i decoy ad attacchi REALI con controlli (egress guard, console privata)' 'expose the decoys to REAL attacks with safeguards (egress guard, private console)')
@@ -146,7 +146,14 @@ case "$CMD" in
         ok "$(T 'Simulazione rimossa: la telemetria reale è intatta.' 'Simulation removed: real telemetry is untouched.')" ;;
       status)
         operator_get /api/v1/simulation | diag_tool sim-summary ;;
-      *) die "$(T 'Uso: ./aegisctl sim load|regen|remove|status [--state quiet|normal|busy|incident]' 'Usage: ./aegisctl sim load|regen|remove|status [--state quiet|normal|busy|incident]')" ;;
+      live)
+        interval=5; [ "${1:-}" = "--interval" ] && interval="${2:-5}"
+        case "$interval" in ''|*[!0-9]*) die "--interval $(T 'deve essere un intero (secondi)' 'must be an integer (seconds)')" ;; esac
+        info "$(T "Simulazione in tempo reale: nuovi eventi sintetici ogni ${interval}s (Ctrl-C per fermare). Apri la console con «Dati di simulazione» attivo." "Real-time simulation: new synthetic events every ${interval}s (Ctrl-C to stop). Open the console with “Simulation data” on.")"
+        operator_get /api/v1/simulation | grep -q '"loaded":[ ]*true' || operator_call POST /api/v1/simulation '{}' >/dev/null
+        trap 'say ""; ok "$(T "Fermato." "Stopped.")"; exit 0' INT TERM
+        while :; do operator_call POST /api/v1/simulation/tick '{"count":8}' | diag_tool sim-summary || true; sleep "$interval"; done ;;
+      *) die "$(T 'Uso: ./aegisctl sim load|regen|remove|status|live [--state quiet|normal|busy|incident]' 'Usage: ./aegisctl sim load|regen|remove|status|live [--state quiet|normal|busy|incident]')" ;;
     esac ;;
 
   backup)

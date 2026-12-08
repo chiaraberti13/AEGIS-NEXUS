@@ -157,6 +157,7 @@ case "$SUB" in
     confirm "Confermi l'esposizione?" "Do you confirm the exposure?" n || die "$(T 'Annullato: nessuna modifica.' 'Cancelled: nothing changed.')"
     rc=0; guard_state || rc=$?
     if [ "$rc" != 0 ]; then
+      command -v iptables >/dev/null 2>&1 || die "$(T 'iptables non è installato (le release Ubuntu recenti non lo includono sempre): sudo apt install iptables, poi riesegui. Non espongo senza egress guard.' 'iptables is not installed (recent Ubuntu releases do not always ship it): sudo apt install iptables, then re-run. Not exposing without the egress guard.')"
       info "$(T 'Installo l’egress guard (sudo): blocca le connessioni in uscita iniziate dai decoy.' 'Installing the egress guard (sudo): blocks outbound connections started by decoys.')"
       run_priv bash "$AEGIS_ROOT/scripts/egress_guard.sh" install >/dev/null || die "$(T 'Egress guard non installato: non espongo. Controlla iptables/DOCKER-USER (docs/SENSOR_ISOLATION.md).' 'Egress guard not installed: not exposing. Check iptables/DOCKER-USER (docs/SENSOR_ISOLATION.md).')"
       rc=0; guard_state || rc=$?

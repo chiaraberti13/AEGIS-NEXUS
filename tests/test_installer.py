@@ -147,7 +147,7 @@ def run_install(box, *args, mode="ok", with_docker=True, env_extra=None, input_t
         (box["bin"] / "docker").unlink()
     env = {
         "PATH": str(box["bin"]), "HOME": str(box["tmp"]), "FAKE_STATE": str(box["state"]), "FAKE_CALLS": str(box["calls"]),
-        "AEGIS_WAIT_GRACE": "0", "AEGIS_SETTLE": "0", "AEGIS_POLL": "1", "NO_COLOR": "1", "LANG": "C",
+        "AEGIS_GEOIP_DBIP_BASE_URL": "http://127.0.0.1:9/free", "AEGIS_WAIT_GRACE": "0", "AEGIS_SETTLE": "0", "AEGIS_POLL": "1", "NO_COLOR": "1", "LANG": "C",
     }
     env.update(env_extra or {})
     return subprocess.run(["bash", str(box["repo"] / "install.sh"), "--lang", "en", *args], cwd=box["repo"], env=env,
@@ -365,3 +365,72 @@ def test_diag_sensors_reports_health_and_flags_silent():
     assert "✓ ssh-decoy-01" in out.stdout and "✗ smb-decoy-01" in out.stdout and "heartbeat=stale" in out.stdout
     empty = subprocess.run([sys.executable, str(tool), "--lang", "it", "sensors"], input="{}", capture_output=True, text=True)
     assert empty.returncode == 0 and "nessun sensore" in empty.stdout
+
+
+class _DbipServer(BaseHTTPRequestHandler):
+    payload = b""
+
+    def do_GET(self):  # noqa: N802
+        if self.path.startswith("/free/dbip-") and self.path.endswith(".mmdb.gz"):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(self.payload)))
+            self.end_headers()
+            self.wfile.write(self.payload)
+        else:
+            self.send_response(404)
+            self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def test_install_downloads_geoip_by_default_and_enables_overlay(box, console):
+    import gzip
+    seed_env(box, console)
+    mark_stack_running(box)
+    _DbipServer.payload = gzip.compress(os.urandom(200_000))
+    server = HTTPServer(("127.0.0.1", 0), _DbipServer)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        result = run_install(box, "--yes", env_extra={
+            "AEGIS_GEOIP_DBIP_BASE_URL": f"http://127.0.0.1:{server.server_address[1]}/free"})
+    finally:
+        server.shutdown()
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out
+    assert (box["repo"] / "geoip" / "GeoLite2-City.mmdb").exists() and (box["repo"] / "geoip" / "GeoLite2-ASN.mmdb").exists()
+    assert (box["repo"] / "geoip" / "ATTRIBUTION.txt").exists()
+    assert "docker-compose.geoip.yml" in (box["repo"] / ".env").read_text()
+    assert "private IPs" in out  # the map expectation is explained
+
+
+def test_geoip_failure_is_non_blocking_and_no_geoip_skips(box, console):
+    seed_env(box, console)
+    mark_stack_running(box)
+    failed = run_install(box, "--yes")  # base URL points to a dead port
+    out = failed.stdout + failed.stderr
+    assert failed.returncode == 0, out
+    assert "GeoIP not installed (non-blocking)" in out
+    assert not (box["repo"] / "geoip" / "GeoLite2-City.mmdb").exists()
+    skipped = run_install(box, "--yes", "--no-geoip")
+    assert skipped.returncode == 0 and "GeoIP/ASN for the map" not in skipped.stdout + skipped.stderr
+
+
+@pytest.mark.parametrize("version,codename", [("22.04", "jammy"), ("24.04", "noble"), ("25.04", "plucky"),
+                                              ("25.10", "questing"), ("26.04", "resolute"), ("26.10", "future")])
+def test_supported_ubuntu_releases_pass_preflight(box, version, codename):
+    osrel = box["tmp"] / "os-release"
+    osrel.write_text(f'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="{version}"\nVERSION_CODENAME={codename}\nPRETTY_NAME="Ubuntu {version}"\n')
+    result = run_install(box, "--check", env_extra={"AEGIS_OS_RELEASE": str(osrel)})
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out
+    assert f"Ubuntu {version}" in out and "out of support" not in out
+    if version == "26.10":
+        assert "newer than the last verified release" in out
+
+
+def test_old_ubuntu_is_warned_not_blocked(box):
+    osrel = box["tmp"] / "os-release"
+    osrel.write_text('ID=ubuntu\nID_LIKE=debian\nVERSION_ID="20.04"\nPRETTY_NAME="Ubuntu 20.04"\n')
+    result = run_install(box, "--check", env_extra={"AEGIS_OS_RELEASE": str(osrel)})
+    assert "out of support" in result.stdout + result.stderr

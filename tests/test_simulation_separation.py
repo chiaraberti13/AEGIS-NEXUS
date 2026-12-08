@@ -112,3 +112,18 @@ def test_diag_sim_summary_labels_real_vs_simulated():
         capture_output=True, text=True, check=True,
     ).stdout
     assert "SIMULATION: events=3" in out and "real_events=9" in out
+
+
+def test_tick_adds_only_simulation_events_and_is_capped(client):
+    real = _real_event(client)
+    client.post("/api/v1/simulation", json={"state": "quiet"})
+    before = client.get("/api/v1/simulation").get_json()["events"]
+    res = client.post("/api/v1/simulation/tick", json={"count": 6}).get_json()
+    assert res["added"] == 6 and res["status"]["events"] == before + 6
+    assert [e["id"] for e in client.get("/api/v1/events").get_json()["items"]] == [real]
+    from aegis_nexus import simulation
+    simulation.MAX_SIM_EVENTS = before  # force the cap
+    try:
+        assert client.post("/api/v1/simulation/tick", json={}).get_json()["capped"] is True
+    finally:
+        simulation.MAX_SIM_EVENTS = 5000
