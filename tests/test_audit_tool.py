@@ -38,3 +38,9 @@ def test_audit_runs_isolated_and_reports_real_outcomes(tmp_path):
         assert by_id[must] == "PASS", (must, by_id[must])
     assert by_id["UI-00"] == "SKIPPED" and by_id["TST-01"] == "SKIPPED"  # skipped is never reported as PASS
     assert data["matrix"] and "| Feature" in report.with_suffix(".md").read_text()
+
+
+def test_environment_probe_reports_unwritable_directory_once(tmp_path):
+    import conftest
+    assert conftest._sqlite_write_probe(str(tmp_path)) is None
+    assert "nonexistent" in (conftest._sqlite_write_probe(str(tmp_path / "nonexistent")) or "")

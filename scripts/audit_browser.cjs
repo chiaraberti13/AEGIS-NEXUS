@@ -59,6 +59,15 @@ const VIEWS = ["dashboard", "alerts", "iocs", "investigate", "cases", "relations
           else steps.push("replay:disabled");
         } catch { steps.push("replay:FAIL"); }
         res.mapSteps = steps;
+        // Real-time map: with no interaction, the map must re-request its data on the 5 s console poll and the
+        // feed KPI must follow new simulated events.
+        const mapRequests = [];
+        page.on("request", (r) => { if (r.url().includes("/api/v1/geo/attacks")) mapRequests.push(Date.now()); });
+        const kpi = () => page.$eval("#kpi-events", (e) => Number(e.textContent.trim()) || 0).catch(() => 0);
+        const kpiBefore = await kpi();
+        await page.evaluate((base) => fetch(base + "/api/v1/simulation/tick", {method: "POST", headers: {"Content-Type": "application/json"}, body: '{"count":40}'}), baseURL);
+        await page.waitForTimeout(11000);
+        res.mapLive = { requests: mapRequests.length, kpiBefore, kpiAfter: await kpi() };
         // Simulation dialog.
         await page.click("#sim-manage");
         await page.waitForTimeout(700);

@@ -456,10 +456,7 @@ export async function loadGeoMap(params, {poll = false} = {}) {
 export function toggleMapLive() {
   state.mapLive = !state.mapLive;
   syncControls();
-  if (state.mapLiveTimer) { window.clearInterval(state.mapLiveTimer); state.mapLiveTimer = null; }
-  if (state.mapLive) {
-    state.mapLiveTimer = window.setInterval(() => { loadGeoMap(undefined, {poll: true}); }, 15000);
-  }
+  if (state.mapLive) loadGeoMap(undefined, {poll: true}); // resume: catch up immediately
 }
 
 // ── Replay and controls ─────────────────────────────────────────────────────

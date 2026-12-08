@@ -120,7 +120,17 @@ function fail(msg) {
     await page.waitForTimeout(100);
     requests.length = 0;
     await page.evaluate(() => Promise.all([window.runConsolePoll(), window.runConsolePoll()]));
+    // The Attack Map follows the poll in real time while "live" is on (default).
+    assert.deepEqual(requests.sort(), ["/api/v1/dashboard", "/api/v1/events", "/api/v1/geo/attacks"]);
+    // Paused map: the poll must not request map data.
+    await page.click("#map-live");
+    assert.equal(await page.getAttribute("#map-live", "aria-pressed"), "false");
+    requests.length = 0;
+    await page.evaluate(() => Promise.all([window.runConsolePoll(), window.runConsolePoll()]));
     assert.deepEqual(requests.sort(), ["/api/v1/dashboard", "/api/v1/events"]);
+    await page.click("#map-live");
+    assert.equal(await page.getAttribute("#map-live", "aria-pressed"), "true");
+    await page.waitForTimeout(300);
     assert.equal(await page.locator("#event-feed tr").count(), 121, "dashboard poll preserves historical rows");
 
     const dashboardEndpoint = "**/api/v1/dashboard?*";

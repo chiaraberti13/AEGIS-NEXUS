@@ -1746,7 +1746,8 @@ setCaseSeeder((payload) => {
       }
       if (dashboard) renderDashboard(dashboard);
       showRefreshStatus("");
-      if (!poll && view === "dashboard") await loadGeoMap(dashboardParams);
+      // Initial/manual refresh always loads the map; the 5 s poll keeps it live unless paused.
+      if (view === "dashboard" && (!poll || state.mapLive)) await loadGeoMap(dashboardParams, {poll});
     } catch (error) {
       if (!request.signal.aborted) {
         showRefreshStatus("refresh.failed");

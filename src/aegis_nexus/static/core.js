@@ -32,7 +32,7 @@ export const state = {
   selectedAlert: null,
   iocs: [],
   selectedIoc: null,
-  mapLive: false,
+  mapLive: true, // map follows the 5 s console poll; the pause button stops it
   mapLiveTimer: null,
   auditItems: [],
   auditRetention: null,

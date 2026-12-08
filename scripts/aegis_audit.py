@@ -357,6 +357,12 @@ def stage_browser(audit: Audit, env: dict[str, str]) -> None:
         d = data["viewports"]["desktop"]
         audit.add(Check("UI-map", "Attack Map renders markers for simulated sources", "PASS" if d["mapMarkers"] >= 10 else "FAIL",
                         f"{d['mapMarkers']} marker elements", kind="browser"))
+        ml = d.get("mapLive") or {}
+        live_ok = ml.get("requests", 0) >= 2 and ml.get("kpiAfter", 0) > ml.get("kpiBefore", 0)
+        audit.add(Check("UI-map-live", "Attack Map and KPIs update in real time without a manual refresh",
+                        "PASS" if live_ok else "FAIL",
+                        f"{ml.get('requests')} map requests in 11 s; events KPI {ml.get('kpiBefore')} -> {ml.get('kpiAfter')}",
+                        kind="browser", cause="" if live_ok else "map/dashboard not following the 5 s console poll"))
         audit.add(Check("UI-sim-dialog", "Simulation manager dialog opens and reports status",
                         "PASS" if "events" in d.get("simDialog", "") or "eventi" in d.get("simDialog", "") else "FAIL",
                         d.get("simDialog", ""), kind="browser"))
