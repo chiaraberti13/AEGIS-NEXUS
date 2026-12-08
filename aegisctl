@@ -178,6 +178,14 @@ case "$CMD" in
           || die "$(T 'Bootstrap QA non riuscito (rete/permessi?)' 'QA bootstrap failed (network/permissions?)')"
       fi
       if [ -x "$AEGIS_ROOT/.qa-venv/bin/python" ]; then PY="$AEGIS_ROOT/.qa-venv/bin/python"; else PY="$(command -v python3)"; fi
+      # Missing Flask/pytest (typical on a fresh Ubuntu host) used to surface as BLOCKED/ERROR stages: prepare the
+      # isolated QA venv automatically instead (never touches system Python, .env or running services).
+      if [ "$PY" != "$AEGIS_ROOT/.qa-venv/bin/python" ] && ! "$PY" -c 'import flask, pytest' >/dev/null 2>&1; then
+        info "$(T 'Dipendenze QA assenti: preparo un ambiente isolato .qa-venv (una tantum)…' 'QA dependencies missing: preparing an isolated .qa-venv (one-off)…')"
+        python3 -m venv "$AEGIS_ROOT/.qa-venv" && "$AEGIS_ROOT/.qa-venv/bin/pip" install -q -e "$AEGIS_ROOT[qa]" \
+          && PY="$AEGIS_ROOT/.qa-venv/bin/python" \
+          || warn "$(T 'Bootstrap QA non riuscito (rete? pacchetto python3-venv?): sudo apt install python3-venv' 'QA bootstrap failed (network? python3-venv package?): sudo apt install python3-venv')"
+      fi
     fi
     exec "$PY" "$AEGIS_ROOT/scripts/aegis_audit.py" "$@" ;;
 

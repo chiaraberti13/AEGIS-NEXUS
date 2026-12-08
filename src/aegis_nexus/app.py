@@ -12,7 +12,7 @@ import sqlite3
 from pathlib import Path
 
 from flask import Flask, Response, g, jsonify, render_template, request
-from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
+from werkzeug.exceptions import BadRequest, HTTPException, RequestEntityTooLarge
 
 from .alerts import AlertStore
 from .benign_scanners import BenignScannerContext
@@ -809,6 +809,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         except EventValidationError as exc:
             _bump_counter("ingest_validation_rejections")
             return jsonify({"error": "validation_error", "detail": str(exc)}), 422
+        except HTTPException as exc:  # malformed JSON etc.: a client error, never a 500
+            return jsonify({"error": "bad_request", "detail": exc.description}), exc.code or 400
         except Exception:
             app.logger.exception("event ingestion failed")
             return jsonify({"error": "ingestion_failed"}), 500

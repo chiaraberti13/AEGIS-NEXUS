@@ -66,3 +66,38 @@ def test_request_loop_does_not_grow_file_descriptors(tmp_path):
     finally:
         gc.enable()
     assert after - before <= 5, f"file descriptors grew by {after - before}"
+
+
+def test_concurrent_ingest_soak_keeps_chain_intact_and_fds_flat(tmp_path):
+    """Controlled saturation: 8 threads x 40 ingests plus readers; no failures, flat descriptors, intact hash chain."""
+    import threading
+
+    app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "soak.db"), "INGEST_API_KEY": "secret",
+                      "OPERATOR_API_KEY": "op-secret-key-0123456789abcdef0123456789",
+                      "INGEST_RATE_LIMIT": 100000})
+    op = {"X-Aegis-Operator-Key": "op-secret-key-0123456789abcdef0123456789"}
+    errors: list[str] = []
+    codes: list[int] = []
+
+    def worker(n: int) -> None:
+        client = app.test_client()
+        for i in range(40):
+            r = client.post("/api/v1/events", headers={"X-Aegis-Key": "secret"}, json={
+                "honeypot": "web-01", "event_type": "connection",
+                "observed": {"source_ip": f"198.51.100.{(n * 40 + i) % 250 + 1}", "service": "http",
+                             "protocol": "tcp", "destination_port": 80, "source_port": 30000 + n * 100 + i}})
+            codes.append(r.status_code)
+            if i % 10 == 0 and client.get("/api/v1/dashboard", headers=op).status_code >= 500:
+                errors.append("dashboard 5xx")
+
+    before = _fds()
+    threads = [threading.Thread(target=worker, args=(n,)) for n in range(8)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    after = _fds()
+    assert not errors
+    assert codes.count(201) == 320, sorted(set(codes))
+    assert after - before <= 10, f"file descriptors grew by {after - before}"
+    result = app.extensions["aegis_store"].verify_event_chain()
+    assert result["ok"] is True and not result["problems"], result
+    assert result["records_verified"] == 320, result
