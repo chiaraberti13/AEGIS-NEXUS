@@ -8,7 +8,12 @@ surfaces as ``unable to open database file`` / ``Too many open files``.
 from __future__ import annotations
 
 import sqlite3
+from contextvars import ContextVar
 from typing import Any
+
+# Set only while loading disposable simulation data: skips the per-commit fsync (synchronous=NORMAL) so a
+# bulk load stays fast on slow virtual disks. Real telemetry never runs in this context.
+RELAXED_DURABILITY: ContextVar[bool] = ContextVar("aegis_relaxed_durability", default=False)
 
 
 class ClosingConnection(sqlite3.Connection):
@@ -23,4 +28,7 @@ class ClosingConnection(sqlite3.Connection):
 
 def connect(path: Any, **kwargs: Any) -> ClosingConnection:
     kwargs.setdefault("timeout", 5)
-    return sqlite3.connect(path, factory=ClosingConnection, **kwargs)  # type: ignore[return-value]
+    conn = sqlite3.connect(path, factory=ClosingConnection, **kwargs)
+    if RELAXED_DURABILITY.get():
+        conn.execute("PRAGMA synchronous=NORMAL")
+    return conn  # type: ignore[return-value]

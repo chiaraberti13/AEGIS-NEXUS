@@ -101,3 +101,19 @@ def test_concurrent_ingest_soak_keeps_chain_intact_and_fds_flat(tmp_path):
     result = app.extensions["aegis_store"].verify_event_chain()
     assert result["ok"] is True and not result["problems"], result
     assert result["records_verified"] == 320, result
+
+
+def test_relaxed_durability_applies_only_inside_simulation_load(tmp_path):
+    from aegis_nexus.sqlite_conn import RELAXED_DURABILITY
+
+    path = tmp_path / "d.db"
+    with connect(path) as normal:
+        assert normal.execute("PRAGMA synchronous").fetchone()[0] == 2  # FULL, the default
+    token = RELAXED_DURABILITY.set(True)
+    try:
+        with connect(path) as relaxed:
+            assert relaxed.execute("PRAGMA synchronous").fetchone()[0] == 1  # NORMAL
+    finally:
+        RELAXED_DURABILITY.reset(token)
+    with connect(path) as after:
+        assert after.execute("PRAGMA synchronous").fetchone()[0] == 2

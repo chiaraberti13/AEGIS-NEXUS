@@ -386,7 +386,15 @@ def stage_browser(audit: Audit, env: dict[str, str]) -> None:
             return
         req = urllib.request.Request(base + "/api/v1/simulation", data=b'{"state":"incident"}',
                                      headers={"Content-Type": "application/json"}, method="POST")
-        urllib.request.urlopen(req, timeout=60).read()
+        load_started = time.time()
+        try:
+            urllib.request.urlopen(req, timeout=600).read()
+        except TimeoutError:
+            audit.add(Check("UI-00", "Browser stage", "ERROR", "simulation load did not finish within 600 s", kind="browser",
+                            cause="very slow storage (fsync) or CPU starvation on this host; see SIM-LOAD-TIME",
+                            fix="check disk latency (e.g. `dd if=/dev/zero of=t bs=4k count=2000 oflag=dsync`)"))
+            return
+        audit.info["simulation_load_seconds"] = round(time.time() - load_started, 1)
         shots = audit.work / "screenshots"
         shots.mkdir(exist_ok=True)
         proc = subprocess.run([node, str(ROOT / "scripts" / "audit_browser.cjs"), base, str(shots), json.dumps(VIEWPORTS)],

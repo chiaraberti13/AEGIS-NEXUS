@@ -31,6 +31,7 @@ from typing import Any
 
 from .derivation import derive_observed_artifacts
 from .model import normalize_event
+from .sqlite_conn import RELAXED_DURABILITY
 from .store_common import DATA_SCOPE, SIM_CASE_PREFIX
 
 SOURCE = "aegis-simulation"
@@ -276,6 +277,7 @@ def load(store, *, detection_engine=None, alert_store=None, threat_context=None,
          state: str = "normal", replace: bool = True) -> dict[str, Any]:
     """Generate and store the simulation dataset; returns a summary. Never touches real rows."""
     token = DATA_SCOPE.set("all")  # detection windows must see earlier simulation events
+    relaxed = RELAXED_DURABILITY.set(True)  # disposable data: no per-commit fsync
     try:
         removed = store.remove_simulation() if replace else {}
         raw = build_events(seed, state)
@@ -292,6 +294,7 @@ def load(store, *, detection_engine=None, alert_store=None, threat_context=None,
                     alerts += 1
         cases = _create_cases(store, stored_events)
     finally:
+        RELAXED_DURABILITY.reset(relaxed)
         DATA_SCOPE.reset(token)
     status = store.simulation_status()
     return {"removed_previous": removed, "generated_events": len(stored_events), "alert_findings": alerts,
