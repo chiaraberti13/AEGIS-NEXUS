@@ -5,7 +5,11 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
+IN_GIT = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=ROOT, capture_output=True).returncode == 0
+needs_git = pytest.mark.skipif(not IN_GIT, reason="not a git checkout (copied tree): tracked-file audit needs git")
 
 
 def tracked() -> list[str]:
@@ -13,12 +17,14 @@ def tracked() -> list[str]:
     return [line for line in out.splitlines() if line]
 
 
+@needs_git
 def test_no_secret_or_state_files_are_tracked():
     bad = re.compile(r"(^|/)(\.env|\.env\.(?!example$).+|id_rsa|id_ed25519|.*\.pem|.*\.key|.*\.p12|.*\.mmdb|.*\.db|.*\.db-wal|live\.state)$")
     assert [f for f in tracked() if bad.search(f)] == []
     assert not any(f.startswith((".aegis/", "data/", "geoip/")) for f in tracked())
 
 
+@needs_git
 def test_no_private_key_material_or_provider_tokens_in_tracked_text():
     patterns = [
         re.compile(r"-----BEGIN (RSA |EC |OPENSSH |DSA |)PRIVATE KEY-----"),

@@ -352,3 +352,16 @@ def test_aegisctl_stop_never_removes_volumes(box):
     assert result.returncode == 0
     assert "down" in verbs(box) and "-v" not in verbs(box) and "--volumes" not in verbs(box)
     assert "KEPT" in result.stdout or "kept" in result.stdout
+
+
+def test_diag_sensors_reports_health_and_flags_silent():
+    payload = json.dumps({"sensors": [
+        {"sensor_id": "ssh-decoy-01", "health": "healthy", "heartbeat_state": "fresh", "recent_events": 4, "last_event_at": "2026-12-08T10:00:00Z"},
+        {"sensor_id": "smb-decoy-01", "health": "silent", "heartbeat_state": "stale", "recent_events": 0, "last_event_at": None},
+    ]})
+    tool = ROOT / "scripts" / "aegis_diag.py"
+    out = subprocess.run([sys.executable, str(tool), "--lang", "en", "sensors"], input=payload, capture_output=True, text=True)
+    assert out.returncode == 3
+    assert "✓ ssh-decoy-01" in out.stdout and "✗ smb-decoy-01" in out.stdout and "heartbeat=stale" in out.stdout
+    empty = subprocess.run([sys.executable, str(tool), "--lang", "it", "sensors"], input="{}", capture_output=True, text=True)
+    assert empty.returncode == 0 and "nessun sensore" in empty.stdout

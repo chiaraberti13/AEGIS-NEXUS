@@ -3,6 +3,7 @@
 
   status    stdin: `docker compose ps -a --format json`  -> table, exit 0/3
   diagnose  stdin: container logs (already redacted)     -> bilingual hints
+  sensors   stdin: /api/v1/sensors/health JSON           -> per-sensor health, exit 0/3
 
 `status` exit codes: 0 all services healthy/running, 3 at least one service is
 Restarting / Exited / Unhealthy / not created. `diagnose` always exits 0 and
@@ -105,6 +106,32 @@ def cmd_status(lang: str, quiet: bool) -> int:
     return 3 if problems else 0
 
 
+def cmd_sensors(lang: str) -> int:
+    """stdin: GET /api/v1/sensors/health. One line per sensor; exit 3 when one is silent/degraded."""
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except json.JSONDecodeError:
+        print("  ! " + ("risposta dei sensori non leggibile" if lang == "it" else "unreadable sensor health response"))
+        return 3
+    sensors = data.get("sensors") or []
+    if not sensors:
+        print("  • " + ("nessun sensore ha ancora contattato il collector (primo heartbeat entro ~1 minuto)"
+                        if lang == "it" else "no sensor has contacted the collector yet (first heartbeat within ~1 minute)"))
+        return 0
+    bad = 0
+    for item in sensors:
+        state = str(item.get("health") or item.get("state") or item.get("status") or "unknown")
+        mark = "✓" if state == "healthy" else "✗"
+        bad += state != "healthy"
+        name = item.get("sensor_id") or item.get("id") or "?"
+        recent = item.get("recent_events", 0)
+        last = item.get("last_event_at") or ("nessun evento" if lang == "it" else "no events")
+        beat = item.get("heartbeat_state") or "?"
+        label = ("eventi 24h" if lang == "it" else "events 24h")
+        print(f"  {mark} {str(name):<18} {state:<9} heartbeat={beat} {label}={recent} last={last}")
+    return 3 if bad else 0
+
+
 def cmd_diagnose(lang: str) -> int:
     text = sys.stdin.read()
     lowered = text.lower()
@@ -125,8 +152,11 @@ def main() -> int:
     st = sub.add_parser("status")
     st.add_argument("--quiet", action="store_true")
     sub.add_parser("diagnose")
+    sub.add_parser("sensors")
     args = parser.parse_args()
-    return cmd_status(args.lang, args.quiet) if args.cmd == "status" else cmd_diagnose(args.lang)
+    if args.cmd == "status":
+        return cmd_status(args.lang, args.quiet)
+    return cmd_sensors(args.lang) if args.cmd == "sensors" else cmd_diagnose(args.lang)
 
 
 if __name__ == "__main__":

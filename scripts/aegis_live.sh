@@ -74,7 +74,7 @@ audit() {
   case "$rc" in
     0) c_ok "$(T 'Egress guard attivo (i decoy non possono iniziare connessioni in uscita)' 'Egress guard active (decoys cannot initiate outbound connections)')" ;;
     1) c_warn "$(T 'Egress guard NON installato: ./aegisctl live enable lo installa (richiede sudo)' 'Egress guard NOT installed: ./aegisctl live enable installs it (needs sudo)')" ;;
-    *) c_warn "$(T 'Impossibile verificare l’egress guard senza sudo/iptables (verrà verificato da enable)' 'Cannot verify the egress guard without sudo/iptables (enable will verify it)')" ;;
+    *) c_warn "$(T 'Egress guard non verificabile senza privilegi (sudo non interattivo/iptables). Verifica a mano: sudo iptables -S DOCKER-USER | grep AEGIS_NEXUS_EGRESS  (enable lo verifica)' 'Egress guard cannot be verified without privileges (non-interactive sudo/iptables). Check by hand: sudo iptables -S DOCKER-USER | grep AEGIS_NEXUS_EGRESS  (enable verifies it)')" ;;
   esac
 
   local avail; avail="$(df -Pk "$AEGIS_ROOT" | awk 'NR==2{print int($4/1048576)}')"
@@ -141,7 +141,7 @@ case "$SUB" in
       l="$(listeners "$port" | tr '\n' ' ')"; say "  $(printf '%-9s' "$name") $port/tcp  ${l:-$(T 'non in ascolto' 'not listening')}"; done
     l="$(listeners "$(console_port)" | tr '\n' ' ')"; say "  console   $(console_port)/tcp  ${l:-$(T 'non in ascolto' 'not listening')}"
     rc=0; guard_state || rc=$?
-    case "$rc" in 0) c_ok "$(T 'Egress guard attivo' 'Egress guard active')" ;; 1) c_warn "$(T 'Egress guard assente' 'Egress guard absent')" ;; *) info "$(T 'Egress guard non verificabile senza sudo' 'Egress guard not verifiable without sudo')" ;; esac
+    case "$rc" in 0) c_ok "$(T 'Egress guard attivo' 'Egress guard active')" ;; 1) c_warn "$(T 'Egress guard assente' 'Egress guard absent')" ;; *) info "$(T 'Egress guard non verificabile senza sudo: sudo iptables -S DOCKER-USER | grep AEGIS_NEXUS_EGRESS' 'Egress guard not verifiable without sudo: sudo iptables -S DOCKER-USER | grep AEGIS_NEXUS_EGRESS')" ;; esac
     if [ -f "$LIVE_STATE" ]; then info "$(T 'Ultima attivazione:' 'Last activation:') $(head -1 "$LIVE_STATE")"; fi ;;
 
   enable)

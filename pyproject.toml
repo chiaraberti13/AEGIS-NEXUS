@@ -15,7 +15,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.3,<9"]
+dev = ["pytest>=8.3,<10", "pytest-cov>=5,<8"]
+# Isolated QA environment used by `aegisctl audit` (see docs/QA.md).
+qa = ["pytest>=8.3,<10", "pytest-cov>=5,<8", "ruff>=0.6", "mypy>=1.10"]
 # Optional PostgreSQL backend (Cycle H / ADR 0002). SQLite stays the default;
 # install with `pip install '.[postgres]'` to use PostgresBackend.
 postgres = ["psycopg[binary]>=3.2,<4"]
