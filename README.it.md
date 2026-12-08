@@ -395,6 +395,35 @@ python scripts/send_suricata_event.py --file /var/log/suricata/eve.json --sensor
 
 Gli alert Suricata sono memorizzati come telemetria IDS osservata. AEGIS non inventa mapping MITRE o CVE dalla sola firma. I *valori* di fingerprint TLS (JA3/JA3S/JA4) e HTTP (JA4H) calcolati da Suricata/Zeek sono conservati come evidenza osservata — AEGIS non calcola mai quei fingerprint proprietari (vedi [`docs/NETWORK_EVIDENCE.md`](docs/NETWORK_EVIDENCE.md)).
 
+## 🎛️ Dati e controllo (console web)
+
+La vista **Dati e controllo** (menu a sinistra) permette di gestire i dati senza terminale:
+
+| Comando | Cosa fa |
+|---|---|
+| **Avvia / Ferma acquisizione** | Mette in pausa o riprende l'accettazione degli eventi dai sensori (il collector risponde `503 ingest_paused`; gli heartbeat restano accettati). I container delle esche continuano a girare: si fermano con `./aegisctl stop`. La console non tocca mai `docker.sock`. |
+| **Avvia / Ferma simulazione** | Carica o rimuove il dataset sintetico etichettato (come `./aegisctl sim load` / `sim remove`); i dati reali non vengono mai toccati. |
+| **Esporta** | Scarica uno snapshot SQLite consistente (`.sqlite`) con SHA-256. Va trattato come sensibile: contiene dati di attaccanti catturati. |
+| **Importa** | Prima valida l'archivio (**Solo verifica** = prova a secco: formato, schema, integrità, catena di hash), poi lo ripristina dopo aver digitato `RIPRISTINA`. Prima di sostituire, una copia di sicurezza del database attuale viene salvata in `pre-restore` (backup directory). |
+| **Azzera** | Cancella eventi, sessioni, alert e casi. Conferma digitando `AZZERA`; un backup automatico finisce in `pre-reset` salvo deselezione. Log di audit operatore, soppressioni di detection e registro anti-replay dei sensori vengono conservati. |
+
+Le stesse operazioni sono disponibili via API (`/api/v1/data/status|ingest|export|import|reset`, serve la chiave operatore).
+Dopo aver scaricato una nuova versione esegui `./aegisctl update` per ricostruire l'immagine con il codice nuovo.
+
+## 🚀 Guida alla produzione (VPS / OVH / Ubuntu 22.04–26.04)
+
+1. **Installa**: `git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git && cd AEGIS-NEXUS && ./install.sh` (aggiungi `--install-docker` se manca Docker). L'installer genera tutte le chiavi; la chiave operatore si mostra con `./aegisctl key`.
+2. **Console privata**: ascolta su `127.0.0.1:8600`. Dal tuo PC usa un tunnel SSH: `ssh -L 8600:127.0.0.1:8600 utente@server`, poi apri `http://127.0.0.1:8600`. Per una console pubblica metti TLS davanti (`deploy/nginx.conf.example`).
+3. **Esponi le esche solo quando sei pronto**: `./aegisctl live check` verifica le salvaguardie (egress guard, console privata), poi `./aegisctl live enable`. Apri il firewall (firewall di rete OVH / `ufw`) solo per le porte esca volute, mai per la 8600.
+4. **Geolocalizzazione reale**: `./aegisctl geoip install-dbip` (oppure `geoip use PATH...` con file MaxMind/DB-IP tuoi). Gli attaccanti pubblici compaiono sulla mappa; `AEGIS_LAB_GEO` serve solo per IP privati di test.
+5. **Verifica**: `./aegisctl doctor`, `./aegisctl test` (telemetria reale dall'esca web locale), `./aegisctl ips` (IP sorgente reali visti).
+6. **Backup e aggiornamento**: `./aegisctl backup`; `./aegisctl update` (se segnala modifiche locali: `git checkout -- src/aegis_nexus.egg-info`); `./aegisctl restart` applica le modifiche a `.env`.
+7. **Audit**: `./aegisctl audit --bootstrap` (con `--bootstrap-browser` installa Playwright per lo stadio browser). Da Mac: `scripts/aegis_remote_audit_macos.sh`. Le evidenze vanno in `--evidence-dir`; vedi [docs/QA.md](docs/QA.md).
+
+Riepilogo comandi: `start|stop|restart [svc]`, `status`, `logs [svc]`, `doctor`, `key`, `rotate-keys`, `env-check|env-fix`, `ports --remap`, `test [--watch s]`, `ips`, `sim load|remove|status`, `backup`, `update`, `live`, `geoip`, `audit`. Lingua: `--lang it|en`.
+
+> Limiti dichiarati: soak di lunga durata, PostgreSQL in produzione, E2E sensori con protocolli completi, scansioni supply chain e revisione WCAG manuale restano aperti in [docs/ROADMAP.md](docs/ROADMAP.md) (IN-22). La release è completa nelle funzioni, non dichiarata pronta per la produzione.
+
 ## ⚙️ Operations
 
 Vedi i log del collector:

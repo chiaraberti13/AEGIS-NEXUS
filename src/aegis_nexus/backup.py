@@ -98,6 +98,7 @@ def verify_restore(backup: Path) -> dict[str, Any]:
         shutil.copy2(backup, restored)
         conn = sqlite3.connect(restored)
         try:
+            conn.execute("PRAGMA trusted_schema=OFF")  # the file may be untrusted
             integrity = conn.execute("PRAGMA integrity_check").fetchone()
             report["integrity_ok"] = bool(integrity) and integrity[0] == "ok"
             version = schema_version(conn)

@@ -283,9 +283,9 @@ def stage_api(audit: Audit, env: dict[str, str]) -> None:
     markers = ("aegis-simulation", "case_sim_", "[SIM]", "AEGIS-SIM", '"data_mode":"simulation"', '"data_mode": "simulation"')
     leaks, errors500 = [], []
     for rule in app.url_map.iter_rules():
-        if "GET" in rule.methods and not rule.arguments and rule.rule.startswith("/api/") and rule.rule != "/api/v1/simulation":
+        if "GET" in rule.methods and not rule.arguments and rule.rule.startswith("/api/") and rule.rule not in ("/api/v1/simulation", "/api/v1/data/export"):
             resp = client.get(rule.rule)
-            body = resp.get_data(as_text=True)
+            body = resp.get_data().decode("utf-8", "replace")
             if resp.status_code >= 500:
                 errors500.append(f"{rule.rule} HTTP {resp.status_code}")
             elif any(m in body for m in markers) or re.search(r'"id":\s*"sim_', body):
@@ -323,7 +323,7 @@ def stage_api(audit: Audit, env: dict[str, str]) -> None:
     }
     for label, url in probes.items():
         resp = client.get(url)
-        body = resp.get_data(as_text=True)
+        body = resp.get_data().decode("utf-8", "replace")
         ok = resp.status_code == 200 and len(body) > 2
         audit.add(Check(f"API-{label.split()[0].upper()[:8]}-{zlib.crc32(label.encode()) % 1000:03d}", f"{label}", "PASS" if ok else "FAIL",
                         f"HTTP {resp.status_code}, {len(body)} bytes", evidence=[url], kind="api",

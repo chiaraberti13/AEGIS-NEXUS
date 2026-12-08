@@ -48,7 +48,9 @@ from .pcap import DisabledPcapCaptureProvider, PcapEvidenceStore
 from .quarantine import QuarantineError, QuarantineStore
 from .security import SlidingWindowLimiter, verify_signed_payload
 from .sensor_sequence import SensorSequenceError, validate_heartbeat_sequence
+from .api_data import make_data_blueprint
 from .api_simulation import make_simulation_blueprint
+from .data_admin import ingest_paused
 from .store import Store
 from .store_common import DATA_SCOPE
 from .suricata import SuricataValidationError, normalize_eve_event
@@ -628,6 +630,11 @@ def create_app(test_config: dict | None = None) -> Flask:
         if not request.path.startswith("/api/v1/"):
             return None
         if sensor_ingest:
+            if request.path != "/api/v1/sensors/heartbeat" and ingest_paused(app.config["DATABASE_PATH"]):
+                _bump_counter("ingest_paused_rejections")
+                response = jsonify({"error": "ingest_paused", "detail": "ingestion stopped by the operator"})
+                response.headers["Retry-After"] = "30"
+                return response, 503
             return None
         if request.path == "/api/v1/operator/status":
             return None
@@ -971,6 +978,11 @@ def create_app(test_config: dict | None = None) -> Flask:
     )
 
     app.register_blueprint(make_alerts_blueprint(alert_store=alert_store, record_audit=record_audit))
+    app.register_blueprint(
+        make_data_blueprint(
+            store=store, quarantine_store=quarantine_store, pcap_store=pcap_store, record_audit=record_audit
+        )
+    )
     app.register_blueprint(
         make_simulation_blueprint(
             store=store, detection_engine=detection_engine, alert_store=alert_store, record_audit=record_audit

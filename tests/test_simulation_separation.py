@@ -8,7 +8,7 @@ from aegis_nexus.app import create_app
 
 MARKERS = ("aegis-simulation", "sim_", "case_sim_", "[SIM]", "AEGIS-SIM", '"data_mode": "simulation"',
            '"data_mode":"simulation"')
-SKIP_ROUTES = {"/api/v1/simulation"}
+SKIP_ROUTES = {"/api/v1/simulation", "/api/v1/data/export"}  # binary download, covered by test_data_admin
 
 
 @pytest.fixture()

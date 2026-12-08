@@ -18,6 +18,7 @@ import {
   setAlertEventOpener, setCaseSeeder,
 } from "./alerts.js";
 import { loadAudit, renderAuditList } from "./audit.js";
+import { initData, loadData, setDataChanged } from "./data.js";
 
 // The network layer lives in core.js; wire its 401 handling back to the
 // operator-gate UI that stays here (function declarations are hoisted).
@@ -25,6 +26,8 @@ setUnauthorizedHandler(() => showOperatorGate(true));
 // The map view lives in map.js; wire a map-point filter selection back to the
 // global refresh orchestrator (which stays here).
 setMapRefresh(() => refresh());
+// Data & control: after an import/reset/simulation change, re-run the global refresh and the map.
+setDataChanged(() => { refresh(); loadGeoMap(); });
 // The iocs/alerts views live in their own modules; wire their cross-view
 // callbacks back to the flows that stay here (function declarations hoisted).
 async function openEventInInvestigate(eventId) {
@@ -135,6 +138,7 @@ setCaseSeeder((payload) => {
     renderOperationsStatus();
     renderEventPagination();
     rerenderMapText();
+    if (document.querySelector('[data-view="data"].active')) loadData();
     if (state.relationGraph) {
       populateGraphKindFilter(state.relationGraph.nodes || []);
       renderRelations(state.relationGraph);
@@ -1812,6 +1816,7 @@ setCaseSeeder((payload) => {
       if (button.dataset.viewTarget === "iocs") loadIocs();
       if (button.dataset.viewTarget === "audit") loadAudit();
       if (button.dataset.viewTarget === "health") loadHealth();
+      if (button.dataset.viewTarget === "data") loadData();
     });
   });
 
@@ -2066,6 +2071,7 @@ setCaseSeeder((payload) => {
   async function bootstrap() {
     i18n();
     initMap();
+    initData();
     updateFilterCount();
     resetCaseEditor([]);
     try {

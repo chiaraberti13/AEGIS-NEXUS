@@ -42,6 +42,7 @@
       <button class="nav-item" data-view-target="relations" data-i18n="nav.relations"></button>
       <button class="nav-item" data-view-target="audit" data-i18n="nav.audit"></button>
       <button class="nav-item" data-view-target="health" data-i18n="nav.health"></button>
+      <button class="nav-item" data-view-target="data" data-i18n="nav.data"></button>
     </nav>
     <div class="sidebar-note"><span id="collector-status-dot" class="status-dot"></span><span id="collector-status" data-i18n="status.collectorUnknown"></span></div>
     <div id="sensor-telemetry-status" class="sidebar-substatus"></div>
@@ -664,6 +665,60 @@
           <div class="panel-head"><h3 data-i18n="health.evidenceLoss"></h3></div>
           <p class="panel-note" data-i18n="health.evidenceLossNote"></p>
           <div id="health-evidence" class="fact-grid"></div>
+        </article>
+      </section>
+    </section>
+
+    <section class="workspace" data-view="data">
+      <section class="grid data-grid">
+        <article class="panel data-wide">
+          <div class="panel-head"><div><span class="eyebrow" data-i18n="data.eyebrow"></span><h2 data-i18n="data.title"></h2></div></div>
+          <p class="panel-note" data-i18n="data.note"></p>
+          <p id="data-message" class="data-message" role="status" aria-live="polite"></p>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><h3 data-i18n="data.ingest.title"></h3><span id="data-ingest-state" class="status-pill">—</span></div>
+          <p class="panel-note" data-i18n="data.ingest.note"></p>
+          <div class="data-actions">
+            <button id="data-ingest-start" type="button" data-i18n="data.ingest.start"></button>
+            <button id="data-ingest-stop" type="button" class="warn" data-i18n="data.ingest.stop"></button>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><h3 data-i18n="data.sim.title"></h3></div>
+          <p class="panel-note" data-i18n="data.sim.note"></p>
+          <p id="data-sim-status" class="data-summary"></p>
+          <div class="data-actions">
+            <button id="data-sim-start" type="button" data-i18n="data.sim.start"></button>
+            <button id="data-sim-stop" type="button" data-i18n="data.sim.stop"></button>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><h3 data-i18n="data.db.title"></h3></div>
+          <div id="data-db" class="fact-grid"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><h3 data-i18n="data.export.title"></h3></div>
+          <p class="panel-note" data-i18n="data.export.note"></p>
+          <div class="data-actions"><button id="data-export" type="button" data-i18n="data.export.button"></button></div>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><h3 data-i18n="data.import.title"></h3></div>
+          <p class="panel-note" data-i18n="data.import.note"></p>
+          <label class="data-field"><span data-i18n="data.import.file"></span>
+            <input id="data-import-file" type="file" accept=".db,.sqlite,.sqlite3,application/vnd.sqlite3,application/octet-stream"></label>
+          <div class="data-actions"><button id="data-import-check" type="button" data-i18n="data.import.check"></button></div>
+          <label class="data-field"><span id="data-import-confirm-label"></span>
+            <input id="data-import-confirm" type="text" autocomplete="off" spellcheck="false"></label>
+          <div class="data-actions"><button id="data-import-run" type="button" class="warn" data-i18n="data.import.run" disabled></button></div>
+        </article>
+        <article class="panel danger-zone">
+          <div class="panel-head"><h3 data-i18n="data.reset.title"></h3></div>
+          <p class="panel-note" data-i18n="data.reset.note"></p>
+          <label class="data-check"><input id="data-reset-backup" type="checkbox" checked><span data-i18n="data.reset.backup"></span></label>
+          <label class="data-field"><span id="data-reset-confirm-label"></span>
+            <input id="data-reset-confirm" type="text" autocomplete="off" spellcheck="false"></label>
+          <div class="data-actions"><button id="data-reset-run" type="button" class="danger" data-i18n="data.reset.run" disabled></button></div>
         </article>
       </section>
     </section>

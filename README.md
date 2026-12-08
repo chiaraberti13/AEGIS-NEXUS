@@ -396,6 +396,35 @@ python scripts/send_suricata_event.py --file /var/log/suricata/eve.json --sensor
 
 Suricata alerts are stored as observed IDS telemetry. AEGIS does not invent MITRE or CVE mappings from a signature alone. TLS (JA3/JA3S/JA4) and HTTP (JA4H) fingerprint *values* that Suricata/Zeek compute are preserved as observed evidence — AEGIS never computes those proprietary fingerprints itself (see [`docs/NETWORK_EVIDENCE.md`](docs/NETWORK_EVIDENCE.md)).
 
+## 🎛️ Data & control (web console)
+
+The **Data & control** view (left menu) lets an operator manage the dataset without a terminal:
+
+| Control | What it does |
+|---|---|
+| **Start / Stop ingestion** | Pauses or resumes acceptance of sensor events (the collector answers `503 ingest_paused`; heartbeats are still accepted). The decoy containers themselves keep running — stop them with `./aegisctl stop`. The console never touches `docker.sock`. |
+| **Start / Stop simulation** | Loads or removes the labelled synthetic dataset (same as `./aegisctl sim load` / `sim remove`); real data is never touched. |
+| **Export** | Downloads a consistent SQLite snapshot (`.sqlite`) with its SHA-256. Treat it as sensitive: it contains captured attacker data. |
+| **Import** | Validates an archive first (**Check only** = dry run: format, schema, integrity, hash chain), then restores it after you type `RESTORE`. A safety copy of the current database is saved in `pre-restore` (backup directory) before replacing anything. |
+| **Reset** | Deletes events, sessions, alerts and cases. Type `RESET` to confirm; an automatic backup is saved in `pre-reset` unless you untick it. The operator audit log, detection suppressions and the sensor replay ledger are kept. |
+
+The same operations are available over the API (`/api/v1/data/status|ingest|export|import|reset`, operator key required).
+After pulling a new version run `./aegisctl update` so the image is rebuilt with the new code.
+
+## 🚀 Production guide (VPS / OVH / Ubuntu 22.04–26.04)
+
+1. **Install**: `git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git && cd AEGIS-NEXUS && ./install.sh` (add `--install-docker` if Docker is missing). The installer generates all keys; show the operator key with `./aegisctl key`.
+2. **Keep the console private**: it listens on `127.0.0.1:8600`. From your PC use an SSH tunnel: `ssh -L 8600:127.0.0.1:8600 user@server`, then open `http://127.0.0.1:8600`. For a public console put TLS in front (`deploy/nginx.conf.example`).
+3. **Expose the decoys only when ready**: `./aegisctl live check` verifies the safeguards (egress guard, private console), then `./aegisctl live enable`. Open the firewall (OVH network firewall / `ufw`) only for the decoy ports you want, never for 8600.
+4. **Real geolocation**: `./aegisctl geoip install-dbip` (or `geoip use PATH...` with your own MaxMind/DB-IP files). Public attackers then appear on the map; `AEGIS_LAB_GEO` is only for private test IPs.
+5. **Verify**: `./aegisctl doctor`, `./aegisctl test` (real telemetry from the local web decoy), `./aegisctl ips` (real source IPs seen).
+6. **Back up and update**: `./aegisctl backup`; `./aegisctl update` (if it complains about local changes: `git checkout -- src/aegis_nexus.egg-info`); `./aegisctl restart` applies `.env` changes.
+7. **Audit**: `./aegisctl audit --bootstrap` (add `--bootstrap-browser` to install Playwright for the browser stage). From a Mac: `scripts/aegis_remote_audit_macos.sh`. Evidence goes to `--evidence-dir`; see [docs/QA.md](docs/QA.md).
+
+Command cheat-sheet: `start|stop|restart [svc]`, `status`, `logs [svc]`, `doctor`, `key`, `rotate-keys`, `env-check|env-fix`, `ports --remap`, `test [--watch s]`, `ips`, `sim load|remove|status`, `backup`, `update`, `live`, `geoip`, `audit`. Language: `--lang it|en`.
+
+> Honest limits: long-run soak, PostgreSQL in production, full sensor protocol E2E, supply-chain scans and manual WCAG review are tracked as open in [docs/ROADMAP.md](docs/ROADMAP.md) (IN-22). The release is feature-complete, not declared production-ready.
+
 ## ⚙️ Operations
 
 View collector logs:

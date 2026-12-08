@@ -13,7 +13,7 @@ const fs = require("node:fs/promises");
 const baseURL = process.argv[2];
 const VIEWS = [
   "dashboard", "alerts", "iocs", "investigate",
-  "cases", "relations", "audit", "health",
+  "cases", "relations", "audit", "health", "data",
 ];
 
 function fail(msg) {

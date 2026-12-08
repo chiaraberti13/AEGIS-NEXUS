@@ -491,3 +491,19 @@ td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;o
   .map-flash-text{animation:map-flash 3s ease-out forwards}
   @keyframes map-flash{0%{opacity:0;transform:translateY(0)}12%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
 }
+
+/* Data & control view */
+.data-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.data-wide{grid-column:1/-1}
+.data-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.data-actions button.warn{border-color:#8a6d2b;color:#f0d9a0}
+.data-actions button.danger{border-color:#9a3b46;color:#ffd0d4;background:#2a1519}
+.data-actions button:disabled{opacity:.5;cursor:not-allowed}
+.data-field{display:grid;gap:4px;margin:10px 0;font-size:13px;color:var(--muted)}
+.data-field input[type=text],.data-field input[type=file]{background:#0c151e;border:1px solid #31475a;border-radius:6px;color:#dbe6ee;padding:8px;min-height:36px}
+.data-check{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:13px}
+.data-message{min-height:1.4em;margin:6px 0 0;font-size:13px}
+.data-message.is-error{color:#ffb4bb}
+.data-message.is-ok{color:#9fe0c0}
+.data-summary{font-size:13px;margin:6px 0}
+.danger-zone{border-color:#6e2a33}
