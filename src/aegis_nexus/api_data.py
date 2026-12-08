@@ -127,4 +127,14 @@ def make_data_blueprint(*, store, quarantine_store, pcap_store, record_audit: Ca
         record_audit("data.reset", target_type="database", detail={**result, "safety_backup": safety})
         return jsonify({"reset": True, "safety_backup": safety, **result, "database": data_admin.database_summary(db_path())})
 
+    @bp.errorhandler(Exception)
+    def data_error(error):
+        """Any failure under /api/v1/data returns a diagnosable JSON body (and a traceback in the log), never a bare 500."""
+        from werkzeug.exceptions import HTTPException
+
+        if isinstance(error, HTTPException):
+            return error
+        current_app.logger.exception("data endpoint failed: %s", request.path)
+        return jsonify({"error": "data_operation_failed", "detail": f"{type(error).__name__}: {error}"[:300]}), 500
+
     return bp

@@ -169,3 +169,12 @@ def test_restore_failure_reports_a_diagnosable_cause(app, monkeypatch):
     r = c.post("/api/v1/data/import?confirm=RESTORE", headers={**OP, "Content-Type": "application/octet-stream"}, data=body)
     assert r.status_code == 500
     assert r.get_json()["error"] == "restore_failed" and "disk is full" in r.get_json()["detail"]
+
+
+def test_unexpected_failure_in_dry_run_is_json_not_bare_500(app, monkeypatch):
+    from aegis_nexus import data_admin
+
+    monkeypatch.setattr(data_admin, "validate_archive", lambda path: (_ for _ in ()).throw(PermissionError("denied")))
+    r = app.test_client().post("/api/v1/data/import?dry_run=1", headers={**OP, "Content-Type": "application/octet-stream"},
+                               data=b"SQLite format 3\x00" + b"0" * 64)
+    assert r.status_code == 500 and r.is_json and "PermissionError" in r.get_json()["detail"]
