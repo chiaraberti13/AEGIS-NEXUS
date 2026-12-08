@@ -28,6 +28,7 @@ aegisctl $(T 'comando' 'command')
   demo               $(T 'carica lo scenario di SIMULAZIONE (dati sintetici etichettati)' 'load the SIMULATION scenario (labelled synthetic data)')
   backup             $(T 'backup del database (volume dati)' 'database backup (data volume)')
   update             $(T 'aggiorna il codice (git pull --ff-only) e ricostruisce, conservando dati' 'update code (git pull --ff-only) and rebuild, keeping data')
+  live [check|enable|disable|status]   $(T 'espone i decoy ad attacchi REALI con controlli (egress guard, console privata)' 'expose the decoys to REAL attacks with safeguards (egress guard, private console)')
   geoip [status|install-dbip|use PATH...]   $(T 'configura GeoIP/ASN per la mappa' 'configure GeoIP/ASN for the map')
 Opzioni / Options: --lang it|en
 USAGE
@@ -150,6 +151,9 @@ for s in d.get("sensors", []): print("  •", s.get("sensor_id") or s.get("id"),
     stack_running && { info "$(T 'Backup preventivo…' 'Pre-update backup…')"; dc --profile ops run --rm backup >/dev/null 2>&1 || warn "$(T 'Backup non riuscito' 'Backup failed')"; }
     git pull --ff-only
     exec "$AEGIS_ROOT/install.sh" --yes --lang "$LANG_UI" ;;
+
+  live)
+    exec "$AEGIS_ROOT/scripts/aegis_live.sh" --lang "$LANG_UI" "$@" ;;
 
   geoip)
     exec "$AEGIS_ROOT/scripts/aegis_geoip.sh" "$@" ;;

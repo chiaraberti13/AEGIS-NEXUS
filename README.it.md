@@ -56,6 +56,8 @@ Opzioni: `--yes` (non interattivo), `--check` (solo verifiche), `--install-docke
 Uso quotidiano: `./aegisctl status | logs | restart | stop | update | backup | doctor | key | test | demo`.
 Dove installarlo e a cosa fare attenzione (macchina separata, VPS come OVH): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
+**Studio con attacchi reali:** `./aegisctl live check` → `./aegisctl live enable` (egress guard, console privata, rollback automatico), poi segui la [Guida allo studio](docs/STUDY_GUIDE.md) (con esercizi) e il *runbook per VPS vuoto* in DEPLOYMENT.md.
+
 > Bloccata? Esegui `./aegisctl doctor` oppure vedi [Problemi comuni](#-problemi-comuni-troubleshooting).
 
 ## 🧩 Parole in parole semplici

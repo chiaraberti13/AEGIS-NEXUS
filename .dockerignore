@@ -1,0 +1,15 @@
+# Keep secrets, local state and VCS metadata out of the Docker build context.
+.env
+.env.*
+!.env.example
+.git
+.aegis
+data
+geoip
+threat-context
+.venv
+__pycache__
+*.db
+*.db-wal
+*.db-shm
+*.mmdb

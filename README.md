@@ -57,6 +57,8 @@ Installer options: `--yes` (non-interactive), `--check` (read-only preflight), `
 Day-to-day: `./aegisctl status | logs | restart | stop | update | backup | doctor | key | test | demo`.
 Where to run it and what to watch out for (separate machine, VPS such as OVH): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
+**Study with real attacks:** `./aegisctl live check` → `./aegisctl live enable` (egress guard, private console, automatic rollback), then follow the [Study guide](docs/STUDY_GUIDE.md) (exercises included) and the *empty VPS runbook* in DEPLOYMENT.md.
+
 > Stuck? Run `./aegisctl doctor`, or see [Common problems](#-common-problems-troubleshooting).
 
 ## 🧩 Words in plain English

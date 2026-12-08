@@ -154,6 +154,7 @@ if [ "$BIND" = "" ] || [ "$BIND" = 127.0.0.1 ]; then
 else
   warn "$(T "I decoy sono esposti ($BIND). Verifica firewall ed egress guard prima di collegarli a Internet." "Decoys are exposed ($BIND). Check firewall and egress guard before connecting them to the Internet.")"
 fi
+say "  ${C_DIM}$(T 'Studio con attacchi reali: ./aegisctl live check, poi ./aegisctl live enable — guida: docs/STUDY_GUIDE.md' 'Study with real attacks: ./aegisctl live check, then ./aegisctl live enable — guide: docs/STUDY_GUIDE.md')${C_OFF}"
 say "  ${C_DIM}$(T 'Gestione: ./aegisctl status | logs | restart | stop | update | backup | doctor' 'Management: ./aegisctl status | logs | restart | stop | update | backup | doctor')${C_OFF}"
 [ "$NEED_RELOGIN" = 1 ] && warn "$(T 'Hai aggiunto l’utente al gruppo docker: esci e rientra (o riavvia la sessione) perché abbia effetto.' 'You were added to the docker group: log out and back in for it to take effect.')"
 if [ "$SHOW_KEY" = 1 ] && [ -t 1 ]; then say ""; say "  AEGIS_OPERATOR_API_KEY = $(env_tool show-key)"; fi

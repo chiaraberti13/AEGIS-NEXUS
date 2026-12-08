@@ -36,7 +36,7 @@ A separate machine on a separate network is the safest choice for a first real e
 3. **Administration.** Reach the console through an SSH tunnel, never by publishing it:
    `ssh -L 8600:127.0.0.1:8600 user@server` then open `http://127.0.0.1:8600`. Never put port 8600 on the Internet.
 4. **Your real SSH.** The SSH decoy listens on 2222 by default and does not touch your real `sshd` on port 22. Do **not** remap the decoy to port 22 until your real `sshd` has been moved to another port, uses key-only authentication, and you have confirmed you can log in on the new port in a second session (otherwise you lock yourself out).
-5. **Expose deliberately.** `./install.sh --expose-sensors` (or `AEGIS_SENSOR_BIND=0.0.0.0` in `.env`, then `./aegisctl restart`). Start with SSH and web only: `docker compose up -d collector ssh-decoy web-decoy`. Database/Redis/SMB decoys attract more noise and are rarely needed first.
+5. **Expose deliberately.** `./aegisctl live check` then `./aegisctl live enable` (guided: installs the egress guard, verifies the console stays private, rolls back on failure; see the study guide) — or manually `./install.sh --expose-sensors` (or `AEGIS_SENSOR_BIND=0.0.0.0` in `.env`, then `./aegisctl restart`). Start with SSH and web only: `docker compose up -d collector ssh-decoy web-decoy`. Database/Redis/SMB decoys attract more noise and are rarely needed first.
 6. **Docker bypasses `ufw`.** Published container ports are opened by Docker in the `DOCKER` iptables chain regardless of `ufw allow/deny`. Enforce what is reachable with the **provider's network firewall** (or `DOCKER-USER` rules) and publish only the ports you want.
 7. **Outbound traffic.** Enable the egress guard on the host so a compromised decoy cannot attack others from your IP: `make egress-validate` then `make egress-guard` (root, explicit; see [SENSOR_ISOLATION.md](SENSOR_ISOLATION.md)).
 8. **Provider rules and law.** Check your provider's acceptable-use policy for honeypots before deploying. Source IPs are personal data: read [PRIVACY.md](PRIVACY.md), set retention (`AEGIS_RETENTION_DAYS`) and do not publish raw data. Never "hack back".
@@ -46,6 +46,23 @@ A separate machine on a separate network is the safest choice for a first real e
 ### 4. Is it working?
 
 `./aegisctl doctor` checks Docker, `.env`, ports, containers (Restarting/Exited/Unhealthy), console reachability and your login. Real attacks appear after the decoys are exposed; until then use `./aegisctl test` (real telemetry from your own machine) or `./aegisctl demo` (clearly labelled *simulation* data, shown with the “Simulation data” toggle).
+
+### 5. Runbook: an empty VPS (e.g. OVH) for real attacks
+
+Not exercised on a real OVH server in this repository's test environment: follow it step by step and keep the provider's rescue/KVM console available as your way back in.
+
+1. **Create the server** (Ubuntu LTS/current) with an SSH key, nothing else installed. Take a snapshot.
+2. **Admin user and updates:** `adduser admin && usermod -aG sudo admin`, copy your key to it, then `sudo apt update && sudo apt full-upgrade -y`. Log in as `admin` from now on.
+3. **Harden your real SSH (key-only):** in `/etc/ssh/sshd_config.d/10-hardening.conf` set `PasswordAuthentication no` and `PermitRootLogin no`; check with `sudo sshd -t`, reload, and confirm a **second** session can log in before closing the first.
+4. **Provider firewall first** (OVH control panel / network firewall, or your provider's equivalent): allow your real SSH port **only from your own IP**; later allow the decoy ports from anywhere; deny everything else. Do this before step 8. `ufw` is not enough: Docker bypasses it.
+5. **Install:** `sudo apt install -y git && git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git && cd AEGIS-NEXUS && ./install.sh --install-docker`. Re-login if the installer asked you to (docker group).
+6. **Check:** `./aegisctl live check` (must report no blocking problem).
+7. **Optional, more attacks on the classic port:** move your real SSH to e.g. 2200 (on Ubuntu with socket activation: a drop-in `/etc/systemd/system/ssh.socket.d/override.conf` with an empty `ListenStream=` line followed by `ListenStream=2200`, then `sudo systemctl daemon-reload && sudo systemctl restart ssh.socket`; open 2200 in the provider firewall for your IP; **verify a new login on 2200 before closing the old session**). Only then use `--ssh-22`.
+8. **Go live:** `./aegisctl live enable` (add `--ssh-22` if you did step 7). Open the printed ports on the provider firewall.
+9. **Console via tunnel:** `ssh -L 8600:127.0.0.1:8600 admin@SERVER` (add `-p 2200` if moved).
+10. **Context and care:** `./aegisctl geoip install-dbip --accept-license`, `./aegisctl backup` weekly, set `AEGIS_RETENTION_DAYS`, read the provider's acceptable-use policy.
+
+Then follow the [Study guide](STUDY_GUIDE.md). To stop: `./aegisctl live disable && ./aegisctl stop`, then destroy the server.
 
 ## Italiano
 
@@ -80,7 +97,7 @@ Per una prima esposizione reale la macchina separata su rete separata è la scel
 3. **Amministrazione.** Raggiungi la console con un tunnel SSH, mai pubblicandola:
    `ssh -L 8600:127.0.0.1:8600 utente@server` e apri `http://127.0.0.1:8600`. Non esporre mai la porta 8600 su Internet.
 4. **Il tuo SSH reale.** Il decoy SSH ascolta sulla 2222 e non tocca il vero `sshd` sulla 22. **Non** rimappare il decoy sulla 22 finché il vero `sshd` non è spostato su un’altra porta, con sola autenticazione a chiave, e hai verificato l’accesso sulla nuova porta da una seconda sessione (altrimenti resti chiusa fuori).
-5. **Espandi in modo consapevole.** `./install.sh --expose-sensors` (oppure `AEGIS_SENSOR_BIND=0.0.0.0` in `.env` e `./aegisctl restart`). Inizia solo con SSH e web: `docker compose up -d collector ssh-decoy web-decoy`. I decoy database/Redis/SMB attirano più rumore e raramente servono all’inizio.
+5. **Espandi in modo consapevole.** `./aegisctl live check` poi `./aegisctl live enable` (guidato: installa l'egress guard, verifica che la console resti privata, fa rollback se fallisce; vedi la guida allo studio) — oppure a mano `./install.sh --expose-sensors` (oppure `AEGIS_SENSOR_BIND=0.0.0.0` in `.env` e `./aegisctl restart`). Inizia solo con SSH e web: `docker compose up -d collector ssh-decoy web-decoy`. I decoy database/Redis/SMB attirano più rumore e raramente servono all’inizio.
 6. **Docker aggira `ufw`.** Le porte pubblicate dai container sono aperte da Docker nella catena iptables `DOCKER` a prescindere da `ufw allow/deny`. Controlla cosa è raggiungibile con il **firewall di rete del provider** (o regole `DOCKER-USER`) e pubblica solo le porte volute.
 7. **Traffico in uscita.** Attiva l’egress guard sull’host perché un decoy compromesso non attacchi altri dal tuo IP: `make egress-validate` poi `make egress-guard` (root, esplicito; vedi [SENSOR_ISOLATION.md](SENSOR_ISOLATION.md)).
 8. **Regole del provider e legge.** Verifica la policy d’uso accettabile del provider per gli honeypot prima di installare. Gli IP sorgente sono dati personali: leggi [PRIVACY.md](PRIVACY.md), imposta la retention (`AEGIS_RETENTION_DAYS`) e non pubblicare dati grezzi. Mai “hack back”.
@@ -90,3 +107,21 @@ Per una prima esposizione reale la macchina separata su rete separata è la scel
 ### 4. Funziona?
 
 `./aegisctl doctor` verifica Docker, `.env`, porte, container (Restarting/Exited/Unhealthy), raggiungibilità della console e il tuo accesso. Gli attacchi reali compaiono dopo l’esposizione dei decoy; prima usa `./aegisctl test` (telemetria reale dalla tua macchina) o `./aegisctl demo` (dati di *simulazione* etichettati, visibili con l’opzione «Dati di simulazione»).
+
+### 5. Runbook: VPS vuoto (es. OVH) per attacchi reali
+
+Non provato su un vero server OVH nell'ambiente di test di questo repository: seguilo passo passo e tieni sempre a portata la console di rescue/KVM del provider come via di rientro.
+
+1. **Crea il server** (Ubuntu LTS/attuale) con chiave SSH, senza altro installato. Fai uno snapshot.
+2. **Utente amministratore e aggiornamenti:** `adduser admin && usermod -aG sudo admin`, copia la tua chiave, poi `sudo apt update && sudo apt full-upgrade -y`. D'ora in poi entra come `admin`.
+3. **Rafforza il tuo vero SSH (solo chiavi):** in `/etc/ssh/sshd_config.d/10-hardening.conf` imposta `PasswordAuthentication no` e `PermitRootLogin no`; verifica con `sudo sshd -t`, ricarica e controlla che una **seconda** sessione riesca a entrare prima di chiudere la prima.
+4. **Prima il firewall del provider** (pannello OVH / network firewall, o equivalente): consenti la porta del tuo vero SSH **solo dal tuo IP**; più avanti le porte dei decoy da ovunque; nega il resto. Fallo prima del passo 8. `ufw` non basta: Docker lo aggira.
+5. **Installa:** `sudo apt install -y git && git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git && cd AEGIS-NEXUS && ./install.sh --install-docker`. Rientra se l'installer lo chiede (gruppo docker).
+6. **Controlla:** `./aegisctl live check` (nessun problema bloccante).
+7. **Opzionale, più attacchi sulla porta classica:** sposta il tuo vero SSH, ad esempio sulla 2200 (su Ubuntu con socket activation: drop-in `/etc/systemd/system/ssh.socket.d/override.conf` con una riga `ListenStream=` vuota seguita da `ListenStream=2200`, poi `sudo systemctl daemon-reload && sudo systemctl restart ssh.socket`; apri la 2200 sul firewall del provider per il tuo IP; **verifica un nuovo login sulla 2200 prima di chiudere la vecchia sessione**). Solo dopo usa `--ssh-22`.
+8. **Vai live:** `./aegisctl live enable` (con `--ssh-22` se hai fatto il passo 7). Apri sul firewall del provider le porte stampate.
+9. **Console via tunnel:** `ssh -L 8600:127.0.0.1:8600 admin@SERVER` (aggiungi `-p 2200` se spostato).
+10. **Contesto e manutenzione:** `./aegisctl geoip install-dbip --accept-license`, `./aegisctl backup` ogni settimana, imposta `AEGIS_RETENTION_DAYS`, leggi le condizioni d'uso del provider.
+
+Poi segui la [Guida allo studio](STUDY_GUIDE.md). Per fermare: `./aegisctl live disable && ./aegisctl stop`, poi distruggi il server.
+
