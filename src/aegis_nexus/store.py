@@ -11,6 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from .sqlite_conn import connect as sqlite_connect
 from .event_chain import HASHED_COLUMNS, append_record, verify_chain
 from .correlation import explicit_session_token, session_id_for, session_id_for_explicit, session_identity, should_join
 from .migrations import LATEST_SCHEMA_VERSION, applied_migrations, apply_migrations, enable_wal, schema_version
@@ -65,7 +66,7 @@ class Store(EventStoreMixin, SessionStoreMixin, AnalyticsStoreMixin, CaseStoreMi
         self.maintain(force=True)
 
     def connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.path, timeout=5)
+        conn = sqlite_connect(self.path)
         conn.row_factory = sqlite3.Row
         enable_wal(conn)
         conn.execute("PRAGMA foreign_keys=ON")

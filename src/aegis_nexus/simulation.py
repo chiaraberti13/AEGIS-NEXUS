@@ -20,6 +20,8 @@ Separation guarantees (see ``store_common.DATA_SCOPE``):
 
 from __future__ import annotations
 
+import contextlib
+
 import hashlib
 import os
 import random
@@ -367,6 +369,27 @@ def mark_state(app, value: str) -> None:
         path.write_text(value)
     except OSError:
         pass
+
+
+@contextlib.contextmanager
+def stream_exclusive(app):
+    """Serialise state-changing operations (remove/load) with an in-flight stream tick."""
+    import fcntl
+    from pathlib import Path
+
+    try:
+        handle = open(Path(str(app.config["DATABASE_PATH"]) + ".simstream.lock"), "a+")  # noqa: SIM115
+    except OSError:
+        yield
+        return
+    try:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        except OSError:
+            pass
+        yield
+    finally:
+        handle.close()  # closing releases the lock
 
 
 def is_paused(app) -> bool:

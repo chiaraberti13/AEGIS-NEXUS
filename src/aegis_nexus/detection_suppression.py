@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from .sqlite_conn import connect as sqlite_connect
 from .detection_config import RULE_DEFAULTS
 from .migrations import apply_migrations, enable_wal
 
@@ -37,7 +38,7 @@ class DetectionSuppressionStore:
             apply_migrations(conn)
 
     def connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.path, timeout=5)
+        conn = sqlite_connect(self.path)
         conn.row_factory = sqlite3.Row
         enable_wal(conn)
         conn.execute("PRAGMA foreign_keys=ON")

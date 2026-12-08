@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from .sqlite_conn import connect as sqlite_connect
 from .migrations import enable_wal
 from .store_common import event_scope_sql
 
@@ -25,7 +26,7 @@ class IOCWorkspace:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
 
     def connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.path, timeout=5)
+        conn = sqlite_connect(self.path)
         conn.row_factory = sqlite3.Row
         enable_wal(conn)
         conn.execute("PRAGMA foreign_keys=ON")
