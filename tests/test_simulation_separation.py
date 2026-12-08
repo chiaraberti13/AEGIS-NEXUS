@@ -158,3 +158,15 @@ def test_pause_and_resume_are_reported_and_audited(client):
     assert client.get("/api/v1/simulation").get_json()["paused"] is True
     assert client.post("/api/v1/simulation/resume").get_json() == {"paused": False}
     assert client.get("/api/v1/simulation").get_json()["paused"] is False
+
+
+def test_autonomous_simulation_is_off_by_default(tmp_path, monkeypatch):
+    import time
+
+    from aegis_nexus import simulation
+    monkeypatch.delenv("AEGIS_SIMULATION_AUTOLOAD", raising=False)
+    monkeypatch.delenv("AEGIS_SIMULATION_STREAM", raising=False)
+    app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "s.db"), "INGEST_API_KEY": "secret"})
+    assert simulation.start_stream(app, interval=0.2, count=5)
+    time.sleep(1.5)
+    assert app.test_client().get("/api/v1/simulation").get_json()["events"] == 0

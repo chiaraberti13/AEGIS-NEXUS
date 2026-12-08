@@ -34,15 +34,15 @@ prefix and `data_mode`; list/aggregate views never include it unless `include_si
 
 ### Automatic and real-time
 
-* `./install.sh` loads the simulation automatically (skip with `--no-sim`) and downloads the DB-IP GeoIP/ASN databases
-  (skip with `--no-geoip`; `--yes` accepts the CC BY 4.0 licence). On a first visit with a loaded simulation and no real
-  telemetry the console shows it by default (explicit choices are never overridden).
-* **Real time, with no command**: the collector itself streams new simulated events every `AEGIS_SIMULATION_STREAM_INTERVAL`
-  seconds (default 5) while a simulation is loaded, in a rolling window (max 5000 simulation events; the oldest simulation rows
-  are trimmed). A fresh, empty collector loads the simulation once by itself (`AEGIS_SIMULATION_AUTOLOAD`). The console polling
-  (events, KPIs, Attack Map) shows it as it arrives; you only open the browser. `./aegisctl sim remove` stops it and is never
-  undone automatically; `./aegisctl sim load` starts it again; `AEGIS_SIMULATION_STREAM=0` disables the stream entirely.
-  Manual helpers remain: `./aegisctl sim live` and the Real time switch.
+* **Default: no autonomous fake traffic.** The console shows only real or test-phase telemetry (what your sensors and
+  `./aegisctl test` actually receive). The simulation is strictly opt-in: `./install.sh --sim`, `./aegisctl sim load`
+  or `./aegisctl sim live`. The self-streaming mode (`AEGIS_SIMULATION_STREAM=1`, `AEGIS_SIMULATION_AUTOLOAD=1`,
+  interval `AEGIS_SIMULATION_STREAM_INTERVAL`) is off unless you enable it explicitly.
+* **Real-time map for your own test traffic**: private source IPs (LAN, Docker, your own machine) cannot be geolocated by
+  GeoIP. Declare where your lab is with `AEGIS_LAB_GEO="192.168.1.0/24=45.46,9.19,Milano lab;172.16.0.0/12=41.9,12.5,Roma lab"`
+  (CIDR=lat,lon,label, `;`-separated). Matching private IPs are plotted live with `source: aegis-lab-mapping` (operator-declared,
+  not GeoIP; public IPs always use the GeoIP database). Without it they stay "unmapped" by design.
+  DB-IP databases are downloaded by `./install.sh` (skip with `--no-geoip`; `--yes` accepts the CC BY 4.0 licence).
   Before studying real attacks run `./aegisctl sim remove` (simulation is hidden from real views anyway).
 * Map points: only **public** IPs are geolocated. LAN/Docker/local-test sources (10.x, 172.16-31.x, 192.168.x) stay
   "unmapped" by design; use the simulation (or real internet attackers) to see markers. `./aegisctl geoip status` now also

@@ -60,6 +60,8 @@ Dove installarlo e a cosa fare attenzione (macchina separata, VPS come OVH): [do
 
 > Bloccata? Esegui `./aegisctl doctor` oppure vedi [Problemi comuni](#-problemi-comuni-troubleshooting).
 
+> **Mappa in tempo reale per i tuoi test:** gli IP privati (LAN/Docker/il tuo PC) non sono geolocalizzabili. Imposta in `.env` `AEGIS_LAB_GEO="192.168.1.0/24=45.46,9.19,Lab"` per mostrarli in tempo reale (etichettati *lab mapping*, non GeoIP). La simulazione sintetica è opzionale (`./install.sh --sim` o `./aegisctl sim load`) e non genera eventi da sola a meno di `AEGIS_SIMULATION_STREAM=1`.
+
 ## 🧩 Parole in parole semplici
 
 | Termine | Cosa significa qui |

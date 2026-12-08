@@ -124,3 +124,27 @@ def test_collector_persists_local_geoip_as_external_enrichment(tmp_path):
     assert status["network_requests"] is False
     assert status["city"]["ready"] is True
     assert status["asn"]["ready"] is True
+
+
+def test_lab_geo_maps_private_test_ips_with_honest_provenance(tmp_path):
+    enricher = LocalGeoIPEnricher(lab_geo="192.168.1.0/24=45.46,9.19,Milano lab;bad;10.0.0.0/8=999,0,x")
+    assert len(enricher.lab_networks) == 1  # malformed / out-of-range entries are ignored
+    app = create_app({
+        "TESTING": True,
+        "DATABASE_PATH": str(tmp_path / "aegis.db"),
+        "INGEST_API_KEY": "secret",
+        "ENRICHER": enricher,
+    })
+    client = app.test_client()
+    for ip in ("192.168.1.77", "10.1.2.3"):
+        client.post("/api/v1/events", headers={"X-Aegis-Key": "secret"}, json={
+            "honeypot": "web-01", "event_type": "connection",
+            "observed": {"source_ip": ip, "service": "http", "protocol": "tcp", "destination_port": 80},
+        })
+    items = client.get("/api/v1/events").get_json()["items"]
+    by_ip = {e["observed"]["source_ip"]: e for e in items}
+    geo = by_ip["192.168.1.77"]["enrichment"]["geo"]
+    assert geo["source"] == "aegis-lab-mapping" and geo["data"]["latitude"] == 45.46
+    assert "geo" not in (by_ip["10.1.2.3"].get("enrichment") or {})
+    # Public IPs are never overridden by lab mapping.
+    assert "geo" not in enricher.enrich({"observed": {"source_ip": "8.8.8.8"}}).get("enrichment", {})

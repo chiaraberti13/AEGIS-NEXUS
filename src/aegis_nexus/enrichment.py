@@ -20,7 +20,9 @@ class LocalGeoIPEnricher:
         *,
         city_reader: Any | None = None,
         asn_reader: Any | None = None,
+        lab_geo: str = "",
     ):
+        self.lab_networks = self.parse_lab_geo(lab_geo)
         self.city_path = Path(city_db).expanduser() if city_db else None
         self.asn_path = Path(asn_db).expanduser() if asn_db else None
         self.city_reader = city_reader
@@ -39,6 +41,41 @@ class LocalGeoIPEnricher:
                 self.asn_reader = geoip2.database.Reader(str(self.asn_path))
             except Exception as exc:
                 self.asn_error = type(exc).__name__
+
+    @staticmethod
+    def parse_lab_geo(spec: str) -> list[tuple[Any, dict[str, Any]]]:
+        """Parse ``CIDR=lat,lon,label[;...]`` (operator-declared lab locations for private test IPs)."""
+        out: list[tuple[Any, dict[str, Any]]] = []
+        for part in str(spec or "").split(";"):
+            part = part.strip()
+            if not part or "=" not in part:
+                continue
+            cidr, _, rest = part.partition("=")
+            fields = [f.strip() for f in rest.split(",", 2)]
+            try:
+                net = ipaddress.ip_network(cidr.strip(), strict=False)
+                lat, lon = float(fields[0]), float(fields[1])
+            except (ValueError, IndexError):
+                continue
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                continue
+            data: dict[str, Any] = {"latitude": lat, "longitude": lon, "city": (fields[2] if len(fields) > 2 and fields[2] else "Lab")[:256]}
+            out.append((net, data))
+        return out
+
+    def _lab_geo(self, value: Any) -> dict[str, Any] | None:
+        if not self.lab_networks or not value:
+            return None
+        try:
+            ip = ipaddress.ip_address(str(value))
+        except ValueError:
+            return None
+        if ip.is_global:
+            return None
+        for net, data in self.lab_networks:
+            if ip.version == net.version and ip in net:
+                return dict(data)
+        return None
 
     @staticmethod
     def _now() -> str:
@@ -81,6 +118,17 @@ class LocalGeoIPEnricher:
         }
 
     def enrich(self, event: dict[str, Any]) -> dict[str, Any]:
+        lab = self._lab_geo((event.get("observed") or {}).get("source_ip"))
+        if lab is not None:
+            if "geo" in (event.get("enrichment") or {}):
+                return event
+            result = deepcopy(event)
+            result.setdefault("enrichment", {})["geo"] = {
+                "source": "aegis-lab-mapping",
+                "observed_at": self._now(),
+                "data": {**lab, "accuracy_radius_km": 0},
+            }
+            return result
         ip = self._eligible((event.get("observed") or {}).get("source_ip"))
         if not ip:
             return event

@@ -15,7 +15,7 @@ export AEGIS_ROOT
 # shellcheck source=scripts/lib/preflight.sh
 . "$AEGIS_ROOT/scripts/lib/preflight.sh"
 
-CHECK_ONLY=0; NO_START=0; LOAD_DEMO=0; GEOIP=auto; SIM=auto; NEED_RELOGIN=0; EXPOSE=0; SHOW_KEY=0
+CHECK_ONLY=0; NO_START=0; LOAD_DEMO=0; GEOIP=auto; SIM=no; NEED_RELOGIN=0; EXPOSE=0; SHOW_KEY=0
 trap 'err "$(T "Errore inatteso alla riga $LINENO. Dettagli in .aegis/install.log" "Unexpected error at line $LINENO. Details in .aegis/install.log")"' ERR
 
 usage() {
@@ -28,7 +28,7 @@ $(T 'Uso' 'Usage'): ./install.sh [options]
       --install-docker  $(T 'consente a sudo/apt di installare Docker, Compose, buildx e avviare il servizio (Debian/Ubuntu)' 'allow sudo/apt to install Docker, Compose, buildx and start the service (Debian/Ubuntu)')
       --docker-group    $(T 'aggiunge l’utente al gruppo docker (≈ root sull’host)' 'add the user to the docker group (≈ root on the host)')
       --expose-sensors  $(T 'espone i decoy su tutte le interfacce IPv4 (scelta consapevole)' 'expose the decoys on all IPv4 interfaces (deliberate choice)')
-      --no-sim          $(T 'non caricare automaticamente la simulazione (predefinito: caricata, etichettata e separata dai dati reali)' 'do not auto-load the simulation (default: loaded, labelled and separated from real data)')
+      --sim             $(T 'carica anche la SIMULAZIONE sintetica etichettata (predefinito: NO, la console mostra solo telemetria reale/di test)' 'also load the labelled synthetic SIMULATION (default: NO, the console shows only real/test telemetry)')
       --demo            $(T 'carica lo scenario demo (dati di SIMULAZIONE)' 'load the demo scenario (SIMULATION data)')
       --show-key        $(T 'mostra la credenziale operatore a fine installazione' 'print the operator credential at the end')
       --lang it|en      $(T 'lingua dei messaggi' 'message language')
@@ -47,6 +47,7 @@ while [ $# -gt 0 ]; do
     --expose-sensors) EXPOSE=1 ;;
     --demo) LOAD_DEMO=1 ;;
     --no-sim) SIM=no ;;
+    --sim) SIM=yes ;;
     --geoip) GEOIP=yes ;;
     --no-geoip) GEOIP=no ;;
     --show-key) SHOW_KEY=1 ;;
@@ -150,7 +151,7 @@ if [ "$GEOIP" != no ] && [ ! -f "$AEGIS_ROOT/geoip/GeoLite2-City.mmdb" ]; then
   fi
 fi
 
-if [ "$SIM" != no ] && [ "$LOAD_DEMO" != 1 ]; then
+if [ "$SIM" = yes ] && [ "$LOAD_DEMO" != 1 ]; then
   step "$(T 'Simulazione (dati sintetici etichettati)' 'Simulation (labelled synthetic data)')"
   "$AEGIS_ROOT/aegisctl" --lang "$LANG_UI" sim load >/dev/null 2>&1 \
     && ok "$(T 'Simulazione caricata: nella console è già attiva «Dati di simulazione»; ./aegisctl sim live per eventi in tempo reale; ./aegisctl sim remove per toglierla.' 'Simulation loaded: “Simulation data” is on by default in the console; ./aegisctl sim live for real-time events; ./aegisctl sim remove to delete it.')" \
@@ -169,7 +170,7 @@ say "     $(T 'Incolla il valore di AEGIS_OPERATOR_API_KEY (NON la password di U
 say "     $(T 'Mostrala in modo sicuro con:' 'Show it safely with:')  ${C_BLD}./aegisctl key${C_OFF}   $(T '(oppure ./aegisctl key --copy-hint)' '')"
 say "  ${C_BLD}3. $(T 'Prima telemetria' 'First telemetry')${C_OFF}"
 say "     ${C_BLD}./aegisctl test${C_OFF}   $(T 'telemetria REALE di prova: una richiesta al decoy web locale' 'REAL test telemetry: one request to the local web decoy')"
-say "     ${C_DIM}$(T 'Mappa: gli IP privati (LAN/Docker/test locali) non sono geolocalizzabili e restano «non mappati»; i punti compaiono con IP pubblici reali oppure con la simulazione:' 'Map: private IPs (LAN/Docker/local tests) cannot be geolocated and stay “unmapped”; points appear with real public IPs or with the simulation:')${C_OFF}"
+say "     ${C_DIM}$(T 'Mappa: gli IP privati (LAN/Docker/test locali) non sono geolocalizzabili e restano «non mappati»; i punti compaiono con IP pubblici reali, o per i tuoi test dichiarando la posizione del lab in .env (AEGIS_LAB_GEO=192.168.1.0/24=45.46,9.19,Lab); simulazione opzionale:' 'Map: private IPs (LAN/Docker/local tests) cannot be geolocated and stay “unmapped”; points appear with real public IPs, or for your own tests by declaring your lab position in .env (AEGIS_LAB_GEO=192.168.1.0/24=45.46,9.19,Lab); optional simulation:')${C_OFF}"
 say "     ${C_BLD}./aegisctl sim load${C_OFF}   $(T 'scenario di SIMULAZIONE (attiva «Dati di simulazione» nella console)' 'SIMULATION scenario (turn on “Simulation data” in the console)')"
 say ""
 if [ "$BIND" = "" ] || [ "$BIND" = 127.0.0.1 ]; then

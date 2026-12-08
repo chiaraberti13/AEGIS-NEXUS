@@ -414,7 +414,7 @@ def start_stream(app, *, interval: float = 5.0, count: int = 8) -> bool:
                     state_file = Path(str(app.config["DATABASE_PATH"]) + ".simstate")
                     status = store.simulation_status()
                     if (not state_file.exists() and status["events"] == 0 and status["real_events"] == 0
-                            and os.getenv("AEGIS_SIMULATION_AUTOLOAD", "1") not in {"0", "false", "no", "off"}):
+                            and os.getenv("AEGIS_SIMULATION_AUTOLOAD", "0").lower() in {"1", "true", "yes", "on"}):
                         # First start of a fresh, empty collector: load the labelled simulation once.
                         load(store, detection_engine=engine, alert_store=alerts)
                         status = store.simulation_status()

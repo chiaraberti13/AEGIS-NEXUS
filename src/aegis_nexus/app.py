@@ -237,6 +237,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         INGEST_RATE_LIMIT=int(os.getenv("AEGIS_INGEST_RATE_LIMIT_PER_MINUTE", "600")),
         OPERATOR_RATE_LIMIT=int(os.getenv("AEGIS_OPERATOR_RATE_LIMIT_PER_MINUTE", "1200")),
         GEOIP_CITY_DB=os.getenv("AEGIS_GEOIP_CITY_DB", ""),
+        LAB_GEO=os.getenv("AEGIS_LAB_GEO", ""),
         GEOIP_ASN_DB=os.getenv("AEGIS_GEOIP_ASN_DB", ""),
         THREAT_CONTEXT_FILE=os.getenv("AEGIS_THREAT_CONTEXT_FILE", ""),
         THREAT_CONTEXT_MAX_BYTES=int(os.getenv("AEGIS_THREAT_CONTEXT_MAX_BYTES", str(20 * 1024 * 1024))),
@@ -333,6 +334,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         enricher = LocalGeoIPEnricher(
             str(app.config.get("GEOIP_CITY_DB") or ""),
             str(app.config.get("GEOIP_ASN_DB") or ""),
+            lab_geo=str(app.config.get("LAB_GEO") or ""),
         )
     threat_context = app.config.get("THREAT_CONTEXT")
     if threat_context is None:
@@ -1001,7 +1003,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     )
 
     if (
-        os.getenv("AEGIS_SIMULATION_STREAM", "1") not in {"0", "false", "no", "off"}
+        os.getenv("AEGIS_SIMULATION_STREAM", "0").lower() in {"1", "true", "yes", "on"}
         and not app.config.get("TESTING")
         and not app.config.get("SIMULATION_STREAM_DISABLED")
     ):

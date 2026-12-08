@@ -61,6 +61,8 @@ Where to run it and what to watch out for (separate machine, VPS such as OVH): [
 
 > Stuck? Run `./aegisctl doctor`, or see [Common problems](#-common-problems-troubleshooting).
 
+> **Real-time map for your own tests:** private IPs (LAN/Docker/your machine) are not geolocatable. Set `AEGIS_LAB_GEO="192.168.1.0/24=45.46,9.19,Lab"` in `.env` to plot them live (labelled *lab mapping*, not GeoIP). The synthetic simulation is opt-in (`./install.sh --sim` or `./aegisctl sim load`) and never streams by itself unless `AEGIS_SIMULATION_STREAM=1`.
+
 ## 🧩 Words in plain English
 
 | Term | What it means here |
