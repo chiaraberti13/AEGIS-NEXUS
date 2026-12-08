@@ -1,0 +1,77 @@
+# QA, audit and simulation / QA, audit e simulazione
+
+**EN** · [IT](#italiano)
+
+## Simulation mode (single command)
+
+```bash
+./aegisctl sim load [--state quiet|normal|busy|incident]   # (re)generate; replaces any previous simulation
+./aegisctl sim status
+./aegisctl sim remove                                      # deletes ONLY simulation data
+```
+
+The console also has a **Simulation** button (load / regenerate / remove) and a **Simulation data** toggle.
+API (operator-only, audit-logged): `GET|POST|DELETE /api/v1/simulation`.
+
+What it generates (deterministic per `seed`+`state`): 24 sources across all continents with country/city/coordinates/ASN,
+all 9 sensors, 10 of the 11 detection rules (`honeytoken_reuse` needs `AEGIS_HONEYTOKEN_SEED`), all five severities,
+sessions, alerts, 4 cases with evidence and notes, IOC (derived), synthetic threat-intel context, MITRE mappings, IDS alerts.
+Sources are RFC 5737 documentation addresses; credentials are fake (`sim-…`); commands/payloads are inert strings with
+`.invalid` hosts and are never executed or fetched.
+
+**Separation guarantees**
+
+| Rule | Mechanism |
+|---|---|
+| Rows are labelled | `derived.data_mode = "simulation"`, session id `sim_…`, case id `case_sim_…`, enrichment `source = aegis-simulation` |
+| Hidden by default | request-scoped `DATA_SCOPE` (`real` / `all` / `sim`) applied to events, sessions, alerts, cases, IOC, correlations, dashboard, health |
+| Opt-in | `?include_simulation=true` (the UI toggle adds it to every GET) |
+| Evidence integrity | simulation rows stay outside the event hash chain and the sensor-sequence ledger; removal cannot alter real evidence |
+| Geo/ASN honesty | simulation geography is *scenario data*, never presented as a GeoIP observation |
+
+Known behaviour: opening a simulated object by its explicit id (e.g. `/api/v1/sessions/sim_…`) returns it, labelled by its id
+prefix and `data_mode`; list/aggregate views never include it unless `include_simulation` is set.
+
+## Permanent audit tool
+
+```bash
+./aegisctl audit --bootstrap        # first run: creates .qa-venv with the dev dependencies
+./aegisctl audit                    # full run -> audit-report.md + audit-report.json
+./aegisctl audit --skip-browser     # no Node/Playwright required
+```
+
+* Runs in a **verified-writable work directory** (SQLite write test; `AEGIS_QA_DIR`, `.qa-work`, `$TMPDIR`, `~/.cache`).
+  `TMPDIR`, `COVERAGE_FILE`, the pytest `--basetemp` and the database all live there, which removes the "unable to open
+  database file / SQLITE_CANTOPEN" cascade seen on read-only checkouts. If nothing is writable the run stops with BLOCKED.
+* Never touches `.env`, credentials, the operational database or services; `AEGIS_*` variables are stripped from the
+  in-process app (asserted by `tests/test_audit_tool.py`).
+* Stages: prerequisites → pytest (junit; failures with SQLite/IO signatures are reported as an **environment cascade**
+  separately from **primary** failures) → real ingest + simulation load + separation/coverage/API probes (with correct
+  parameters, e.g. `session_id` for correlations/relations) → browser (4 viewports, screenshots, JS errors, horizontal
+  overflow, automated a11y subset, Attack Map heatmap/zoom/reset/tooltip/replay, simulation dialog, navigation) →
+  route traceability census.
+* Outcomes: `PASS`, `FAIL`, `ERROR`, `BLOCKED` (missing prerequisite), `SKIPPED`, `NOT_RUN`. Coverage is reported per kind
+  (functional / code / api / browser / manual). The route census matches by path (not method) and only finds gaps; it is
+  not proof of behaviour.
+
+### Not covered by the tool (needs dedicated infrastructure)
+
+Real iptables egress guard and port publishing (`./aegisctl live check` on the host with sudo), Docker image builds and
+compose isolation, a Docker-based browser mode, manual WCAG 2.2 AA review, PCAP/quarantine artifacts in the simulation.
+
+<a id="italiano"></a>
+## Italiano
+
+**Simulazione**: `./aegisctl sim load [--state quiet|normal|busy|incident]`, `sim status`, `sim remove` (rimuove SOLO la
+simulazione). Nella console: pulsante **Simulazione** e casella **Dati di simulazione**. API operatore:
+`GET|POST|DELETE /api/v1/simulation`. Genera 24 sorgenti mondiali con paese/città/coordinate/ASN, 9 sensori, 10 regole su 11
+(`honeytoken_reuse` richiede `AEGIS_HONEYTOKEN_SEED`), tutte le severità, sessioni, alert, 4 casi, IOC, TI sintetica, MITRE.
+IP RFC 5737, credenziali finte, comandi inerti con host `.invalid`. Le righe sono etichettate (`data_mode=simulation`, id
+`sim_…`/`case_sim_…`), nascoste per impostazione predefinita, fuori dalla catena di hash: la rimozione non altera le evidenze
+reali. Geo/ASN della simulazione sono dati di scenario, non osservazioni GeoIP.
+
+**Audit**: `./aegisctl audit --bootstrap` (prima volta), poi `./aegisctl audit` → `audit-report.md/.json`. Usa una directory di
+lavoro verificata scrivibile (risolve la cascata «unable to open database file»), non tocca `.env`, DB operativo o servizi,
+separa le cascate ambientali dai fallimenti primari, esegue sonde API con i parametri corretti, browser a 4 viewport
+(screenshot, errori JS, overflow, a11y automatica parziale, interazioni della mappa) e il censimento delle rotte.
+Stati: PASS/FAIL/ERROR/BLOCKED/SKIPPED/NOT_RUN. Non copre: egress guard iptables reale, build Docker, revisione WCAG manuale.

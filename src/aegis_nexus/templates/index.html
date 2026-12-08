@@ -265,14 +265,14 @@
             <span id="alert-count" class="badge">0</span>
           </div>
           <div class="alert-filters">
-            <select id="alert-status-filter">
+            <select id="alert-status-filter" data-i18n-aria="a11y.alertStatus">
               <option value="" data-i18n="alerts.allStatus"></option>
               <option value="new" data-i18n="alerts.status.new"></option>
               <option value="acknowledged" data-i18n="alerts.status.acknowledged"></option>
               <option value="investigating" data-i18n="alerts.status.investigating"></option>
               <option value="closed" data-i18n="alerts.status.closed"></option>
             </select>
-            <select id="alert-severity-filter">
+            <select id="alert-severity-filter" data-i18n-aria="a11y.alertSeverity">
               <option value="" data-i18n="alerts.allSeverity"></option>
               <option value="medium">MEDIUM</option><option value="high">HIGH</option><option value="critical">CRITICAL</option>
             </select>
@@ -332,7 +332,7 @@
             <section class="case-section">
               <div class="panel-head"><h3 data-i18n="alerts.notes"></h3></div>
               <form id="alert-note-form" class="case-note-form">
-                <textarea id="alert-note" maxlength="4000" rows="3" data-i18n-placeholder="alerts.notePlaceholder"></textarea>
+                <textarea id="alert-note" maxlength="4000" rows="3" data-i18n-placeholder="alerts.notePlaceholder" data-i18n-aria="alerts.notePlaceholder"></textarea>
                 <button class="compact" type="submit" data-i18n="alerts.addNote"></button>
               </form>
               <div id="alert-notes" class="case-notes"></div>
@@ -351,8 +351,8 @@
             <span id="ioc-count" class="badge">0</span>
           </div>
           <div class="ioc-filters">
-            <input id="ioc-search" type="search" data-i18n-placeholder="iocs.search" autocomplete="off">
-            <select id="ioc-type-filter">
+            <input id="ioc-search" type="search" data-i18n-placeholder="iocs.search" data-i18n-aria="iocs.search" autocomplete="off">
+            <select id="ioc-type-filter" data-i18n-aria="a11y.iocType">
               <option value="" data-i18n="iocs.allTypes"></option>
               <option value="domain">domain</option><option value="url">url</option><option value="ip">ip</option>
               <option value="sha256">sha256</option><option value="sha1">sha1</option><option value="md5">md5</option>
@@ -480,8 +480,8 @@
             <button id="case-new" class="compact" type="button" data-i18n="cases.new"></button>
           </div>
           <div class="case-filters">
-            <input id="case-search" type="search" data-i18n-placeholder="cases.search" autocomplete="off">
-            <select id="case-status-filter">
+            <input id="case-search" type="search" data-i18n-placeholder="cases.search" data-i18n-aria="cases.search" autocomplete="off">
+            <select id="case-status-filter" data-i18n-aria="a11y.caseStatus">
               <option value="" data-i18n="cases.allStatus"></option>
               <option value="open" data-i18n="cases.status.open"></option>
               <option value="investigating" data-i18n="cases.status.investigating"></option>
@@ -549,7 +549,7 @@
           <section class="case-section">
             <div class="panel-head"><h3 data-i18n="cases.notes"></h3></div>
             <form id="case-note-form" class="case-note-form">
-              <textarea id="case-note" maxlength="4000" rows="3" data-i18n-placeholder="cases.notePlaceholder"></textarea>
+              <textarea id="case-note" maxlength="4000" rows="3" data-i18n-placeholder="cases.notePlaceholder" data-i18n-aria="cases.notePlaceholder"></textarea>
               <button class="compact" type="submit" data-i18n="cases.addNote"></button>
             </form>
             <div id="case-notes" class="case-notes"></div>
@@ -611,10 +611,10 @@
           <span id="audit-count" class="badge">0</span>
         </div>
         <div class="alert-filters audit-filters">
-          <input id="audit-filter-operator" type="search" maxlength="64" data-i18n-placeholder="audit.filter.operator" autocomplete="off">
-          <input id="audit-filter-action" type="search" maxlength="64" data-i18n-placeholder="audit.filter.action" autocomplete="off">
-          <input id="audit-filter-target-type" type="search" maxlength="64" data-i18n-placeholder="audit.filter.targetType" autocomplete="off">
-          <input id="audit-filter-target-id" type="search" maxlength="128" data-i18n-placeholder="audit.filter.targetId" autocomplete="off">
+          <input id="audit-filter-operator" type="search" maxlength="64" data-i18n-placeholder="audit.filter.operator" data-i18n-aria="audit.filter.operator" autocomplete="off">
+          <input id="audit-filter-action" type="search" maxlength="64" data-i18n-placeholder="audit.filter.action" data-i18n-aria="audit.filter.action" autocomplete="off">
+          <input id="audit-filter-target-type" type="search" maxlength="64" data-i18n-placeholder="audit.filter.targetType" data-i18n-aria="audit.filter.targetType" autocomplete="off">
+          <input id="audit-filter-target-id" type="search" maxlength="128" data-i18n-placeholder="audit.filter.targetId" data-i18n-aria="audit.filter.targetId" autocomplete="off">
           <button id="audit-reset" class="compact" type="button" data-i18n="audit.reset"></button>
         </div>
         <p id="audit-retention" class="audit-retention"></p>

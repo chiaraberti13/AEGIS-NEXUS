@@ -260,6 +260,17 @@ Apri **http://127.0.0.1:8600** e incolla il valore di `AEGIS_OPERATOR_API_KEY` i
 
 Le porte dei sensori si cambiano con le variabili `AEGIS_PUBLIC_*_PORT`. **Default sicuro:** i decoy sono legati a `127.0.0.1` (`AEGIS_SENSOR_BIND`), quindi una nuova installazione è raggiungibile solo dalla macchina stessa. Esporli a LAN/Internet è una scelta esplicita (`./install.sh --expose-sensors` oppure `AEGIS_SENSOR_BIND=0.0.0.0`): leggi prima [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). *Aggiornando da una versione precedente:* i decoy ascoltavano su tutte le interfacce; per mantenerlo imposta `AEGIS_SENSOR_BIND=0.0.0.0` in `.env`. Tieni privata la console; per l'accesso remoto usa un tunnel SSH o TLS e controlli perimetrali come `deploy/nginx.conf.example`.
 
+## 🧪 Simulazione e audit QA
+
+```bash
+./aegisctl sim load --state incident   # simulazione completa etichettata (mappa mondiale, tutti i sensori, regole, casi)
+./aegisctl sim remove                  # rimuove SOLO i dati di simulazione; telemetria reale intatta
+./aegisctl audit --bootstrap           # QA isolato: test + simulazione + API + screenshot browser + report
+```
+
+I dati di simulazione sono nascosti per impostazione predefinita e si mostrano con la casella **Dati di simulazione**.
+Dettagli, garanzie di separazione e limiti dell'audit: [docs/QA.md](docs/QA.md).
+
 ## 🎮 Provalo
 
 ### Genera telemetria di test locale e sicura

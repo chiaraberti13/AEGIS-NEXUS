@@ -13,3 +13,7 @@ __pycache__
 *.db-wal
 *.db-shm
 *.mmdb
+
+.qa-work
+.qa-venv
+audit-report.*

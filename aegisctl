@@ -25,6 +25,7 @@ aegisctl $(T 'comando' 'command')
   env-fix            $(T 'ripara .env in modo sicuro (backup + chiavi mancanti + JSON non valido)' 'safely repair .env (backup + missing keys + invalid JSON)')
   ports [--remap]    $(T 'controlla/riassegna le porte occupate' 'check/reassign busy ports')
   test               $(T 'genera telemetria REALE di prova dal decoy web locale' 'generate REAL test telemetry from the local web decoy')
+  audit [--bootstrap] [--skip-browser] [--skip-tests]   $(T 'audit QA isolato: test, simulazione, API, browser/screenshot, report con evidenze' 'isolated QA audit: tests, simulation, API, browser/screenshots, evidence report')
   sim load|regen|remove|status   $(T 'SIMULAZIONE completa (dati sintetici etichettati; remove non tocca i dati reali). Alias: demo' 'complete SIMULATION (labelled synthetic data; remove never touches real data). Alias: demo')
   backup             $(T 'backup del database (volume dati)' 'database backup (data volume)')
   update             $(T 'aggiorna il codice (git pull --ff-only) e ricostruisce, conservando dati' 'update code (git pull --ff-only) and rebuild, keeping data')
@@ -159,6 +160,19 @@ case "$CMD" in
     stack_running && { info "$(T 'Backup preventivo…' 'Pre-update backup…')"; dc --profile ops run --rm backup >/dev/null 2>&1 || warn "$(T 'Backup non riuscito' 'Backup failed')"; }
     git pull --ff-only
     exec "$AEGIS_ROOT/install.sh" --yes --lang "$LANG_UI" ;;
+
+  audit)
+    # Isolated QA run: never touches .env, the operational database or running services.
+    PY="${AEGIS_QA_PYTHON:-}"
+    if [ -z "$PY" ]; then
+      if [ "${1:-}" = "--bootstrap" ]; then
+        shift
+        python3 -m venv "$AEGIS_ROOT/.qa-venv" && "$AEGIS_ROOT/.qa-venv/bin/pip" install -q -e "$AEGIS_ROOT[dev]" \
+          || die "$(T 'Bootstrap QA non riuscito (rete/permessi?)' 'QA bootstrap failed (network/permissions?)')"
+      fi
+      if [ -x "$AEGIS_ROOT/.qa-venv/bin/python" ]; then PY="$AEGIS_ROOT/.qa-venv/bin/python"; else PY="$(command -v python3)"; fi
+    fi
+    exec "$PY" "$AEGIS_ROOT/scripts/aegis_audit.py" "$@" ;;
 
   live)
     exec "$AEGIS_ROOT/scripts/aegis_live.sh" --lang "$LANG_UI" "$@" ;;

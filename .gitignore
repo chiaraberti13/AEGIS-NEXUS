@@ -22,3 +22,9 @@ build/
 # Local install state (logs, rotation backups of .env)
 /.aegis/
 .env.bak.*
+
+# QA audit tool (isolated work dir, venv, reports)
+.qa-work/
+.qa-venv/
+audit-report.md
+audit-report.json
