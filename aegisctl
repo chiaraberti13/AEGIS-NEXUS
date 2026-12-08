@@ -61,7 +61,9 @@ case "$CMD" in
     need_docker; dc down --remove-orphans; ok "$(T 'Servizi fermati. Volume dati e .env conservati (usa ./aegisctl start per riavviare).' 'Services stopped. Data volume and .env kept (use ./aegisctl start to restart).')" ;;
 
   restart)
-    need_docker; if [ $# -gt 0 ]; then dc restart "$@"; else dc restart; fi
+    # `docker compose restart` keeps the old environment: .env edits (e.g. AEGIS_LAB_GEO) would be ignored.
+    # `up -d` recreates only the services whose configuration changed and restarts nothing else needlessly.
+    need_docker; dc up -d "$@"
     wait_stack 150 && ok "$(T 'Servizi attivi e stabili' 'Services up and stable')" || { diagnose_stack; exit 1; } ;;
 
   status)
