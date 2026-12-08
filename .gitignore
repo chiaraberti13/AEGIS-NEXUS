@@ -28,3 +28,4 @@ build/
 .qa-venv/
 audit-report.md
 audit-report.json
+.qa-node/

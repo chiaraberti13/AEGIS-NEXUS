@@ -25,7 +25,7 @@ aegisctl $(T 'comando' 'command')
   env-fix            $(T 'ripara .env in modo sicuro (backup + chiavi mancanti + JSON non valido)' 'safely repair .env (backup + missing keys + invalid JSON)')
   ports [--remap]    $(T 'controlla/riassegna le porte occupate' 'check/reassign busy ports')
   test               $(T 'genera telemetria REALE di prova dal decoy web locale' 'generate REAL test telemetry from the local web decoy')
-  audit [--bootstrap] [--skip-browser] [--skip-tests]   $(T 'audit QA isolato: test, simulazione, API, browser/screenshot, report con evidenze' 'isolated QA audit: tests, simulation, API, browser/screenshots, evidence report')
+  audit [--bootstrap] [--bootstrap-browser] [--skip-browser] [--skip-tests]   $(T 'audit QA isolato: test, simulazione, API, browser/screenshot, report con evidenze' 'isolated QA audit: tests, simulation, API, browser/screenshots, evidence report')
   sim load|regen|remove|status|live   $(T 'SIMULAZIONE completa (live = nuovi eventi in tempo reale) (dati sintetici etichettati; remove non tocca i dati reali). Alias: demo' 'complete SIMULATION (labelled synthetic data; remove never touches real data). Alias: demo')
   backup             $(T 'backup del database (volume dati)' 'database backup (data volume)')
   update             $(T 'aggiorna il codice (git pull --ff-only) e ricostruisce, conservando dati' 'update code (git pull --ff-only) and rebuild, keeping data')
@@ -171,6 +171,18 @@ case "$CMD" in
   audit)
     # Isolated QA run: never touches .env, the operational database or running services.
     PY="${AEGIS_QA_PYTHON:-}"
+    if [ "${1:-}" = "--bootstrap-browser" ]; then
+      shift
+      command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 \
+        || die "$(T 'Servono Node.js e npm: sudo apt install -y nodejs npm' 'Node.js and npm are required: sudo apt install -y nodejs npm')"
+      info "$(T 'Installo Playwright + Chromium in .qa-node (isolato, una tantum; scarica ~150 MB)…' 'Installing Playwright + Chromium into .qa-node (isolated, one-off; ~150 MB download)…')"
+      mkdir -p "$AEGIS_ROOT/.qa-node" && (cd "$AEGIS_ROOT/.qa-node" && npm init -y >/dev/null 2>&1 && npm install --silent playwright \
+        && PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$AEGIS_ROOT/.qa-node/browsers}" npx playwright install chromium) \
+        || die "$(T 'Installazione browser non riuscita. Librerie di sistema mancanti? cd .qa-node && sudo npx playwright install-deps chromium' 'Browser install failed. Missing system libraries? cd .qa-node && sudo npx playwright install-deps chromium')"
+      export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$AEGIS_ROOT/.qa-node/browsers}"
+    elif [ -d "$AEGIS_ROOT/.qa-node/browsers" ]; then
+      export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$AEGIS_ROOT/.qa-node/browsers}"
+    fi
     if [ -z "$PY" ]; then
       if [ "${1:-}" = "--bootstrap" ]; then
         shift

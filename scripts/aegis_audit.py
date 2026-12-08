@@ -101,6 +101,9 @@ def isolated_env(work: Path) -> dict[str, str]:
         "AEGIS_DATABASE_PATH": str(work / "audit.db"), "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONPATH": str(ROOT / "src"),
     })
+    qa_node = ROOT / ".qa-node" / "node_modules"
+    if qa_node.is_dir():  # installed by `./aegisctl audit --bootstrap-browser`
+        env["NODE_PATH"] = os.pathsep.join(filter(None, [str(qa_node), env.get("NODE_PATH", "")]))
     return env
 
 
@@ -358,7 +361,7 @@ def stage_browser(audit: Audit, env: dict[str, str]) -> None:
     probe = subprocess.run([node, "-e", "require('playwright')"], capture_output=True, text=True, env=env)
     if probe.returncode != 0:
         audit.add(Check("UI-00", "Browser stage", "BLOCKED", "playwright not resolvable from node", kind="browser",
-                        cause="missing prerequisite (Playwright)", fix="npm i -D playwright && npx playwright install chromium"))
+                        cause="missing prerequisite (Playwright)", fix="./aegisctl audit --bootstrap-browser (or: npm i -D playwright && npx playwright install chromium)"))
         return
     port = 18000 + os.getpid() % 1000
     server_db = audit.work / "audit-ui.db"
