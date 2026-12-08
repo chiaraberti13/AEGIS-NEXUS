@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from .honeytokens import honeytoken_descriptor
+from .honeytokens import honeytoken_descriptor, simulation_honeytoken_descriptor
 from .detection_config import DetectionConfig
 
 
@@ -253,6 +253,8 @@ class DetectionEngine:
 
     def _honeytoken_finding(self, event: dict[str, Any]) -> dict[str, Any] | None:
         token = self.honeytoken
+        if (event.get("derived") or {}).get("data_mode") == "simulation":
+            token = simulation_honeytoken_descriptor()  # fixture token, applies to simulation rows only
         if not token or event.get("event_type") != "credential":
             return None
         credential = _credential(event)

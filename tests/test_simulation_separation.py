@@ -1,5 +1,7 @@
 """Simulation data must never leak into real views, and removal must preserve real telemetry."""
 
+from pathlib import Path
+
 import pytest
 
 from aegis_nexus.app import create_app
@@ -170,3 +172,22 @@ def test_autonomous_simulation_is_off_by_default(tmp_path, monkeypatch):
     assert simulation.start_stream(app, interval=0.2, count=5)
     time.sleep(1.5)
     assert app.test_client().get("/api/v1/simulation").get_json()["events"] == 0
+
+
+def test_map_redraw_signature_tracks_unmapped_counts():
+    """Regression: the empty-state overlay (221) drifted from the badge (279) because only points were compared."""
+    source = (Path(__file__).resolve().parents[1] / "src/aegis_nexus/static/map.js").read_text()
+    assert "(unmapped.events || 0)" in source.split("const signature", 1)[1].split("\n", 1)[0]
+
+
+def test_every_registered_detection_rule_fires_on_the_simulation(client):
+    """All rules registered at runtime (any future count) must be demonstrated by the complete simulation."""
+    client.post("/api/v1/simulation", json={"state": "incident"})
+    cfg = client.get("/api/v1/detections/config").get_json()
+    rules = set((cfg.get("rules") or {}).keys())
+    alerts = client.get("/api/v1/alerts?include_simulation=1&limit=500").get_json()
+    fired = {a.get("rule_id") for a in alerts.get("items", [])}
+    assert rules, "rule registry must be readable"
+    # Rules that need operator-supplied secrets are demonstrated with the simulation-only fixture token.
+    assert "honeytoken_reuse" in fired
+    assert not (rules - fired), f"rules never fired: {sorted(rules - fired)}"

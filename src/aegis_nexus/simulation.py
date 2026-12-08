@@ -124,7 +124,7 @@ def _mitre(key: str, event_id: str, why: str) -> dict[str, Any]:
 
 class _Builder:
     def __init__(self, seed: int, state: str, run_id: str, now: datetime):
-        self.rng = random.Random(seed)
+        self.rng = random.Random(seed)  # nosec B311 - deterministic fixture generator, not security-relevant
         self.state = state
         self.run_id = run_id
         self.now = now
@@ -255,6 +255,14 @@ def build_events(seed: int = DEFAULT_SEED, state: str = "normal", now: datetime 
                       observed={"source_port": 46000 + k, "destination_port": 80 if web else 22,
                                 "service": "http" if web else "ssh", "protocol": "tcp",
                                 "credential": {"username": "admin", "password": pw}}, threat=threat)
+    # Honeytoken reuse: a synthetic, public fixture token (never an operational secret) exercises that rule.
+    from .honeytokens import SIMULATION_HONEYTOKEN_PASSWORD, SIMULATION_HONEYTOKEN_USERNAME
+    b.add(sensor="ssh-decoy-01", event_type="credential", severity="high", ip=_actor_ip(rng, used),
+          loc=LOCATIONS[3 % len(LOCATIONS)], when=b.ts(start(), 0), scenario="honeytoken-reuse", mitre="creds",
+          rationale="synthetic fixture honeytoken replayed (simulation-only token)",
+          observed={"source_port": 47000, "destination_port": 22, "service": "ssh", "protocol": "tcp",
+                    "credential": {"username": SIMULATION_HONEYTOKEN_USERNAME,
+                                   "password": SIMULATION_HONEYTOKEN_PASSWORD}})
     # An isolated informational event for every severity so filters have data.
     for sev, loc in zip(("info", "low", "medium", "high", "critical"), LOCATIONS[::5], strict=False):
         b.add(sensor="web-decoy-01", event_type="web.request", severity=sev, ip=_actor_ip(rng, used), loc=loc,
@@ -306,7 +314,7 @@ def tick(store, *, detection_engine=None, alert_store=None, count: int = 8, seed
     now = datetime.now(timezone.utc).replace(microsecond=0)
     seed = int(seed if seed is not None else now.timestamp())
     pool = build_events(seed, "busy", now)
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # nosec B311 - deterministic fixture generator, not security-relevant
     chosen = rng.sample(pool, min(count, len(pool)))
     token = DATA_SCOPE.set("all")
     added = 0

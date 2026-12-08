@@ -477,7 +477,7 @@ export function renderGeoMap(payload) {
   $("map-replay").disabled = !hasReplay;
   if (!hasReplay && replayOn) toggleReplay(false);
   // Skip the redraw when nothing changed so hover tooltips and focus are not disturbed by the poll.
-  const signature = points.map((pt) => [pt.lat, pt.lon, pt.count, pt.severity_level].join(":")).join("|") + "|" + replayOn;
+  const signature = points.map((pt) => [pt.lat, pt.lon, pt.count, pt.severity_level].join(":")).join("|") + "|" + replayOn + "|" + (unmapped.events || 0) + "|" + (geo.events_considered || 0);
   if (signature !== lastSignature || pulses.size > 0) { lastSignature = signature; renderLayers(); }
   renderDetail();
   renderTicker();

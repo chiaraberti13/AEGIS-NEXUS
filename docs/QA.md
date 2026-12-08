@@ -91,3 +91,11 @@ lavoro verificata scrivibile (risolve la cascata Â«unable to open database fileÂ
 separa le cascate ambientali dai fallimenti primari, esegue sonde API con i parametri corretti, browser a 4 viewport
 (screenshot, errori JS, overflow, a11y automatica parziale, interazioni della mappa) e il censimento delle rotte.
 Stati: PASS/FAIL/ERROR/BLOCKED/SKIPPED/NOT_RUN. Non copre: egress guard iptables reale, build Docker, revisione WCAG manuale.
+
+## Remote evidence from macOS and resource checks
+
+* `scripts/aegis_remote_audit_macos.sh user@vm [--skip-browser] [--out file.zip]` runs doctor, `sim status` and `./aegisctl audit`
+  on the Ubuntu VM over SSH and returns one ZIP (commit, ulimit, docker images, JUnit, coverage JSON, screenshots, CSV, BACKLOG.md).
+  `.env*` files are never copied and keys/tokens are redacted; the ZIP is refused if a secret pattern remains.
+* The audit classifies `Too many open files` (TST-04) before SQLite "unable to open database file" (TST-02, a cascade) and records
+  `RLIMIT_NOFILE` (ENV-nofile). Raising `ulimit -n` only masks a leak; `tests/test_resource_leaks.py` proves descriptors stay flat.

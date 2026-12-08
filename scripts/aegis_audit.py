@@ -25,12 +25,13 @@ import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
+import zlib
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-STATUSES = ("PASS", "FAIL", "ERROR", "BLOCKED", "SKIPPED", "NOT_RUN")
+STATUSES = ("PASS", "WARN", "FAIL", "ERROR", "BLOCKED", "SKIPPED", "NOT_RUN")
 CASCADE_SIGNATURES = (
     "unable to open database file", "SQLITE_CANTOPEN", "disk I/O error", "readonly database",
     "attempt to write a readonly database", "Permission denied", "No space left on device",
@@ -321,7 +322,7 @@ def stage_api(audit: Audit, env: dict[str, str]) -> None:
         resp = client.get(url)
         body = resp.get_data(as_text=True)
         ok = resp.status_code == 200 and len(body) > 2
-        audit.add(Check(f"API-{label.split()[0].upper()[:8]}-{abs(hash(label)) % 1000}", f"{label}", "PASS" if ok else "FAIL",
+        audit.add(Check(f"API-{label.split()[0].upper()[:8]}-{zlib.crc32(label.encode()) % 1000:03d}", f"{label}", "PASS" if ok else "FAIL",
                         f"HTTP {resp.status_code}, {len(body)} bytes", evidence=[url], kind="api",
                         cause="" if ok else "unexpected status for correctly-parameterised request"))
 
@@ -527,6 +528,36 @@ def render_report(audit: Audit, started: datetime) -> str:
     return "\n".join(lines)
 
 
+def collect_evidence(audit: Audit, dest: Path, report_md: Path) -> None:
+    """Copy machine-readable evidence next to the report: JUnit, coverage JSON, screenshots, CSV, backlog."""
+    import csv
+
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in ("junit.xml", "coverage.json"):
+        if (audit.work / name).exists():
+            shutil.copy2(audit.work / name, dest / name)
+    shots = audit.work / "screenshots"
+    if shots.is_dir():
+        shutil.copytree(shots, dest / "screenshots", dirs_exist_ok=True)
+    for extra in ("browser-log.json", "browser.json"):
+        if (audit.work / extra).exists():
+            shutil.copy2(audit.work / extra, dest / extra)
+    shutil.copy2(report_md, dest / report_md.name)
+    if report_md.with_suffix(".json").exists():
+        shutil.copy2(report_md.with_suffix(".json"), dest / report_md.with_suffix(".json").name)
+    with (dest / "checks.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["id", "kind", "title", "status", "detail", "cause", "fix"])
+        for c in audit.checks:
+            writer.writerow([c.id, c.kind, c.title, c.status, c.detail, getattr(c, "cause", ""), getattr(c, "fix", "")])
+    backlog = ["# Backlog for the next corrective session (auto-generated)", ""]
+    order = {"FAIL": 0, "ERROR": 1, "BLOCKED": 2, "WARN": 3, "NOT_RUN": 4, "SKIPPED": 5}
+    for c in sorted((c for c in audit.checks if c.status in order), key=lambda c: (order[c.status], c.id)):
+        backlog.append(f"- [{c.status}] `{c.id}` {c.title}: {c.detail}" + (f" - cause: {c.cause}" if c.cause else "")
+                       + (f" - fix: {c.fix}" if c.fix else ""))
+    (dest / "BACKLOG.md").write_text("\n".join(backlog) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="AEGIS-NEXUS isolated audit")
     parser.add_argument("--workdir", help="writable work directory (default: auto-selected and verified)")
@@ -534,6 +565,7 @@ def main() -> int:
     parser.add_argument("--skip-tests", action="store_true")
     parser.add_argument("--skip-browser", action="store_true")
     parser.add_argument("--fail-fast", action="store_true")
+    parser.add_argument("--evidence-dir", help="also collect junit/coverage/screenshots/CSV/backlog into this directory")
     args = parser.parse_args()
     started = datetime.now(timezone.utc)
     t0 = time.time()
@@ -558,6 +590,8 @@ def main() -> int:
         {"generated": started.isoformat(), "info": audit.info, "checks": [asdict(c) for c in audit.checks],
          "matrix": audit.matrix}, indent=2, ensure_ascii=False), encoding="utf-8")
     counts = {s: sum(1 for c in audit.checks if c.status == s) for s in STATUSES}
+    if args.evidence_dir:
+        collect_evidence(audit, Path(args.evidence_dir), out_md)
     print("Audit finished:", ", ".join(f"{s}={n}" for s, n in counts.items()), f"· report: {out_md}")
     return 0 if not (counts["FAIL"] or counts["ERROR"]) else 1
 

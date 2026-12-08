@@ -244,7 +244,9 @@ class CorrelationWorkspace:
             anchor = parse_ts(str(target_rows[-1]["timestamp"]))
             since = (anchor - timedelta(hours=bounded_hours)).isoformat()
             until = (anchor + timedelta(hours=bounded_hours)).isoformat()
-            candidate_rows = conn.execute(
+            # nosec B608: the only concatenated fragment is event_scope_sql(), built from the fixed
+            # real|sim|all scope enum and constant column names; every value is a bound parameter.
+            candidate_rows = conn.execute(  # nosec B608
                 """
                 SELECT id,timestamp,source_ip,session_id,honeypot,service,destination_port,asn,observed,derived
                 FROM events

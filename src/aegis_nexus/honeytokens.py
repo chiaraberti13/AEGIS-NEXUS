@@ -38,3 +38,18 @@ def honeytoken_descriptor() -> dict[str, str] | None:
         "username": token.username,
         "password_sha256": token.password_sha256,
     }
+
+
+# Synthetic, public, non-secret token used ONLY to exercise the honeytoken_reuse rule on simulation data.
+# It is never planted in a decoy and never matches real telemetry (the engine applies it to
+# ``derived.data_mode == "simulation"`` events only).
+SIMULATION_HONEYTOKEN_USERNAME = "svc_backup_simulation"
+SIMULATION_HONEYTOKEN_PASSWORD = "SIMULATION-ONLY-not-a-secret"
+
+
+def simulation_honeytoken_descriptor() -> dict[str, str]:
+    return {
+        "token_id": "ht_simulation",
+        "username": SIMULATION_HONEYTOKEN_USERNAME,
+        "password_sha256": hashlib.sha256(SIMULATION_HONEYTOKEN_PASSWORD.encode("utf-8")).hexdigest(),
+    }
