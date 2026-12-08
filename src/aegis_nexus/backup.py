@@ -64,7 +64,7 @@ def backup_database(
     return destination
 
 
-def verify_restore(backup: Path) -> dict[str, Any]:
+def verify_restore(backup: Path, work_dir: Path | None = None) -> dict[str, Any]:
     """Simulate restoring ``backup`` and verify it is usable.
 
     Copies the backup to a throwaway location (never touching the original),
@@ -92,7 +92,9 @@ def verify_restore(backup: Path) -> dict[str, Any]:
     from .event_chain import verify_chain
     from .migrations import LATEST_SCHEMA_VERSION, schema_version
 
-    tmp_dir = Path(tempfile.mkdtemp(prefix="aegis-restore-"))
+    # ``work_dir``: where the throwaway copy lives. Containers have a tiny /tmp tmpfs, so callers that
+    # verify a real-size database point this at the data volume.
+    tmp_dir = Path(tempfile.mkdtemp(prefix="aegis-restore-", dir=str(work_dir) if work_dir else None))
     restored = tmp_dir / "restored.db"
     try:
         shutil.copy2(backup, restored)

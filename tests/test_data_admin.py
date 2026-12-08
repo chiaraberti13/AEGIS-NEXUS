@@ -178,3 +178,18 @@ def test_unexpected_failure_in_dry_run_is_json_not_bare_500(app, monkeypatch):
     r = app.test_client().post("/api/v1/data/import?dry_run=1", headers={**OP, "Content-Type": "application/octet-stream"},
                                data=b"SQLite format 3\x00" + b"0" * 64)
     assert r.status_code == 500 and r.is_json and "PermissionError" in r.get_json()["detail"]
+
+
+def test_restore_verification_copy_stays_off_system_tmp(app, tmp_path, monkeypatch):
+    """verify_restore copied the archive into /tmp (16 MB tmpfs in the container) → ENOSPC on real databases."""
+    import tempfile
+
+    c = app.test_client()
+    _ingest(c, 3)
+    body = c.get("/api/v1/data/export", headers=OP).data
+    tiny = tmp_path / "tiny-tmp"
+    tiny.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tiny))
+    r = c.post("/api/v1/data/import?confirm=RESTORE", headers={**OP, "Content-Type": "application/octet-stream"}, data=body)
+    assert r.status_code == 200, r.get_json()
+    assert not list(tiny.iterdir())

@@ -176,7 +176,7 @@ def validate_archive(path: Path) -> dict[str, Any]:
     except sqlite3.DatabaseError:
         report["error"] = "unreadable_archive"
         return report
-    verdict = verify_restore(path)
+    verdict = verify_restore(path, work_dir=path.parent)
     report.update({
         "events": verdict.get("events"),
         "schema_version": verdict.get("schema_version"),
@@ -212,7 +212,7 @@ def restore_archive(live_path: str | Path, archive: Path, backup_dir: str | Path
     finally:
         source.close()
         target.close()
-    after = verify_restore(live)
+    after = verify_restore(live, work_dir=use_volume_tmp(live))
     return {"restored_events": after.get("events"), "chain_ok": after.get("chain_ok"),
             "schema_version": after.get("schema_version"), "safety_backup": safety.name}
 
