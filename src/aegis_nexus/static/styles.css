@@ -6,7 +6,7 @@
   --line:#1c2a36;
   --line-strong:#2a4050;
   --text:#dce8f2;
-  --muted:#7890a3;
+  --muted:#9bb0c1;
   --cyan:#65b9c2;
   --green:#65b792;
   --amber:#c59a50;
@@ -83,7 +83,7 @@ main{min-width:0;padding:24px;max-width:1800px;width:100%;margin:0 auto}
   background:linear-gradient(180deg,rgba(16,29,40,.98),rgba(13,23,33,.98));
   border:1px solid var(--line);border-radius:9px;padding:14px;box-shadow:var(--shadow)
 }
-.kpis span{display:block;color:var(--muted);font-size:11px}
+.kpis span{display:block;color:var(--muted);font-size:12px}
 .kpis strong{display:block;font-size:26px;margin-top:4px;letter-spacing:-.03em}
 .integrity-panel{margin-bottom:10px}
 .integrity-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
