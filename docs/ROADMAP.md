@@ -203,7 +203,7 @@ Stato finale del progetto: AN-01…AN-09 **FEATURE_DONE**. La verifica tecnica d
 
 | Verifica | Stato | Criterio di accettazione |
 | --- | --- | --- |
-| Installazione da checkout pulito su Ubuntu 25.10 reale (build immagini, avvio, `aegisctl test`) | DEFERRED | Eseguire `./install.sh` su host reale; build bloccata qui da Docker Hub 429. Installer provato con docker finto e dockerd reale fino alla build. |
-| ARM64 reale | DEFERRED | Solo logica di rilevamento arch testata. |
+| Installazione da checkout pulito su Ubuntu 25.10 reale (build immagini, avvio, `aegisctl test`) | PASSED (2026-12-08, report utente) | `bash install.sh` su Ubuntu 25.10 arm64 (VM Apple Virtualization, 9,4 GiB RAM, Docker/Compose 2.40.3/Buildx già presenti): `.env` con 8 chiavi, nessun conflitto di porte, immagini costruite, 8 servizi up e stabili, collector healthy, console 200, credenziale operatore verificata, 7 sensori hanno contattato il collector; login e Attack Map vuota con base cartografica e hint GeoIP verificati da screenshot. NON ancora eseguiti dall'utente: `aegisctl test`/`demo`, `doctor`, installazione di Docker da zero (`--install-docker`), GeoIP reale. Evidenza fornita dall'utente, non riprodotta in questa sessione. |
+| ARM64 reale | PASSED (2026-12-08, report utente) | Installazione completa su arm64 (vedi riga precedente). amd64 reale ancora non provato. |
 | Download DB-IP live + caricamento nel collector | DEFERRED | Su host con Internet: `./aegisctl geoip install-dbip --accept-license`, poi `./aegisctl geoip status` e un evento da IP pubblico visibile come punto sulla mappa. |
 | Suite completa | Eseguita: 555 passati, 24 saltati; ruff pulito | Ripetere nella fase finale con PostgreSQL. |
