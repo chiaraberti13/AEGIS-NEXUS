@@ -1928,18 +1928,18 @@ setCaseSeeder((payload) => {
   // Pause/Start act on sensor ingestion AND on the synthetic stream, so the same button names always apply.
   const ctlMsg = (text, bad) => { const n = $("ctl-msg"); n.textContent = text || ""; n.className = "ctl-msg" + (bad ? " is-error" : ""); };
   let ctlBusy = false;
+  let loaded = false;
   const updateSimBanner = async () => {
     try {
       const [data, sim] = await Promise.all([getJSON("/api/v1/data/status"), getJSON("/api/v1/simulation")]);
       if (!data) throw new Error("status");
       const paused = Boolean(data.ingest && data.ingest.paused);
-      const loaded = Boolean(sim && sim.loaded);
+      loaded = Boolean(sim && sim.loaded);
       const pill = $("ctl-state");
       pill.className = "status-pill state-" + (paused ? "degraded" : "ok");
       pill.textContent = t(paused ? "ctl.paused" : "ctl.running");
       $("ctl-start").disabled = ctlBusy || !paused;
       $("ctl-pause").disabled = ctlBusy || paused;
-      $("ctl-remove").hidden = !loaded;
       $("ctl-remove").disabled = ctlBusy;
       const info = $("ctl-sim");
       info.hidden = !loaded;
@@ -1965,11 +1965,11 @@ setCaseSeeder((payload) => {
   };
   $("ctl-start").addEventListener("click", () => ctlAct(() => setIngest(false), "ctl.running"));
   $("ctl-pause").addEventListener("click", () => ctlAct(() => setIngest(true), "ctl.paused"));
-  // Remove = remove the simulation AND zero every counter/dataset (full reset, with an automatic safety backup).
+  // Reset all = remove the simulation (if any) AND zero every counter/dataset (full reset, with an automatic safety backup).
   $("ctl-remove").addEventListener("click", () => {
     if (!window.confirm(t("ctl.removeConfirm"))) return;
     ctlAct(async () => {
-      await requestJSON("/api/v1/simulation", "DELETE");
+      if (loaded) await requestJSON("/api/v1/simulation", "DELETE");
       await requestJSON("/api/v1/data/reset", "POST", {confirm: state.lang === "it" ? "AZZERA" : "RESET", backup_first: true});
       loadGeoMap();
     }, "ctl.removed");

@@ -153,3 +153,19 @@ def test_export_stages_on_the_data_volume_not_in_tmp(tmp_path, monkeypatch):
         assert not list(other_tmp.iterdir())
     finally:
         data_admin.safe_remove_tree(archive.parent)
+
+
+def test_restore_failure_reports_a_diagnosable_cause(app, monkeypatch):
+    from aegis_nexus import data_admin
+
+    c = app.test_client()
+    _ingest(c, 2)
+    body = c.get("/api/v1/data/export", headers=OP).data
+
+    def boom(*args, **kwargs):
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(data_admin, "restore_archive", boom)
+    r = c.post("/api/v1/data/import?confirm=RESTORE", headers={**OP, "Content-Type": "application/octet-stream"}, data=body)
+    assert r.status_code == 500
+    assert r.get_json()["error"] == "restore_failed" and "disk is full" in r.get_json()["detail"]

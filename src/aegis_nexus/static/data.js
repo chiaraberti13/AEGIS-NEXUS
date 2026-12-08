@@ -81,7 +81,7 @@ async function uploadFile(url, file) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const report = body.report || {};
-    throw new Error("HTTP " + response.status + " · " + (body.error || report.error || ""));
+    throw new Error("HTTP " + response.status + " · " + (body.error || report.error || "") + (body.detail ? " (" + body.detail + ")" : ""));
   }
   return body;
 }

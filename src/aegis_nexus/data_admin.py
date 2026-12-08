@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import shutil
 import sqlite3
+import os
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -82,15 +83,22 @@ def database_summary(db_path: str | Path) -> dict[str, Any]:
 
 # ── export ───────────────────────────────────────────────────────────────────
 
+def use_volume_tmp(db_path: str | Path) -> Path:
+    """Point SQLite's own temp files (index builds, integrity_check, migrations) at the data volume too."""
+    base = Path(db_path).resolve().parent / ".staging"
+    base.mkdir(parents=True, exist_ok=True)
+    base.chmod(0o700)
+    os.environ["SQLITE_TMPDIR"] = str(base)
+    return base
+
+
 def staging_dir(db_path: str | Path, prefix: str) -> Path:
     """Private work directory on the DATA volume (next to the database), not in /tmp.
 
     The container's /tmp is a tiny tmpfs (16 MB), far smaller than a real database, so staging a snapshot
     or an uploaded archive there fails with "database or disk is full" (HTTP 500).
     """
-    base = Path(db_path).resolve().parent / ".staging"
-    base.mkdir(parents=True, exist_ok=True)
-    base.chmod(0o700)
+    base = use_volume_tmp(db_path)
     work = Path(tempfile.mkdtemp(prefix=prefix, dir=base))
     work.chmod(0o700)
     return work

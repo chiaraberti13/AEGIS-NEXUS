@@ -23,7 +23,7 @@ const baseURL = process.argv[2];
     assert.equal(await page.locator("#ctl-pause").isDisabled(), true);
     await page.locator("#ctl-start").click();
     await page.waitForFunction(() => /attiva|active/i.test(document.getElementById("ctl-state").textContent));
-    assert.equal(await page.locator("#ctl-remove").isHidden(), true);
+    assert.equal(await page.locator("#ctl-remove").isVisible(), true);
     await page.locator('[data-view-target="data"]').click();
     await page.locator('[data-view="data"].active').waitFor();
     await page.locator("#data-db .fact").first().waitFor();
@@ -52,10 +52,8 @@ const baseURL = process.argv[2];
     await page.waitForFunction(() => document.querySelector("#data-db .fact strong")?.textContent !== "0");
     await page.locator('[data-view-target="dashboard"]').click();
     await page.request.post(baseURL + "/api/v1/simulation", { headers: { "X-Aegis-Operator-Key": "operator-test-key" }, data: { state: "normal" } });
-    await page.waitForFunction(() => !document.getElementById("ctl-remove").hidden, null, { timeout: 15000 });
     page.once("dialog", (d) => d.accept());
     await page.locator("#ctl-remove").click();
-    await page.waitForFunction(() => document.getElementById("ctl-remove").hidden, null, { timeout: 15000 });
 
     // Remove simulation also zeroes every counter (full reset).
     await page.locator('[data-view-target="data"]').click();

@@ -95,8 +95,13 @@ def make_data_blueprint(*, store, quarantine_store, pcap_store, record_audit: Ca
                              detail={"error": report.get("error")})
                 return jsonify({"error": report.get("error") or "invalid_archive", "report": report}), 422
             backups = str(current_app.config.get("BACKUP_DIR") or "./data/backups")
-            with data_admin.ingest_suspended(db_path()), stream_exclusive(current_app):
-                result = data_admin.restore_archive(db_path(), upload, backups)
+            try:
+                with data_admin.ingest_suspended(db_path()), stream_exclusive(current_app):
+                    result = data_admin.restore_archive(db_path(), upload, backups)
+            except Exception as error:  # noqa: BLE001 - report a diagnosable cause instead of an opaque 500
+                current_app.logger.exception("archive restore failed")
+                record_audit("data.import", target_type="archive", outcome="error", detail={"error": type(error).__name__})
+                return jsonify({"error": "restore_failed", "detail": f"{type(error).__name__}: {error}"[:300]}), 500
             record_audit("data.import", target_type="archive", detail=result)
             return jsonify({"restored": True, **result}), 200
         finally:
@@ -112,8 +117,13 @@ def make_data_blueprint(*, store, quarantine_store, pcap_store, record_audit: Ca
         if payload.get("backup_first", True):
             from .backup import backup_database
             safety = backup_database(Path(db_path()), backups / "pre-reset", keep=5, name_prefix="aegis-pre-reset").name
-        with data_admin.ingest_suspended(db_path()), stream_exclusive(current_app):
-            result = data_admin.reset_all(db_path(), evidence_dirs=evidence_dirs())
+        data_admin.use_volume_tmp(db_path())
+        try:
+            with data_admin.ingest_suspended(db_path()), stream_exclusive(current_app):
+                result = data_admin.reset_all(db_path(), evidence_dirs=evidence_dirs())
+        except Exception as error:  # noqa: BLE001
+            current_app.logger.exception("data reset failed")
+            return jsonify({"error": "reset_failed", "detail": f"{type(error).__name__}: {error}"[:300]}), 500
         record_audit("data.reset", target_type="database", detail={**result, "safety_backup": safety})
         return jsonify({"reset": True, "safety_backup": safety, **result, "database": data_admin.database_summary(db_path())})
 
