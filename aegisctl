@@ -25,6 +25,7 @@ aegisctl $(T 'comando' 'command')
   env-fix            $(T 'ripara .env in modo sicuro (backup + chiavi mancanti + JSON non valido)' 'safely repair .env (backup + missing keys + invalid JSON)')
   ports [--remap]    $(T 'controlla/riassegna le porte occupate' 'check/reassign busy ports')
   test               $(T 'genera telemetria REALE di prova dal decoy web locale' 'generate REAL test telemetry from the local web decoy')
+  ips                $(T 'IP sorgente reali visti dai decoy (eventi, ultimo avvistamento, posizionabile sulla mappa)' 'real source IPs seen by the decoys (events, last seen, map-placeable)')
   audit [--bootstrap] [--bootstrap-browser] [--skip-browser] [--skip-tests]   $(T 'audit QA isolato: test, simulazione, API, browser/screenshot, report con evidenze' 'isolated QA audit: tests, simulation, API, browser/screenshots, evidence report')
   sim load|regen|remove|status|live   $(T 'SIMULAZIONE completa (live = nuovi eventi in tempo reale) (dati sintetici etichettati; remove non tocca i dati reali). Alias: demo' 'complete SIMULATION (labelled synthetic data; remove never touches real data). Alias: demo')
   backup             $(T 'backup del database (volume dati)' 'database backup (data volume)')
@@ -68,6 +69,9 @@ case "$CMD" in
     step "$(T 'Console' 'Console')"; URL="$(console_url)"; echo "  $URL → $(http_code "$URL/health")"
     step "$(T 'Sensori (heartbeat e telemetria)' 'Sensors (heartbeat and telemetry)')"
     operator_get /api/v1/sensors/health 2>/dev/null | diag_tool sensors || true ;;
+
+  ips)
+    operator_get "/api/v1/events?limit=500" | diag_tool ips ;;
 
   logs)
     need_docker; dc logs -f --no-color --tail 100 "$@" | python3 "$ENV_TOOL" --root "$AEGIS_ROOT" redact ;;

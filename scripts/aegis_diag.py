@@ -164,6 +164,46 @@ def cmd_sim_summary(lang: str) -> int:
     return 0
 
 
+def cmd_ips(lang: str) -> int:
+    """stdin: JSON from /api/v1/events (real scope). Lists source IPs with counts and map eligibility."""
+    import ipaddress
+
+    try:
+        items = (json.loads(sys.stdin.read() or "{}").get("items")) or []
+    except ValueError:
+        print("✗ " + ("risposta non valida" if lang == "it" else "invalid response"))
+        return 1
+    seen: dict[str, dict] = {}
+    for event in items:
+        ip = str((event.get("observed") or {}).get("source_ip") or event.get("source_ip") or "")
+        if not ip:
+            continue
+        row = seen.setdefault(ip, {"n": 0, "last": "", "geo": False, "services": set()})
+        row["n"] += 1
+        row["last"] = max(row["last"], str(event.get("timestamp") or ""))
+        row["geo"] = row["geo"] or bool(((event.get("enrichment") or {}).get("geo") or {}).get("data"))
+        row["services"].add(str((event.get("observed") or {}).get("service") or "?"))
+    if not seen:
+        print("  " + ("Nessun evento reale ancora. Genera traffico: ./aegisctl test" if lang == "it"
+                      else "No real events yet. Generate traffic: ./aegisctl test"))
+        return 0
+    head = ("IP SORGENTE", "EVENTI", "ULTIMO (UTC)", "SERVIZI", "MAPPA") if lang == "it" else (
+        "SOURCE IP", "EVENTS", "LAST (UTC)", "SERVICES", "MAP")
+    print(f"  {head[0]:<40} {head[1]:>6}  {head[2]:<20} {head[3]:<18} {head[4]}")
+    for ip, row in sorted(seen.items(), key=lambda kv: -kv[1]["n"]):
+        try:
+            public = ipaddress.ip_address(ip).is_global
+        except ValueError:
+            public = False
+        if row["geo"]:
+            where = "✓ posizionato" if lang == "it" else "✓ placed"
+        else:
+            where = ("pubblico, senza posizione" if lang == "it" else "public, no position") if public else (
+                "privato → AEGIS_LAB_GEO" if lang == "it" else "private → AEGIS_LAB_GEO")
+        print(f"  {ip:<40} {row['n']:>6}  {row['last'][:19]:<20} {','.join(sorted(row['services']))[:18]:<18} {where}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--lang", default="en", choices=("it", "en"))
@@ -173,11 +213,14 @@ def main() -> int:
     sub.add_parser("diagnose")
     sub.add_parser("sensors")
     sub.add_parser("sim-summary")
+    sub.add_parser("ips")
     args = parser.parse_args()
     if args.cmd == "status":
         return cmd_status(args.lang, args.quiet)
     if args.cmd == "sim-summary":
         return cmd_sim_summary(args.lang)
+    if args.cmd == "ips":
+        return cmd_ips(args.lang)
     return cmd_sensors(args.lang) if args.cmd == "sensors" else cmd_diagnose(args.lang)
 
 
