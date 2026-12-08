@@ -24,7 +24,7 @@ aegisctl $(T 'comando' 'command')
   env-check          $(T 'valida .env prima dell’avvio' 'validate .env before starting')
   env-fix            $(T 'ripara .env in modo sicuro (backup + chiavi mancanti + JSON non valido)' 'safely repair .env (backup + missing keys + invalid JSON)')
   ports [--remap]    $(T 'controlla/riassegna le porte occupate' 'check/reassign busy ports')
-  test               $(T 'genera telemetria REALE di prova dal decoy web locale' 'generate REAL test telemetry from the local web decoy')
+  test [--watch [s]] $(T 'telemetria REALE di prova dal decoy web locale (--watch: continua ogni s secondi)' 'REAL test telemetry from the local web decoy (--watch: keep going every s seconds)')
   ips                $(T 'IP sorgente reali visti dai decoy (eventi, ultimo avvistamento, posizionabile sulla mappa)' 'real source IPs seen by the decoys (events, last seen, map-placeable)')
   audit [--bootstrap] [--bootstrap-browser] [--skip-browser] [--skip-tests]   $(T 'audit QA isolato: test, simulazione, API, browser/screenshot, report con evidenze' 'isolated QA audit: tests, simulation, API, browser/screenshots, evidence report')
   sim load|regen|remove|status|live   $(T 'SIMULAZIONE completa (live = nuovi eventi in tempo reale) (dati sintetici etichettati; remove non tocca i dati reali). Alias: demo' 'complete SIMULATION (labelled synthetic data; remove never touches real data). Alias: demo')
@@ -123,6 +123,21 @@ case "$CMD" in
   test)
     need_docker; PORT="$(env_value AEGIS_PUBLIC_WEB_PORT)"; PORT="${PORT:-8080}"
     TAG="aegis-selftest-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+    if [ "${1:-}" = "--watch" ]; then
+      # Continuous REAL test traffic to the local web decoy (one request every N s, default 5) until Ctrl-C.
+      every="${2:-5}"; case "$every" in ''|*[!0-9]*) every=5 ;; esac; [ "$every" -ge 1 ] || every=1
+      info "$(T "Traffico di TEST reale verso il decoy web ogni ${every}s (Ctrl-C per fermare). Tieni aperta la dashboard: mappa e contatori si aggiornano da soli." "REAL test traffic to the web decoy every ${every}s (Ctrl-C to stop). Keep the dashboard open: map and counters update by themselves.")"
+      paths="/admin /wp-login.php /.env /phpmyadmin /login /api/v1/users /cgi-bin/test.sh /backup.zip"
+      n=0
+      while :; do
+        for pth in $paths; do
+          n=$((n+1))
+          code="$(curl -s -o /dev/null -m 6 -A "aegis-selftest-watch" -w '%{http_code}' "http://127.0.0.1:$PORT$pth")"
+          printf '  #%s GET %s -> %s\n' "$n" "$pth" "$code"
+          sleep "$every"
+        done
+      done
+    fi
     info "$(T "Invio una richiesta HTTP al decoy web su 127.0.0.1:$PORT (User-Agent: $TAG)" "Sending one HTTP request to the web decoy on 127.0.0.1:$PORT (User-Agent: $TAG)")"
     [ "$(curl -s -o /dev/null -m 6 -A "$TAG" -w '%{http_code}' "http://127.0.0.1:$PORT/aegis-selftest")" != 000 ] || die "$(T 'Il decoy web non risponde (./aegisctl doctor).' 'The web decoy does not answer (./aegisctl doctor).')"
     for _ in $(seq 1 15); do
