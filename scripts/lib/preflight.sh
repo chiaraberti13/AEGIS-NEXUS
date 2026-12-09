@@ -102,6 +102,54 @@ check_resources() {
   fi
 }
 
+compose_ok() { "${DOCKER[@]}" compose version >/dev/null 2>&1 || sudo -n docker compose version >/dev/null 2>&1 || docker compose version >/dev/null 2>&1; }
+
+# Compose V2 is missing from the Ubuntu archive on some releases (e.g. 26.04). Two fallbacks,
+# both needing sudo and only used after the same consent as the Docker install itself:
+#   1. the official Docker APT repository (GPG-signed), installing ONLY the compose/buildx
+#      plugins (never docker-ce, which would conflict with docker.io);
+#   2. the official release binary from GitHub, verified against its published SHA-256.
+compose_install_docker_repo() {
+  local codename="" key=/etc/apt/keyrings/docker.asc
+  codename="$( . /etc/os-release 2>/dev/null; echo "${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}")"
+  [ -n "$codename" ] || return 1
+  [ "$OS_ID" = debian ] && local distro=debian || local distro=ubuntu
+  curl -fsI "https://download.docker.com/linux/$distro/dists/$codename/Release" >/dev/null 2>&1 || { log "docker repo has no $distro/$codename"; return 1; }
+  quiet run_priv install -m 0755 -d /etc/apt/keyrings || return 1
+  quiet run_priv curl -fsSL "https://download.docker.com/linux/$distro/gpg" -o "$key" || return 1
+  quiet run_priv chmod a+r "$key" || return 1
+  printf 'deb [arch=%s signed-by=%s] https://download.docker.com/linux/%s %s stable\n' "$(dpkg --print-architecture)" "$key" "$distro" "$codename" \
+    | run_priv tee /etc/apt/sources.list.d/docker.list >/dev/null || return 1
+  quiet run_priv apt-get update || return 1
+  quiet pkg_install docker-compose-plugin || return 1
+  apt_has docker-buildx-plugin && { quiet pkg_install docker-buildx-plugin || true; }
+  return 0
+}
+
+compose_install_binary() {
+  local arch base="https://github.com/docker/compose/releases/latest/download" tmp name dest=/usr/local/lib/docker/cli-plugins
+  case "$ARCH" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) return 1 ;; esac
+  name="docker-compose-linux-$arch"
+  tmp="$(mktemp -d)" || return 1
+  if curl -fsSL "$base/$name" -o "$tmp/$name" && curl -fsSL "$base/$name.sha256" -o "$tmp/$name.sha256" \
+     && [ "$(awk '{print $1}' "$tmp/$name.sha256")" = "$(sha256sum "$tmp/$name" | awk '{print $1}')" ]; then
+    quiet run_priv install -d -m 0755 "$dest" && quiet run_priv install -m 0755 "$tmp/$name" "$dest/docker-compose" || { rm -rf "$tmp"; return 1; }
+    rm -rf "$tmp"; return 0
+  fi
+  rm -rf "$tmp"; return 1
+}
+
+ensure_compose_plugin() {
+  compose_ok && return 0
+  [ "$PKG" = apt ] || return 1
+  info "$(T 'Compose V2 non è nei repository della distribuzione: provo il repository APT ufficiale Docker (solo plugin).' 'Compose V2 is not in the distribution repositories: trying the official Docker APT repository (plugins only).')"
+  compose_install_docker_repo && compose_ok && return 0
+  info "$(T 'Provo il binario ufficiale Compose (verificato con SHA-256).' 'Trying the official Compose binary (SHA-256 verified).')"
+  compose_install_binary && compose_ok && return 0
+  hint "$(T 'Installazione automatica di Compose non riuscita: segui https://docs.docker.com/engine/install/ubuntu/ (docker-compose-plugin) e riesegui.' 'Automatic Compose installation failed: follow https://docs.docker.com/engine/install/ubuntu/ (docker-compose-plugin) and re-run.')"
+  return 1
+}
+
 docker_install_apt() {
   local pkgs=(docker.io) c
   for c in docker-compose-v2 docker-compose-plugin; do if apt_has "$c"; then pkgs+=("$c"); break; fi; done
@@ -110,9 +158,7 @@ docker_install_apt() {
   info "$(T 'Pacchetti della distribuzione:' 'Distribution packages:') ${pkgs[*]}"
   quiet run_priv apt-get update || return 1
   quiet pkg_install "${pkgs[@]}" || return 1
-  if ! "${DOCKER[@]}" compose version >/dev/null 2>&1 && ! sudo -n docker compose version >/dev/null 2>&1; then
-    hint "$(T 'Questa release non offre il plugin Compose V2 nei repository Ubuntu: aggiungi il repository APT ufficiale Docker (docker-compose-plugin) seguendo https://docs.docker.com/engine/install/ubuntu/ e riesegui.' 'This release does not ship the Compose V2 plugin in the Ubuntu repositories: add the official Docker APT repository (docker-compose-plugin) following https://docs.docker.com/engine/install/ubuntu/ and re-run.')"
-  fi
+  ensure_compose_plugin || true
 }
 
 docker_manual_help() {
@@ -159,6 +205,7 @@ ensure_docker() {
   else
     ok "$(T 'Daemon Docker raggiungibile' 'Docker daemon reachable')"
   fi
+  "${DOCKER[@]}" compose version >/dev/null 2>&1 || { [ "$PKG" = apt ] && allow_privileged_install "Installare il plugin Docker Compose V2 (richiede sudo)?" "Install the Docker Compose V2 plugin (needs sudo)?" && ensure_compose_plugin; } || true
   "${DOCKER[@]}" compose version >/dev/null 2>&1 || { DIE_CODE=22; die "$(T 'Docker Compose V2 non disponibile (comando `docker compose`).' 'Docker Compose V2 is not available (`docker compose` command).')"; }
   ok "Compose $("${DOCKER[@]}" compose version --short 2>/dev/null || true)"
   # Buildx: its absence triggers the "legacy builder is deprecated" warning.

@@ -434,3 +434,44 @@ def test_old_ubuntu_is_warned_not_blocked(box):
     osrel.write_text('ID=ubuntu\nID_LIKE=debian\nVERSION_ID="20.04"\nPRETTY_NAME="Ubuntu 20.04"\n')
     result = run_install(box, "--check", env_extra={"AEGIS_OS_RELEASE": str(osrel)})
     assert "out of support" in result.stdout + result.stderr
+
+
+def _run_bash(script):
+    import subprocess
+
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True, cwd=ROOT)
+
+
+_COMPOSE_STUBS = (
+    'AEGIS_ROOT=. ; T(){ echo "$2"; }; info(){ :; }; hint(){ echo "HINT $1"; }; log(){ :; }; '
+    '. scripts/lib/preflight.sh; PKG=apt; DOCKER=(docker); ok_flag=/nonexistent; '
+    'compose_ok(){ [ -f "$FLAG" ]; }; '
+)
+
+
+def test_compose_fallback_uses_docker_repo_first(tmp_path):
+    flag = tmp_path / "ok"
+    script = (
+        _COMPOSE_STUBS
+        + f'FLAG={flag}; compose_install_docker_repo(){{ echo REPO; touch "$FLAG"; }}; '
+        'compose_install_binary(){ echo BINARY; }; ensure_compose_plugin; echo rc=$?'
+    )
+    out = _run_bash(script).stdout
+    assert "REPO" in out and "BINARY" not in out and "rc=0" in out
+
+
+def test_compose_fallback_then_binary_then_manual_hint(tmp_path):
+    flag = tmp_path / "ok"
+    script = (
+        _COMPOSE_STUBS
+        + f'FLAG={flag}; compose_install_docker_repo(){{ return 1; }}; '
+        'compose_install_binary(){ echo BINARY; touch "$FLAG"; }; ensure_compose_plugin; echo rc=$?'
+    )
+    assert "BINARY" in _run_bash(script).stdout and "rc=0" in _run_bash(script).stdout
+    script = (
+        _COMPOSE_STUBS
+        + f'FLAG={tmp_path}/never; compose_install_docker_repo(){{ return 1; }}; '
+        'compose_install_binary(){ return 1; }; ensure_compose_plugin; echo rc=$?'
+    )
+    out = _run_bash(script).stdout
+    assert "HINT" in out and "docker-compose-plugin" in out and "rc=1" in out
