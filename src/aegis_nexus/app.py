@@ -49,6 +49,7 @@ from .quarantine import QuarantineError, QuarantineStore
 from .security import SlidingWindowLimiter, verify_signed_payload
 from .sensor_sequence import SensorSequenceError, validate_heartbeat_sequence
 from .api_data import make_data_blueprint
+from .api_lab import make_lab_blueprint
 from .api_simulation import make_simulation_blueprint
 from .data_admin import ingest_paused
 from .store import Store
@@ -240,6 +241,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         OPERATOR_RATE_LIMIT=int(os.getenv("AEGIS_OPERATOR_RATE_LIMIT_PER_MINUTE", "1200")),
         GEOIP_CITY_DB=os.getenv("AEGIS_GEOIP_CITY_DB", ""),
         LAB_GEO=os.getenv("AEGIS_LAB_GEO", ""),
+        LAB_TEST_URL=os.getenv("AEGIS_LAB_TEST_URL", ""),
         GEOIP_ASN_DB=os.getenv("AEGIS_GEOIP_ASN_DB", ""),
         THREAT_CONTEXT_FILE=os.getenv("AEGIS_THREAT_CONTEXT_FILE", ""),
         THREAT_CONTEXT_MAX_BYTES=int(os.getenv("AEGIS_THREAT_CONTEXT_MAX_BYTES", str(20 * 1024 * 1024))),
@@ -983,6 +985,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             store=store, quarantine_store=quarantine_store, pcap_store=pcap_store, record_audit=record_audit
         )
     )
+    app.register_blueprint(make_lab_blueprint(record_audit=record_audit))
     app.register_blueprint(
         make_simulation_blueprint(
             store=store, detection_engine=detection_engine, alert_store=alert_store, record_audit=record_audit

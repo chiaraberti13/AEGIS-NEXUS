@@ -156,7 +156,7 @@ case "$CMD" in
     need_docker
     sub="${1:-load}"; [ "$CMD" = demo ] || shift || true
     [ "$CMD" = demo ] && sub=load
-    state="normal"; [ "${1:-}" = "--state" ] && state="${2:-normal}"
+    state="normal"; [ "$CMD" = demo ] && state="incident"; [ "${1:-}" = "--state" ] && state="${2:-normal}"
     case "$sub" in
       load|regen)
         info "$(T "Carico la SIMULAZIONE completa (stato: $state; IP RFC 5737, dati sintetici, sostituisce la simulazione precedente)." "Loading the complete SIMULATION (state: $state; RFC 5737 IPs, synthetic data, replaces any previous simulation).")"

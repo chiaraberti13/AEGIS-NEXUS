@@ -109,6 +109,11 @@
         <span id="ctl-sim" class="ctl-sim" hidden></span>
         <span id="ctl-msg" class="ctl-msg" role="status" aria-live="polite"></span>
       </div>
+      <section id="empty-guide" class="panel empty-guide" hidden>
+        <h3 data-i18n="empty.title"></h3>
+        <p class="panel-note" data-i18n="empty.body"></p>
+        <button class="compact" type="button" data-goto="lab" data-i18n="empty.action"></button>
+      </section>
       <section class="kpis">
         <article><span data-i18n="kpi.events"></span><strong id="kpi-events">0</strong><small id="kpi-events-sim" class="kpi-sub" hidden></small></article>
         <article><span data-i18n="kpi.ips"></span><strong id="kpi-ips">0</strong></article>
@@ -684,6 +689,18 @@
         <div class="panel-head"><div><span class="eyebrow" data-i18n="lab.eyebrow"></span><h2 data-i18n="lab.title"></h2></div></div>
         <p class="panel-note" data-i18n="lab.note"></p>
       </article>
+      <article class="panel">
+        <div class="panel-head"><h3 data-i18n="lab.test.title"></h3></div>
+        <p class="panel-note" data-i18n="lab.test.note"></p>
+        <div class="data-actions">
+          <button id="lab-test-once" class="compact" type="button" data-i18n="lab.test.once"></button>
+          <label class="data-check"><input id="lab-test-repeat" type="checkbox"> <span data-i18n="lab.test.repeat"></span></label>
+          <select id="lab-test-every" data-i18n-aria="lab.test.every">
+            <option value="2">2 s</option><option value="5" selected>5 s</option><option value="10">10 s</option><option value="30">30 s</option>
+          </select>
+        </div>
+        <p id="lab-test-msg" class="data-message" role="status" aria-live="polite"></p>
+      </article>
       <article class="panel lab-sim">
         <div class="panel-head"><h3 id="sim-title" data-i18n="sim.title"></h3></div>
         
@@ -708,6 +725,22 @@
         </div>
       
         <p class="panel-note"><span data-i18n="lab.resetHint"></span> <button class="compact" type="button" data-goto="data" data-i18n="lab.resetLink"></button></p>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h3 data-i18n="lab.demo.title"></h3></div>
+        <p class="panel-note" data-i18n="lab.demo.note"></p>
+        <div class="data-actions"><button id="lab-demo" class="compact" type="button" data-i18n="lab.demo.button"></button></div>
+        <p id="lab-demo-msg" class="data-message" role="status" aria-live="polite"></p>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h3 data-i18n="lab.src.title"></h3><button id="lab-sources-refresh" class="compact" type="button" data-i18n="lab.src.refresh"></button></div>
+        <p class="panel-note" data-i18n="lab.src.note"></p>
+        <p id="lab-sources-empty" class="panel-note" data-i18n="lab.src.empty"></p>
+        <table id="lab-sources-table" class="data-table" hidden>
+          <caption class="visually-hidden" data-i18n="lab.src.title"></caption>
+          <thead><tr><th scope="col" data-i18n="lab.src.ip"></th><th scope="col" data-i18n="lab.src.events"></th><th scope="col" data-i18n="lab.src.last"></th><th scope="col" data-i18n="lab.src.services"></th><th scope="col" data-i18n="lab.src.map"></th></tr></thead>
+          <tbody id="lab-sources-body"></tbody>
+        </table>
       </article>
     </section>
     <section class="workspace" data-view="data">

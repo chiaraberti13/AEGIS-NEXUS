@@ -19,6 +19,7 @@ import {
 } from "./alerts.js";
 import { loadAudit, renderAuditList } from "./audit.js";
 import { initData, loadData, setDataChanged } from "./data.js";
+import { initLab, loadLab } from "./lab.js";
 
 // The network layer lives in core.js; wire its 401 handling back to the
 // operator-gate UI that stays here (function declarations are hoisted).
@@ -140,6 +141,7 @@ setCaseSeeder((payload) => {
     renderEventPagination();
     rerenderMapText();
     if (document.querySelector('[data-view="data"].active')) loadData();
+    if (document.querySelector('[data-view="lab"].active')) loadLab();
     if (state.relationGraph) {
       populateGraphKindFilter(state.relationGraph.nodes || []);
       renderRelations(state.relationGraph);
@@ -1770,6 +1772,7 @@ setCaseSeeder((payload) => {
   function renderDashboard(dashboard) {
     state.dashboard = dashboard;
     $("kpi-events").textContent = String(dashboard.totals.events);
+    $("empty-guide").hidden = Number(dashboard.totals.events) > 0;
     $("kpi-ips").textContent = String(dashboard.totals.unique_source_ip);
     $("kpi-sessions").textContent = String(dashboard.totals.sessions);
     $("kpi-critical").textContent = String(dashboard.totals.critical);
@@ -1822,7 +1825,7 @@ setCaseSeeder((payload) => {
       if (button.dataset.viewTarget === "audit") loadAudit();
       if (button.dataset.viewTarget === "health") loadHealth();
       if (button.dataset.viewTarget === "data") loadData();
-      if (button.dataset.viewTarget === "lab") simStatus();
+      if (button.dataset.viewTarget === "lab") { simStatus(); loadLab(); }
     });
   });
 
@@ -2096,6 +2099,7 @@ setCaseSeeder((payload) => {
     i18n();
     initMap();
     initData();
+    initLab();
     updateFilterCount();
     resetCaseEditor([]);
     try {

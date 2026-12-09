@@ -529,3 +529,9 @@ td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;o
 .ctl-strip .ctl-msg{flex:1 1 auto;font-size:12px}
 .ctl-msg:empty{display:none}
 .ctl-scope select,.lab-sim select{background:#0f1a24;color:#dbe6ee;border:1px solid #31475a}
+.data-table{width:100%;border-collapse:collapse;font-size:13px}
+.data-table th,.data-table td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.data-table th{color:var(--muted);font-weight:600;font-size:12px}
+.empty-guide{margin:0 0 12px}
+.empty-guide h3{margin:0 0 6px}
+#lab-test-every{background:#0f1a24;color:#dbe6ee;border:1px solid #31475a;border-radius:7px;padding:6px 8px}

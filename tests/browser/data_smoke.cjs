@@ -37,6 +37,17 @@ const baseURL = process.argv[2];
     await page.locator("#sim-load").click();
     await page.waitForFunction(() => /\d/.test(document.getElementById("sim-status").textContent), null, { timeout: 15000 });
     await page.locator("#sim-remove").click();
+    // Local real test: no decoy is configured in the test app, so the UI must show a readable cause (no crash).
+    await page.locator("#lab-test-once").click();
+    await page.waitForFunction(() => /non configurato|not configured/.test(document.getElementById("lab-test-msg").textContent), null, { timeout: 15000 });
+    // The source-IP table lists the real events seeded by the test (RFC 5737 addresses).
+    await page.locator("#lab-sources-refresh").click();
+    await page.waitForFunction(() => document.querySelectorAll("#lab-sources-body tr").length >= 1, null, { timeout: 15000 });
+    // One-click demo: loads the incident scenario and lands on the dashboard with real + simulated data.
+    await page.locator("#lab-demo").click();
+    await page.waitForFunction(() => document.getElementById("data-scope").value === "all", null, { timeout: 15000 });
+    await page.locator('[data-view="dashboard"].active').waitFor();
+    await page.request.delete(baseURL + "/api/v1/simulation", { headers: { "X-Aegis-Operator-Key": "operator-test-key" } });
     await page.locator('[data-view-target="dashboard"]').click();
     await page.locator('[data-view-target="data"]').click();
     await page.locator('[data-view="data"].active').waitFor();
