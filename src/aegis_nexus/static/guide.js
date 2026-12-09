@@ -13,8 +13,9 @@ async function ensureCatalog() {
   if (catalog) return catalog;
   try {
     const response = await fetch("/static/commands.json", {cache: "no-cache"});
-    catalog = response.ok ? await response.json() : [];
-  } catch { catalog = []; }
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    catalog = await response.json();
+  } catch { catalog = null; return []; }
   return catalog;
 }
 

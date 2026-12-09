@@ -717,10 +717,11 @@
             <option value="incident" data-i18n="sim.state.incident"></option>
           </select>
         </label>
-        <label class="sim-live">
-          <input id="sim-live" type="checkbox">
-          <span data-i18n="sim.live"></span>
-        </label>
+        <p class="panel-note" data-i18n="sim.live"></p>
+        <div class="sim-actions">
+          <button id="sim-live-start" class="compact" type="button" data-i18n="sim.live.start"></button>
+          <button id="sim-live-stop" class="compact" type="button" data-i18n="sim.live.stop" disabled></button>
+        </div>
         <div class="sim-actions">
           <button id="sim-load" class="compact" type="button" data-i18n="sim.load"></button>
           <button id="sim-remove" class="compact" type="button" data-i18n="sim.remove"></button>
@@ -731,7 +732,7 @@
       <article class="panel">
         <div class="panel-head"><h3 data-i18n="lab.demo.title"></h3></div>
         <p class="panel-note" data-i18n="lab.demo.note"></p>
-        <div class="data-actions"><button id="lab-demo" class="compact" type="button" data-i18n="lab.demo.button"></button></div>
+        <div class="data-actions"><button id="lab-demo" class="compact" type="button" data-i18n="lab.demo.button"></button><button id="lab-demo-stop" class="compact" type="button" data-i18n="lab.demo.stop"></button></div>
         <p id="lab-demo-msg" class="data-message" role="status" aria-live="polite"></p>
       </article>
       <article class="panel">

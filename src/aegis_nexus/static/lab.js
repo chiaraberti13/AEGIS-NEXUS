@@ -97,6 +97,12 @@ export function initLab() {
     if ($("lab-test-repeat").checked) $("lab-test-repeat").dispatchEvent(new Event("change"));
   });
   $("lab-sources-refresh").addEventListener("click", loadSources);
+  $("lab-demo-stop").addEventListener("click", async () => {
+    try {
+      await requestJSON("/api/v1/simulation", "DELETE");
+      message("lab-demo-msg", t("lab.demo.stopped"), "ok");
+    } catch (error) { message("lab-demo-msg", errorText(error), "error"); }
+  });
   $("lab-demo").addEventListener("click", async () => {
     try {
       await requestJSON("/api/v1/simulation", "POST", {state: "incident"});

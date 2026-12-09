@@ -40,3 +40,19 @@ def test_every_aegisctl_subcommand_and_installer_option_is_documented():
 def test_generated_docs_are_in_sync():
     result = subprocess.run([sys.executable, str(ROOT / "scripts/gen_commands_doc.py"), "--check"], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
+
+
+def test_package_data_ships_every_static_extension():
+    """The Docker image installs the package (not the checkout): every static file type must be packaged."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    patterns = tomllib.loads((root / "pyproject.toml").read_text())["tool"]["setuptools"]["package-data"]["aegis_nexus"]
+    pkg = root / "src" / "aegis_nexus"
+    missing = [
+        str(f.relative_to(pkg))
+        for f in (pkg / "static").rglob("*")
+        if f.is_file() and not any(f.relative_to(pkg).match(p) for p in patterns)
+    ]
+    assert not missing, f"static files not packaged: {missing}"

@@ -402,7 +402,14 @@ function renderStates(views) {
     if (!geo.events_considered) overlay.append(text(t("map.empty.none")));
     else if (!geoReady) {
       overlay.append(text(t("map.empty.nogeo").replace("{n}", fmtInt(unmapped))), text(t("map.empty.nogeoHow"), "map-overlay-how"));
-    } else overlay.append(text(t("map.empty.private").replace("{n}", fmtInt(unmapped))));
+    } else {
+      const go = document.createElement("button");
+      go.type = "button";
+      go.className = "compact";
+      go.textContent = t("nav.settings");
+      go.addEventListener("click", () => document.querySelector('.nav-item[data-view-target="settings"]')?.click());
+      overlay.append(text(t("map.empty.private").replace("{n}", fmtInt(unmapped))), text(t("map.empty.privateHow"), "map-overlay-how"), go);
+    }
   } else if (loadState === "error") {
     overlay.append(text(t("map.staleError")));
   } else {

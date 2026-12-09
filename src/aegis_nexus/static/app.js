@@ -2013,17 +2013,22 @@ setCaseSeeder((payload) => {
   $("sim-remove").addEventListener("click", () => simAct("DELETE"));
   // Real-time simulation: a few fresh synthetic events every 5 s while enabled (browser-driven).
   let simLiveTimer = null;
-  $("sim-live").addEventListener("change", (event) => {
-    clearInterval(simLiveTimer);
-    simLiveTimer = null;
-    if (!event.target.checked) return;
+  const setLive = (on) => {
+    $("sim-live-start").disabled = on;
+    $("sim-live-stop").disabled = !on;
+    if (!on) { clearInterval(simLiveTimer); simLiveTimer = null; }
+  };
+  $("sim-live-stop").addEventListener("click", () => setLive(false));
+  $("sim-live-start").addEventListener("click", () => {
+    setLive(false);
+    setLive(true);
     if (dataScope() === "real") { $("data-scope").value = "all"; updateSimBanner(); }
     const step = async () => {
       try {
         const res = await requestJSON("/api/v1/simulation/tick", "POST", {count: 8});
-        if (res && res.capped) { event.target.checked = false; clearInterval(simLiveTimer); }
+        if (res && res.capped) setLive(false);
         refresh();
-      } catch { event.target.checked = false; clearInterval(simLiveTimer); $("sim-status").textContent = t("sim.error"); }
+      } catch { setLive(false); $("sim-status").textContent = t("sim.error"); }
     };
     step();
     simLiveTimer = setInterval(step, 5000);
