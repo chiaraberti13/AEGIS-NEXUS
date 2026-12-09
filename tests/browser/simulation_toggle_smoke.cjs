@@ -24,14 +24,14 @@ function fail(msg) {
       if (req.url().includes("/api/v1/dashboard")) dashUrls.push(req.url());
     });
     // An explicit stored choice ("off") is always respected.
-    await page.addInitScript(() => localStorage.setItem("aegis-include-sim", "false"));
+    await page.addInitScript(() => localStorage.setItem("aegis-data-scope", "real"));
     await page.goto(baseURL, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('section[data-view="dashboard"].active', { timeout: 20000 });
     await page.waitForFunction(() => document.getElementById("kpi-events") !== null);
 
-    const toggle = await page.$("#include-simulation");
-    if (!toggle) fail("include-simulation toggle not found in the topbar");
-    if (await toggle.isChecked()) fail("toggle should default to off");
+    const toggle = await page.$("#data-scope");
+    if (!toggle) fail("data-scope selector not found in the control strip");
+    if ((await toggle.inputValue()) !== "real") fail("scope should default to real only");
 
     // Default: simulation-only data is hidden, so the events KPI is 0.
     await page.waitForFunction(() => document.getElementById("kpi-events").textContent.trim() === "0",
@@ -40,7 +40,7 @@ function fail(msg) {
     if (before !== "0") fail(`events KPI should be 0 with simulation excluded, got ${before}`);
 
     // Turn the toggle on; the dashboard should now count the simulation events.
-    await toggle.check();
+    await toggle.selectOption("all");
     await page.waitForFunction(
       () => Number(document.getElementById("kpi-events").textContent.trim()) > 0,
       null, { timeout: 10000 },
@@ -55,7 +55,7 @@ function fail(msg) {
     // First visit (no stored choice) with a loaded simulation and no real telemetry: shown by default.
     const fresh = await browser.newPage({ viewport: { width: 1280, height: 1024 } });
     await fresh.goto(baseURL, { waitUntil: "domcontentloaded" });
-    await fresh.waitForFunction(() => document.getElementById("include-simulation")?.checked === true, null, { timeout: 10000 })
+    await fresh.waitForFunction(() => document.getElementById("data-scope")?.value === "all", null, { timeout: 10000 })
       .catch(() => fail("toggle should auto-enable on first visit when only simulation data exists"));
 
     console.log(`SIM TOGGLE OK: events KPI ${before} -> ${after} when simulation data is included`);

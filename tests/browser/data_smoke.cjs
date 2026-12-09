@@ -23,7 +23,21 @@ const baseURL = process.argv[2];
     assert.equal(await page.locator("#ctl-pause").isDisabled(), true);
     await page.locator("#ctl-start").click();
     await page.waitForFunction(() => /attiva|active/i.test(document.getElementById("ctl-state").textContent));
-    assert.equal(await page.locator("#ctl-remove").isVisible(), true);
+    // Filters are collapsed by default and open from one button; the scope selector replaces the old toggle.
+    assert.equal(await page.locator("#filterbar").isHidden(), true);
+    await page.locator("#filters-toggle").click();
+    assert.equal(await page.locator("#filterbar").isVisible(), true);
+    await page.locator("#filters-toggle").click();
+    assert.equal(await page.locator("#data-scope").inputValue(), "real");
+    assert.equal(await page.locator(".nav-group").count(), 3);
+    // Simulation now lives in the Test e demo page (not in the top bar).
+    assert.equal(await page.locator("#sim-manage").count(), 0);
+    await page.locator('[data-view-target="lab"]').click();
+    await page.locator('[data-view="lab"].active').waitFor();
+    await page.locator("#sim-load").click();
+    await page.waitForFunction(() => /\d/.test(document.getElementById("sim-status").textContent), null, { timeout: 15000 });
+    await page.locator("#sim-remove").click();
+    await page.locator('[data-view-target="dashboard"]').click();
     await page.locator('[data-view-target="data"]').click();
     await page.locator('[data-view="data"].active').waitFor();
     await page.locator("#data-db .fact").first().waitFor();
@@ -50,14 +64,6 @@ const baseURL = process.argv[2];
     assert.equal(await page.locator("#data-import-run").isDisabled(), false);
     await page.locator("#data-import-run").click();
     await page.waitForFunction(() => document.querySelector("#data-db .fact strong")?.textContent !== "0");
-    await page.locator('[data-view-target="dashboard"]').click();
-    await page.request.post(baseURL + "/api/v1/simulation", { headers: { "X-Aegis-Operator-Key": "operator-test-key" }, data: { state: "normal" } });
-    page.once("dialog", (d) => d.accept());
-    await page.locator("#ctl-remove").click();
-
-    // Remove simulation also zeroes every counter (full reset).
-    await page.locator('[data-view-target="data"]').click();
-    await page.waitForFunction(() => document.querySelector("#data-db .fact strong")?.textContent === "0", null, { timeout: 15000 });
     assert.deepEqual(jsErrors, []);
     console.log("DATA SMOKE OK");
   } catch (error) {

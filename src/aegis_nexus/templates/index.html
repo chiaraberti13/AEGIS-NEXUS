@@ -34,15 +34,19 @@
       <div><strong>AEGIS-NEXUS</strong><small data-i18n="brand.subtitle"></small></div>
     </div>
     <nav data-i18n-aria="nav.label">
+      <p class="nav-group" data-i18n="nav.group.monitor"></p>
       <button class="nav-item active" aria-current="page" data-view-target="dashboard" data-i18n="nav.dashboard"></button>
       <button class="nav-item" data-view-target="alerts" data-i18n="nav.alerts"></button>
-      <button class="nav-item" data-view-target="iocs" data-i18n="nav.iocs"></button>
-      <button class="nav-item" data-view-target="investigate" data-i18n="nav.investigate"></button>
       <button class="nav-item" data-view-target="cases" data-i18n="nav.cases"></button>
+      <button class="nav-item" data-view-target="investigate" data-i18n="nav.investigate"></button>
       <button class="nav-item" data-view-target="relations" data-i18n="nav.relations"></button>
-      <button class="nav-item" data-view-target="audit" data-i18n="nav.audit"></button>
-      <button class="nav-item" data-view-target="health" data-i18n="nav.health"></button>
+      <button class="nav-item" data-view-target="iocs" data-i18n="nav.iocs"></button>
+      <p class="nav-group" data-i18n="nav.group.lab"></p>
+      <button class="nav-item" data-view-target="lab" data-i18n="nav.lab"></button>
+      <p class="nav-group" data-i18n="nav.group.system"></p>
       <button class="nav-item" data-view-target="data" data-i18n="nav.data"></button>
+      <button class="nav-item" data-view-target="health" data-i18n="nav.health"></button>
+      <button class="nav-item" data-view-target="audit" data-i18n="nav.audit"></button>
     </nav>
     <div class="sidebar-note"><span id="collector-status-dot" class="status-dot"></span><span id="collector-status" data-i18n="status.collectorUnknown"></span></div>
     <div id="sensor-telemetry-status" class="sidebar-substatus"></div>
@@ -67,18 +71,13 @@
           <option value="168">7d</option>
           <option value="720">30d</option>
         </select>
-        <label class="sim-toggle" data-i18n-title="sim.toggleHint">
-          <input id="include-simulation" type="checkbox" data-i18n-aria="sim.toggle">
-          <span data-i18n="sim.toggle"></span>
-        </label>
-        <button id="sim-manage" class="compact" type="button" data-i18n="sim.manage" data-i18n-aria="sim.manageHint" data-i18n-title="sim.manageHint"></button>
         <button id="lang-toggle" class="compact" data-lang-toggle type="button">EN</button>
         <span id="operator-identity" class="operator-identity" hidden></span>
         <button id="operator-lock" class="compact" type="button" data-i18n-title="auth.lock" data-i18n-aria="auth.lock">⌁</button>
       </div>
     </header>
 
-    <section class="filterbar" data-i18n-aria="filters.global">
+    <section id="filterbar" class="filterbar" data-i18n-aria="filters.global" hidden>
       <select id="filter-country" data-filter="country" data-i18n-aria="filters.label.country"></select>
       <select id="filter-asn" data-filter="asn" data-i18n-aria="filters.label.asn"></select>
       <select id="filter-destination_port" data-filter="destination_port" data-i18n-aria="filters.label.destination_port"></select>
@@ -88,18 +87,26 @@
       <select id="filter-severity" data-filter="severity" data-i18n-aria="filters.label.severity"></select>
       <select id="filter-event-type" data-filter="event_type" data-i18n-aria="filters.label.event_type"></select>
       <button id="reset-filters" class="compact" type="button" data-i18n="filters.reset"></button>
-      <span id="active-filter-count" class="badge">0</span>
     </section>
     <p id="console-refresh-status" class="panel-note" role="status"></p>
     <p id="analytics-warning" class="analytics-warning" hidden></p>
 
     <section class="workspace active" data-view="dashboard">
-      <div id="sim-banner" class="sim-banner" role="group" data-i18n-aria="ctl.label">
+      <div id="sim-banner" class="sim-banner ctl-strip" role="group" data-i18n-aria="ctl.label">
         <span id="ctl-state" class="status-pill" role="status">—</span>
-        <span id="ctl-sim" class="ctl-sim" hidden></span>
-        <button id="ctl-start" class="compact" type="button" data-i18n="ctl.start"></button>
         <button id="ctl-pause" class="compact warn" type="button" data-i18n="ctl.pause"></button>
-        <button id="ctl-remove" class="compact" type="button" data-i18n="ctl.remove"></button>
+        <button id="ctl-start" class="compact" type="button" data-i18n="ctl.start"></button>
+        <label class="ctl-scope"><span data-i18n="scope.label"></span>
+          <select id="data-scope" data-i18n-aria="scope.label">
+            <option value="real" data-i18n="scope.real" selected></option>
+            <option value="all" data-i18n="scope.all"></option>
+            <option value="sim" data-i18n="scope.sim"></option>
+          </select>
+        </label>
+        <button id="filters-toggle" class="compact" type="button" aria-expanded="false" aria-controls="filterbar">
+          <span data-i18n="filters.toggle"></span> <span id="active-filter-count" class="badge">0</span>
+        </button>
+        <span id="ctl-sim" class="ctl-sim" hidden></span>
         <span id="ctl-msg" class="ctl-msg" role="status" aria-live="polite"></span>
       </div>
       <section class="kpis">
@@ -672,6 +679,37 @@
       </section>
     </section>
 
+    <section class="workspace" data-view="lab">
+      <article class="panel">
+        <div class="panel-head"><div><span class="eyebrow" data-i18n="lab.eyebrow"></span><h2 data-i18n="lab.title"></h2></div></div>
+        <p class="panel-note" data-i18n="lab.note"></p>
+      </article>
+      <article class="panel lab-sim">
+        <div class="panel-head"><h3 id="sim-title" data-i18n="sim.title"></h3></div>
+        
+        <p data-i18n="sim.intro"></p>
+        <p id="sim-status" role="status" aria-live="polite"></p>
+        <label>
+          <span data-i18n="sim.state"></span>
+          <select id="sim-state">
+            <option value="quiet" data-i18n="sim.state.quiet"></option>
+            <option value="normal" data-i18n="sim.state.normal" selected></option>
+            <option value="busy" data-i18n="sim.state.busy"></option>
+            <option value="incident" data-i18n="sim.state.incident"></option>
+          </select>
+        </label>
+        <label class="sim-live">
+          <input id="sim-live" type="checkbox">
+          <span data-i18n="sim.live"></span>
+        </label>
+        <div class="sim-actions">
+          <button id="sim-load" class="compact" type="button" data-i18n="sim.load"></button>
+          <button id="sim-remove" class="compact" type="button" data-i18n="sim.remove"></button>
+        </div>
+      
+        <p class="panel-note"><span data-i18n="lab.resetHint"></span> <button class="compact" type="button" data-goto="data" data-i18n="lab.resetLink"></button></p>
+      </article>
+    </section>
     <section class="workspace" data-view="data">
       <section class="grid data-grid">
         <article class="panel data-wide">
@@ -713,30 +751,5 @@
 <script src="/static/i18n.js"></script>
 <script type="module" src="/static/app.js"></script>
 
-    <dialog id="sim-dialog" class="sim-dialog" aria-labelledby="sim-title">
-      <form method="dialog">
-        <h2 id="sim-title" data-i18n="sim.title"></h2>
-        <p data-i18n="sim.intro"></p>
-        <p id="sim-status" role="status" aria-live="polite"></p>
-        <label>
-          <span data-i18n="sim.state"></span>
-          <select id="sim-state">
-            <option value="quiet" data-i18n="sim.state.quiet"></option>
-            <option value="normal" data-i18n="sim.state.normal" selected></option>
-            <option value="busy" data-i18n="sim.state.busy"></option>
-            <option value="incident" data-i18n="sim.state.incident"></option>
-          </select>
-        </label>
-        <label class="sim-live">
-          <input id="sim-live" type="checkbox">
-          <span data-i18n="sim.live"></span>
-        </label>
-        <div class="sim-actions">
-          <button id="sim-load" type="button" data-i18n="sim.load"></button>
-          <button id="sim-remove" type="button" data-i18n="sim.remove"></button>
-          <button value="close" data-i18n="sim.close"></button>
-        </div>
-      </form>
-    </dialog>
 </body>
 </html>

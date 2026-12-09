@@ -49,6 +49,9 @@ export const $ = (id) => document.getElementById(id);
 export const t = (key) => (window.AEGIS_I18N[state.lang] || {})[key] || key;
 export const pretty = (value) => JSON.stringify(value ?? {}, null, 2);
 
+// Which data the console shows: "real" (default), "all" (real + simulated) or "sim" (simulated only).
+export const dataScope = () => $("data-scope")?.value || "real";
+
 export function apiHeaders(extra = {}) {
   const headers = {Accept: "application/json", ...extra};
   if (state.operatorKey) headers["X-Aegis-Operator-Key"] = state.operatorKey;
@@ -64,9 +67,10 @@ export function setUnauthorizedHandler(fn) {
 
 // The "Simulation data" toggle scopes EVERY GET: views must never mix scopes.
 export function scopedUrl(url) {
-  if (!$("include-simulation")?.checked || !url.startsWith("/api/v1/") || url.startsWith("/api/v1/simulation")) return url;
-  if (/[?&]include_simulation=/.test(url)) return url;
-  return url + (url.includes("?") ? "&" : "?") + "include_simulation=true";
+  const scope = dataScope();
+  if (scope === "real" || !url.startsWith("/api/v1/") || url.startsWith("/api/v1/simulation")) return url;
+  if (/[?&](include_simulation|data_mode)=/.test(url)) return url;
+  return url + (url.includes("?") ? "&" : "?") + (scope === "sim" ? "data_mode=simulation" : "include_simulation=true");
 }
 
 export async function getJSON(url, {signal} = {}) {
@@ -117,7 +121,9 @@ export function currentParams() {
   });
   // Opt-in: include synthetic/demo (data_mode=simulation) events in analytics.
   // Every read endpoint honours it (scopedUrl also applies it centrally).
-  if ($("include-simulation")?.checked) params.set("include_simulation", "true");
+  const scope = dataScope();
+  if (scope === "all") params.set("include_simulation", "true");
+  else if (scope === "sim") params.set("data_mode", "simulation");
   return params;
 }
 

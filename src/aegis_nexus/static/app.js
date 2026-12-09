@@ -5,7 +5,7 @@
 // live bindings and holds the view logic. Per-view modules are not split out
 // yet (they call back into these helpers — see core.js / ADR 0003).
 import {
-  state, $, t, pretty, apiHeaders,
+  state, $, t, pretty, apiHeaders, dataScope,
   getJSON, safeGet, requestJSON, currentParams, feedParams, updateFilterCount,
   formatDate, fact,
   setUnauthorizedHandler,
@@ -97,6 +97,7 @@ setCaseSeeder((payload) => {
   function hideOperatorGate() {
     const wasOpen = !$("operator-gate").hidden;
     $("operator-gate").hidden = true;
+    window.dispatchEvent(new Event("aegis:unlocked"));
     $("console-shell").inert = false;
     $("operator-error").hidden = true;
     const key = $("operator-key");
@@ -246,6 +247,10 @@ setCaseSeeder((payload) => {
     state.threatContextStatus = data;
     renderThreatContextStatus();
   }
+
+  document.querySelectorAll("[data-goto]").forEach((link) => {
+    link.addEventListener("click", () => document.querySelector('.nav-item[data-view-target="' + link.dataset.goto + '"]')?.click());
+  });
 
   function showView(name) {
     document.querySelectorAll("[data-view]").forEach((node) => {
@@ -1817,6 +1822,7 @@ setCaseSeeder((payload) => {
       if (button.dataset.viewTarget === "audit") loadAudit();
       if (button.dataset.viewTarget === "health") loadHealth();
       if (button.dataset.viewTarget === "data") loadData();
+      if (button.dataset.viewTarget === "lab") simStatus();
     });
   });
 
@@ -1905,47 +1911,53 @@ setCaseSeeder((payload) => {
     if (document.querySelector('[data-view="iocs"]')?.classList.contains("active")) loadIocs();
   });
 
-  // "Include simulation data" toggle (AN-06): restore the per-viewer choice and
-  // refresh the dashboard when it changes. Synthetic demo events carry
-  // derived.data_mode=simulation and are excluded from analytics by default.
+  // Data scope selector (real / real + simulated / simulated only): restore the per-viewer choice.
+  // Simulation rows carry derived.data_mode=simulation and are excluded from analytics by default.
   try {
-    const stored = localStorage.getItem("aegis-include-sim");
-    $("include-simulation").checked = stored === "true";
-    if (stored === null) {
+    const stored = localStorage.getItem("aegis-data-scope");
+    const legacy = localStorage.getItem("aegis-include-sim");
+    const initial = stored || (legacy === "true" ? "all" : legacy === "false" ? "real" : null);
+    if (initial) $("data-scope").value = initial;
+    else {
       // First visit: if a simulation is loaded and no real telemetry exists yet, show it (still clearly
-      // labelled and toggleable). Never overrides an explicit choice.
+      // labelled). Never overrides an explicit choice.
       getJSON("/api/v1/simulation").then((st) => {
-        if (st && st.loaded && st.real_events === 0) { $("include-simulation").checked = true; refresh(); }
+        if (st && st.loaded && st.real_events === 0) { $("data-scope").value = "all"; updateSimBanner(); refresh(); }
       }).catch(() => {});
     }
   } catch { /* storage unavailable */ }
-  $("include-simulation").addEventListener("change", (event) => {
-    try { localStorage.setItem("aegis-include-sim", String(event.target.checked)); } catch { /* ignore */ }
+  $("data-scope").addEventListener("change", (event) => {
+    try { localStorage.setItem("aegis-data-scope", event.target.value); } catch { /* ignore */ }
+    updateSimBanner();
     refresh();
+  });
+  // The global filters are collapsed by default; the badge on the button shows how many are active.
+  $("filters-toggle").addEventListener("click", () => {
+    const bar = $("filterbar");
+    bar.hidden = !bar.hidden;
+    $("filters-toggle").setAttribute("aria-expanded", String(!bar.hidden));
   });
 
   // Dashboard control bar: ingestion status + one consistent set of buttons (Start / Pause / Remove simulation).
   // Pause/Start act on sensor ingestion AND on the synthetic stream, so the same button names always apply.
   const ctlMsg = (text, bad) => { const n = $("ctl-msg"); n.textContent = text || ""; n.className = "ctl-msg" + (bad ? " is-error" : ""); };
   let ctlBusy = false;
-  let loaded = false;
   const updateSimBanner = async () => {
     try {
       const [data, sim] = await Promise.all([getJSON("/api/v1/data/status"), getJSON("/api/v1/simulation")]);
       if (!data) throw new Error("status");
       const paused = Boolean(data.ingest && data.ingest.paused);
-      loaded = Boolean(sim && sim.loaded);
+      const loaded = Boolean(sim && sim.loaded);
       const pill = $("ctl-state");
       pill.className = "status-pill state-" + (paused ? "degraded" : "ok");
       pill.textContent = t(paused ? "ctl.paused" : "ctl.running");
       $("ctl-start").disabled = ctlBusy || !paused;
       $("ctl-pause").disabled = ctlBusy || paused;
-      $("ctl-remove").disabled = ctlBusy;
       const info = $("ctl-sim");
       info.hidden = !loaded;
       if (loaded) info.textContent = t("ctl.simInfo").replace("{n}", sim.events);
       const sub = $("kpi-events-sim");
-      const showSub = loaded && $("include-simulation").checked;
+      const showSub = loaded && dataScope() !== "real";
       sub.hidden = !showSub;
       if (showSub) sub.textContent = t("sim.kpiSim").replace("{n}", sim.events);
     } catch { $("ctl-state").textContent = t("ctl.unavailable"); }
@@ -1965,21 +1977,11 @@ setCaseSeeder((payload) => {
   };
   $("ctl-start").addEventListener("click", () => ctlAct(() => setIngest(false), "ctl.running"));
   $("ctl-pause").addEventListener("click", () => ctlAct(() => setIngest(true), "ctl.paused"));
-  // Reset all = remove the simulation (if any) AND zero every counter/dataset (full reset, with an automatic safety backup).
-  $("ctl-remove").addEventListener("click", () => {
-    if (!window.confirm(t("ctl.removeConfirm"))) return;
-    ctlAct(async () => {
-      if (loaded) await requestJSON("/api/v1/simulation", "DELETE");
-      await requestJSON("/api/v1/data/reset", "POST", {confirm: state.lang === "it" ? "AZZERA" : "RESET", backup_first: true});
-      loadGeoMap();
-    }, "ctl.removed");
-  });
-  $("include-simulation").addEventListener("change", updateSimBanner);
   window.setInterval(() => { if (!document.hidden && $("operator-gate").hidden) updateSimBanner(); }, 5000);
   updateSimBanner();
+  window.addEventListener("aegis:unlocked", updateSimBanner);
 
   // Simulation manager: load/regenerate/remove ONLY simulation data (operator-gated server side).
-  const simDialog = $("sim-dialog");
   const simStatus = async () => {
     const box = $("sim-status");
     try {
@@ -1998,10 +2000,6 @@ setCaseSeeder((payload) => {
       refresh();
     } catch { $("sim-status").textContent = t("sim.error"); }
   };
-  $("sim-manage").addEventListener("click", () => {
-    if (typeof simDialog.showModal === "function") simDialog.showModal(); else simDialog.setAttribute("open", "");
-    simStatus();
-  });
   $("sim-load").addEventListener("click", () => simAct("POST", {state: $("sim-state").value}));
   $("sim-remove").addEventListener("click", () => simAct("DELETE"));
   // Real-time simulation: a few fresh synthetic events every 5 s while enabled (browser-driven).
@@ -2010,7 +2008,7 @@ setCaseSeeder((payload) => {
     clearInterval(simLiveTimer);
     simLiveTimer = null;
     if (!event.target.checked) return;
-    $("include-simulation").checked = true;
+    if (dataScope() === "real") { $("data-scope").value = "all"; updateSimBanner(); }
     const step = async () => {
       try {
         const res = await requestJSON("/api/v1/simulation/tick", "POST", {count: 8});

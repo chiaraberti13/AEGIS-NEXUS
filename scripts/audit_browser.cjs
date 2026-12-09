@@ -70,11 +70,11 @@ const VIEWS = ["dashboard", "alerts", "iocs", "investigate", "cases", "relations
         res.mapTickerItems = await page.locator('.map-ticker-item').count();
         res.mapLive = { requests: mapRequests.length, kpiBefore, kpiAfter: await kpi() };
         // Simulation dialog.
-        await page.click("#sim-manage");
+        await page.click('[data-view-target="lab"]');
         await page.waitForTimeout(700);
         res.simDialog = (await page.textContent("#sim-status")) || "";
         await page.screenshot({ path: `${shots}/desktop-sim-dialog.png` });
-        await page.keyboard.press("Escape");
+        await page.click('[data-view-target="dashboard"]');
         // Navigation through every view (a missing import/ref surfaces as pageerror).
         for (const view of VIEWS) {
           try {

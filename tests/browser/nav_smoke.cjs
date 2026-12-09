@@ -13,7 +13,7 @@ const fs = require("node:fs/promises");
 const baseURL = process.argv[2];
 const VIEWS = [
   "dashboard", "alerts", "iocs", "investigate",
-  "cases", "relations", "audit", "health", "data",
+  "cases", "relations", "audit", "health", "data", "lab",
 ];
 
 function fail(msg) {
@@ -82,6 +82,7 @@ function fail(msg) {
     await page.keyboard.press("Enter");
     assert.equal(await page.locator("main").evaluate((node) => node === document.activeElement), true);
     assert.equal(await page.getByRole("searchbox", { name: "Search the console" }).count(), 1);
+    await page.locator("#filters-toggle").click();
     assert.equal(await page.getByRole("combobox", { name: "Destination port" }).count(), 1);
 
     for (const view of VIEWS) {
