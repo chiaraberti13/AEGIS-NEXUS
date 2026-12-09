@@ -278,7 +278,7 @@ guarantees and the limits of the audit: [docs/QA.md](docs/QA.md).
 
 The installer uses only distribution packages and a version-aware preflight: Ubuntu **22.04, 24.04, 25.04, 25.10, 26.04**
 and newer releases (a release newer than the last verified one is accepted with a note; releases older than 22.04 get a
-warning). Verified: 25.10 on real hardware (user run) and every listed release through simulated `os-release` preflight tests
+warning). Verified: 25.10 on real hardware (user run) and a quick manual run on OVH with Ubuntu 26 (user-reported: install, console, data export/import) and every listed release through simulated `os-release` preflight tests
 (`tests/test_installer.py`); real installs on the other releases have not been run. If Compose V2 is not packaged for your
 release the installer prints how to add the official Docker APT repository; `iptables` (needed by `./aegisctl live enable`)
 is checked with an install hint.

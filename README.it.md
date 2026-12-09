@@ -277,7 +277,7 @@ Dettagli, garanzie di separazione e limiti dell'audit: [docs/QA.md](docs/QA.md).
 
 L'installer usa solo pacchetti della distribuzione e un preflight sensibile alla versione: Ubuntu **22.04, 24.04, 25.04, 25.10,
 26.04** e successive (una release più recente dell'ultima verificata è accettata con una nota; sotto la 22.04 c'è un avviso).
-Verificato: 25.10 su hardware reale (tuo test) e tutte le release elencate con test di preflight su `os-release` simulato
+Verificato: 25.10 su hardware reale (tuo test) e prova manuale rapida su OVH con Ubuntu 26 (riferita dall'utente: installazione, console, esporta/importa dati) e tutte le release elencate con test di preflight su `os-release` simulato
 (`tests/test_installer.py`); installazioni reali sulle altre release non eseguite. Se Compose V2 non è pacchettizzato per la tua
 release l'installer indica come aggiungere il repository APT ufficiale Docker; `iptables` (richiesto da `./aegisctl live enable`)
 è controllato con un suggerimento di installazione.
