@@ -79,22 +79,25 @@ async function runTest() {
 function stopRepeat() {
   clearInterval(repeatTimer);
   repeatTimer = null;
-  $("lab-test-repeat").checked = false;
+  $("lab-test-start").disabled = false;
+  $("lab-test-stop").disabled = true;
 }
 
 export function loadLab() { return loadSources(); }
 
 export function initLab() {
   $("lab-test-once").addEventListener("click", () => runTest());
-  $("lab-test-repeat").addEventListener("change", (event) => {
+  const startRepeat = () => {
     clearInterval(repeatTimer);
-    repeatTimer = null;
-    if (!event.target.checked) return;
+    $("lab-test-start").disabled = true;
+    $("lab-test-stop").disabled = false;
     runTest();
     repeatTimer = setInterval(runTest, Math.max(2, Number($("lab-test-every").value) || 5) * 1000);
-  });
+  };
+  $("lab-test-start").addEventListener("click", startRepeat);
+  $("lab-test-stop").addEventListener("click", () => { stopRepeat(); message("lab-test-msg", t("lab.test.stopped"), "ok"); });
   $("lab-test-every").addEventListener("change", () => {
-    if ($("lab-test-repeat").checked) $("lab-test-repeat").dispatchEvent(new Event("change"));
+    if (repeatTimer) startRepeat();
   });
   $("lab-sources-refresh").addEventListener("click", loadSources);
   $("lab-demo-stop").addEventListener("click", async () => {

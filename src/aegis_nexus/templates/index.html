@@ -696,10 +696,13 @@
         <p class="panel-note" data-i18n="lab.test.note"></p>
         <div class="data-actions">
           <button id="lab-test-once" class="compact" type="button" data-i18n="lab.test.once"></button>
-          <label class="data-check"><input id="lab-test-repeat" type="checkbox"> <span data-i18n="lab.test.repeat"></span></label>
-          <select id="lab-test-every" data-i18n-aria="lab.test.every">
-            <option value="2">2 s</option><option value="5" selected>5 s</option><option value="10">10 s</option><option value="30">30 s</option>
-          </select>
+          <button id="lab-test-start" class="compact" type="button" data-i18n="lab.test.start"></button>
+          <button id="lab-test-stop" class="compact" type="button" data-i18n="lab.test.stop" disabled></button>
+          <label class="data-check"><span data-i18n="lab.test.repeat"></span>
+            <select id="lab-test-every" data-i18n-aria="lab.test.every">
+              <option value="2">2 s</option><option value="5" selected>5 s</option><option value="10">10 s</option><option value="30">30 s</option>
+            </select>
+          </label>
         </div>
         <p id="lab-test-msg" class="data-message" role="status" aria-live="polite"></p>
       </article>
