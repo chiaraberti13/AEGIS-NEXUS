@@ -1,0 +1,914 @@
+[
+ {
+  "id": "start",
+  "group": "run",
+  "where": "terminal",
+  "cmd": "./aegisctl start",
+  "ui": null,
+  "it": [
+   "Avviare l’app",
+   "Avvia (o ricrea) tutti i servizi.",
+   "Dopo un riavvio della macchina o dopo ./aegisctl stop.",
+   ""
+  ],
+  "en": [
+   "Start the app",
+   "Starts (or recreates) all services.",
+   "After a machine reboot or after ./aegisctl stop.",
+   ""
+  ]
+ },
+ {
+  "id": "stop",
+  "group": "run",
+  "where": "terminal",
+  "cmd": "./aegisctl stop",
+  "ui": null,
+  "it": [
+   "Fermare l’app",
+   "Ferma e rimuove i container; dati e chiavi restano.",
+   "Manutenzione o spegnimento. Fermando tutto si perde anche la console: per sospendere solo la raccolta usa «Metti in pausa» in dashboard.",
+   ""
+  ],
+  "en": [
+   "Stop the app",
+   "Stops and removes the containers; data and keys are kept.",
+   "Maintenance or shutdown. Stopping everything also stops the console: to pause only collection use “Pause” on the dashboard.",
+   ""
+  ]
+ },
+ {
+  "id": "restart",
+  "group": "run",
+  "where": "terminal",
+  "cmd": "./aegisctl restart",
+  "ui": null,
+  "it": [
+   "Riavviare e applicare .env",
+   "Riconcilia i servizi e applica le modifiche a .env (usa docker compose up -d).",
+   "Dopo aver modificato .env. Può non riavviare container invariati. Per un solo servizio: ./aegisctl restart collector.",
+   ""
+  ],
+  "en": [
+   "Restart and apply .env",
+   "Reconciles services and applies .env changes (uses docker compose up -d).",
+   "After editing .env. It may not restart unchanged containers. For one service: ./aegisctl restart collector.",
+   ""
+  ]
+ },
+ {
+  "id": "pause",
+  "group": "run",
+  "where": "ui",
+  "cmd": null,
+  "ui": "dashboard",
+  "it": [
+   "Mettere in pausa / riprendere la raccolta",
+   "I pulsanti «Metti in pausa» e «Avvia acquisizione» in dashboard fermano o riprendono l’accettazione degli eventi dei sensori.",
+   "Quando vuoi congelare i numeri senza spegnere nulla. In pausa i sensori ricevono un 503 temporaneo e gli eventi in arrivo NON vengono salvati.",
+   ""
+  ],
+  "en": [
+   "Pause / resume collection",
+   "The “Pause” and “Start ingestion” buttons on the dashboard stop or resume accepting sensor events.",
+   "When you want to freeze the numbers without shutting anything down. While paused sensors get a temporary 503 and incoming events are NOT stored.",
+   ""
+  ]
+ },
+ {
+  "id": "status",
+  "group": "run",
+  "where": "both",
+  "cmd": "./aegisctl status",
+  "ui": "health",
+  "it": [
+   "Stato dei servizi",
+   "Mostra servizi, console e sensori. In console: pagina Stato.",
+   "Per un controllo rapido.",
+   ""
+  ],
+  "en": [
+   "Service status",
+   "Shows services, console and sensors. In the console: the Status page.",
+   "For a quick check.",
+   ""
+  ]
+ },
+ {
+  "id": "login",
+  "group": "run",
+  "where": "terminal",
+  "cmd": "./aegisctl login",
+  "ui": null,
+  "it": [
+   "Aprire la console senza digitare la chiave",
+   "Crea un codice monouso (15 minuti) e apre il browser già autenticato.",
+   "Quando non vuoi copiare la chiave. Su un server remoto apri prima un tunnel SSH.",
+   "Non condividere l’indirizzo generato."
+  ],
+  "en": [
+   "Open the console without typing the key",
+   "Creates a one-time code (15 minutes) and opens the browser already signed in.",
+   "When you do not want to copy the key. On a remote server open an SSH tunnel first.",
+   "Do not share the generated address."
+  ]
+ },
+ {
+  "id": "key",
+  "group": "configure",
+  "where": "terminal",
+  "cmd": "./aegisctl key",
+  "ui": null,
+  "it": [
+   "Mostrare la chiave operatore",
+   "Mostra AEGIS_OPERATOR_API_KEY, il valore del campo «Accesso operatore».",
+   "Se non usi ./aegisctl login. Con output non interattivo serve --raw.",
+   "È un segreto: non condividerla. Non è la password di Ubuntu."
+  ],
+  "en": [
+   "Show the operator key",
+   "Shows AEGIS_OPERATOR_API_KEY, the value of the “Operator access” field.",
+   "If you do not use ./aegisctl login. Non-interactive output needs --raw.",
+   "It is a secret: do not share it. It is not your OS password."
+  ]
+ },
+ {
+  "id": "rotate",
+  "group": "configure",
+  "where": "terminal",
+  "cmd": "./aegisctl rotate-keys operator",
+  "ui": null,
+  "it": [
+   "Ruotare le chiavi",
+   "Rigenera la chiave operatore (o sensors / all) con backup di .env.",
+   "Se sospetti che una chiave sia trapelata. Poi ./aegisctl restart.",
+   "La chiave operatore precedente resta valida finché non la rimuovi da .env."
+  ],
+  "en": [
+   "Rotate keys",
+   "Regenerates the operator key (or sensors / all) with a .env backup.",
+   "If you suspect a key leaked. Then ./aegisctl restart.",
+   "The previous operator key stays valid until you remove it from .env."
+  ]
+ },
+ {
+  "id": "envcheck",
+  "group": "configure",
+  "where": "terminal",
+  "cmd": "./aegisctl env-check",
+  "ui": null,
+  "it": [
+   "Verificare .env",
+   "Valida il file .env prima dell’avvio.",
+   "Dopo averlo modificato a mano.",
+   ""
+  ],
+  "en": [
+   "Check .env",
+   "Validates the .env file before starting.",
+   "After editing it by hand.",
+   ""
+  ]
+ },
+ {
+  "id": "envfix",
+  "group": "configure",
+  "where": "terminal",
+  "cmd": "./aegisctl env-fix",
+  "ui": null,
+  "it": [
+   "Riparare .env",
+   "Fa un backup, genera le chiavi mancanti e corregge JSON non valido.",
+   "Se l’app non parte per colpa di .env.",
+   ""
+  ],
+  "en": [
+   "Repair .env",
+   "Backs up, generates missing keys and fixes invalid JSON.",
+   "If the app does not start because of .env.",
+   ""
+  ]
+ },
+ {
+  "id": "ports",
+  "group": "configure",
+  "where": "terminal",
+  "cmd": "./aegisctl ports --remap",
+  "ui": null,
+  "it": [
+   "Controllare o riassegnare le porte",
+   "Verifica le porte; con --remap assegna porte libere (cambia solo AEGIS_*_PORT).",
+   "Errore «address already in use».",
+   ""
+  ],
+  "en": [
+   "Check or reassign ports",
+   "Checks ports; with --remap assigns free ones (only changes AEGIS_*_PORT).",
+   "“address already in use” error.",
+   ""
+  ]
+ },
+ {
+  "id": "labgeo",
+  "group": "configure",
+  "where": "ui",
+  "cmd": null,
+  "ui": "settings",
+  "it": [
+   "Posizioni di laboratorio sulla mappa",
+   "In «Credenziali e configurazione» dichiari dove si trovano gli IP privati dei tuoi test (equivale ad AEGIS_LAB_GEO). Si applica subito.",
+   "Per vedere sulla mappa il traffico di prova locale.",
+   "Sono posizioni dichiarate da te, non GeoIP."
+  ],
+  "en": [
+   "Lab locations on the map",
+   "In “Credentials & configuration” you declare where your private test IPs are (same as AEGIS_LAB_GEO). Applied immediately.",
+   "To see local test traffic on the map.",
+   "These are positions you declare, not GeoIP."
+  ]
+ },
+ {
+  "id": "test",
+  "group": "test",
+  "where": "both",
+  "cmd": "./aegisctl test",
+  "ui": "lab",
+  "it": [
+   "Test reale locale",
+   "Invia richieste vere al decoy web locale. In console: «Test e demo → Test reale locale».",
+   "Per verificare la catena sensore → collector → console.",
+   "Gli eventi sono reali; con l’acquisizione in pausa vengono rifiutati."
+  ],
+  "en": [
+   "Local real test",
+   "Sends real requests to the local web decoy. In the console: “Tests & demo → Local real test”.",
+   "To verify the sensor → collector → console chain.",
+   "The events are real; with ingestion paused they are rejected."
+  ]
+ },
+ {
+  "id": "testwatch",
+  "group": "test",
+  "where": "terminal",
+  "cmd": "./aegisctl test --watch 5",
+  "ui": null,
+  "it": [
+   "Test reale continuo",
+   "Genera traffico ogni N secondi finché premi Ctrl-C. In console c’è «Ripeti ogni».",
+   "Per vedere mappa e contatori muoversi.",
+   ""
+  ],
+  "en": [
+   "Continuous real test",
+   "Generates traffic every N seconds until Ctrl-C. In the console use “Repeat every”.",
+   "To watch the map and counters move.",
+   ""
+  ]
+ },
+ {
+  "id": "ips",
+  "group": "test",
+  "where": "both",
+  "cmd": "./aegisctl ips",
+  "ui": "lab",
+  "it": [
+   "Chi ha contattato le esche",
+   "Riepiloga gli IP sorgente degli ultimi 500 eventi reali. In console: tabella in «Test e demo».",
+   "Per capire se un IP sarà posizionato sulla mappa.",
+   ""
+  ],
+  "en": [
+   "Who contacted the decoys",
+   "Summarises source IPs of the last 500 real events. In the console: the table in “Tests & demo”.",
+   "To see whether an IP will be placed on the map.",
+   ""
+  ]
+ },
+ {
+  "id": "simload",
+  "group": "test",
+  "where": "both",
+  "cmd": "./aegisctl sim load --state incident",
+  "ui": "lab",
+  "it": [
+   "Caricare una simulazione",
+   "Carica dati sintetici etichettati. Stati: quiet, normal, busy, incident. In console: «Test e demo → Simulazione».",
+   "Per provare dashboard e regole senza attacchi reali.",
+   "Sostituisce la simulazione precedente. Non è telemetria reale."
+  ],
+  "en": [
+   "Load a simulation",
+   "Loads labelled synthetic data. States: quiet, normal, busy, incident. In the console: “Tests & demo → Simulation”.",
+   "To try dashboards and rules without real attacks.",
+   "Replaces the previous simulation. It is not real telemetry."
+  ]
+ },
+ {
+  "id": "simlive",
+  "group": "test",
+  "where": "both",
+  "cmd": "./aegisctl sim live --interval 5",
+  "ui": "lab",
+  "it": [
+   "Simulazione continua",
+   "Aggiunge nuovi eventi sintetici ogni N secondi. In console: «Tempo reale».",
+   "Per una demo animata.",
+   ""
+  ],
+  "en": [
+   "Continuous simulation",
+   "Adds new synthetic events every N seconds. In the console: “Real time”.",
+   "For a live demo.",
+   ""
+  ]
+ },
+ {
+  "id": "simremove",
+  "group": "test",
+  "where": "both",
+  "cmd": "./aegisctl sim remove",
+  "ui": "lab",
+  "it": [
+   "Rimuovere la simulazione",
+   "Toglie solo i dati simulati; la telemetria reale resta.",
+   "Quando finisci la demo.",
+   ""
+  ],
+  "en": [
+   "Remove the simulation",
+   "Removes only simulated data; real telemetry stays.",
+   "When the demo is over.",
+   ""
+  ]
+ },
+ {
+  "id": "demo",
+  "group": "test",
+  "where": "both",
+  "cmd": "./aegisctl demo",
+  "ui": "lab",
+  "it": [
+   "Demo",
+   "Carica lo scenario d’incidente e mostra i dati simulati. In console: «Test e demo → Avvia la demo».",
+   "Per presentare il prodotto.",
+   ""
+  ],
+  "en": [
+   "Demo",
+   "Loads the incident scenario and shows simulated data. In the console: “Tests & demo → Start the demo”.",
+   "To present the product.",
+   ""
+  ]
+ },
+ {
+  "id": "scope",
+  "group": "test",
+  "where": "ui",
+  "cmd": null,
+  "ui": "dashboard",
+  "it": [
+   "Scegliere quali dati vedere",
+   "Il selettore «Dati mostrati» in dashboard: solo reali, reali + simulati, solo simulati.",
+   "Per non confondere dati di prova e dati di lavoro.",
+   ""
+  ],
+  "en": [
+   "Choose which data to see",
+   "The “Data shown” selector on the dashboard: real only, real + simulated, simulated only.",
+   "To avoid mixing test and working data.",
+   ""
+  ]
+ },
+ {
+  "id": "export",
+  "group": "data",
+  "where": "ui",
+  "cmd": null,
+  "ui": "data",
+  "it": [
+   "Esportare i dati",
+   "«Dati e controllo → Scarica archivio» crea uno snapshot SQLite consistente con SHA-256.",
+   "Prima di aggiornare, migrare o azzerare.",
+   "Contiene prove sensibili: proteggilo come il database."
+  ],
+  "en": [
+   "Export data",
+   "“Data & control → Download archive” creates a consistent SQLite snapshot with SHA-256.",
+   "Before updating, migrating or resetting.",
+   "It holds sensitive evidence: protect it like the database."
+  ]
+ },
+ {
+  "id": "import",
+  "group": "data",
+  "where": "ui",
+  "cmd": null,
+  "ui": "data",
+  "it": [
+   "Importare dati salvati",
+   "«Dati e controllo → Importa»: prima «Verifica file», poi ripristino digitando la parola di conferma.",
+   "Per ripristinare un archivio esportato.",
+   "Sostituisce TUTTI i dati attuali; viene creato un backup di sicurezza."
+  ],
+  "en": [
+   "Import saved data",
+   "“Data & control → Import”: first “Verify file”, then restore by typing the confirmation word.",
+   "To restore an exported archive.",
+   "Replaces ALL current data; a safety backup is created."
+  ]
+ },
+ {
+  "id": "reset",
+  "group": "data",
+  "where": "ui",
+  "cmd": null,
+  "ui": "data",
+  "it": [
+   "Azzerare tutto",
+   "«Dati e controllo → Azzera tutti i dati» cancella eventi, sessioni, alert e casi.",
+   "Per ripartire da zero.",
+   "Irreversibile (esiste un backup di sicurezza). Restano registro operatori e chiavi."
+  ],
+  "en": [
+   "Reset everything",
+   "“Data & control → Reset all data” deletes events, sessions, alerts and cases.",
+   "To start over.",
+   "Irreversible (a safety backup exists). The operator log and keys stay."
+  ]
+ },
+ {
+  "id": "backup",
+  "group": "data",
+  "where": "terminal",
+  "cmd": "./aegisctl backup",
+  "ui": null,
+  "it": [
+   "Backup del database",
+   "Crea un backup online del database nel volume dati.",
+   "Prima di un aggiornamento.",
+   ""
+  ],
+  "en": [
+   "Database backup",
+   "Creates an online backup of the database in the data volume.",
+   "Before an update.",
+   ""
+  ]
+ },
+ {
+  "id": "doctor",
+  "group": "diag",
+  "where": "terminal",
+  "cmd": "./aegisctl doctor",
+  "ui": null,
+  "it": [
+   "Diagnosi completa",
+   "Controlla Docker, .env, porte, container, console e credenziali e suggerisce le soluzioni.",
+   "Quando qualcosa non funziona: è il primo comando da lanciare.",
+   ""
+  ],
+  "en": [
+   "Full diagnosis",
+   "Checks Docker, .env, ports, containers, console and credentials and suggests fixes.",
+   "When something does not work: the first command to run.",
+   ""
+  ]
+ },
+ {
+  "id": "logs",
+  "group": "diag",
+  "where": "terminal",
+  "cmd": "./aegisctl logs collector",
+  "ui": null,
+  "it": [
+   "Leggere i log",
+   "Segue i log in tempo reale con i segreti oscurati. Servizi: collector, ssh-decoy, web-decoy, legacy-decoy, smtp-decoy, redis-decoy, mysql-decoy, smb-decoy.",
+   "Per capire un errore. Ctrl-C esce senza fermare l’app.",
+   ""
+  ],
+  "en": [
+   "Read the logs",
+   "Follows logs in real time with secrets masked. Services: collector, ssh-decoy, web-decoy, legacy-decoy, smtp-decoy, redis-decoy, mysql-decoy, smb-decoy.",
+   "To understand an error. Ctrl-C exits without stopping the app.",
+   ""
+  ]
+ },
+ {
+  "id": "oplog",
+  "group": "diag",
+  "where": "ui",
+  "cmd": null,
+  "ui": "audit",
+  "it": [
+   "Registro operatori",
+   "La pagina Audit elenca le azioni eseguite dalla console (export, reset, pausa, …).",
+   "Per sapere chi ha fatto cosa.",
+   ""
+  ],
+  "en": [
+   "Operator log",
+   "The Audit page lists actions performed from the console (export, reset, pause, …).",
+   "To know who did what.",
+   ""
+  ]
+ },
+ {
+  "id": "livecheck",
+  "group": "live",
+  "where": "terminal",
+  "cmd": "./aegisctl live check",
+  "ui": null,
+  "it": [
+   "Controllo prima dell’esposizione",
+   "Verifica egress guard, console privata e requisiti.",
+   "Sempre prima di live enable.",
+   ""
+  ],
+  "en": [
+   "Pre-exposure check",
+   "Verifies the egress guard, private console and requirements.",
+   "Always before live enable.",
+   ""
+  ]
+ },
+ {
+  "id": "liveenable",
+  "group": "live",
+  "where": "terminal",
+  "cmd": "./aegisctl live enable",
+  "ui": null,
+  "it": [
+   "Attivare LIVE (attacchi reali)",
+   "Espone i decoy e installa l’egress guard. Con --yes senza conferme, con --ssh-22 usa la porta 22.",
+   "Solo su una macchina isolata e protetta.",
+   "Con --ssh-22 sposta prima il vero SSH di amministrazione e verifica l’accesso."
+  ],
+  "en": [
+   "Enable LIVE (real attacks)",
+   "Exposes the decoys and installs the egress guard. With --yes no prompts, with --ssh-22 uses port 22.",
+   "Only on an isolated, protected machine.",
+   "With --ssh-22 first move the real admin SSH and verify access."
+  ]
+ },
+ {
+  "id": "livestatus",
+  "group": "live",
+  "where": "terminal",
+  "cmd": "./aegisctl live status",
+  "ui": null,
+  "it": [
+   "Stato LIVE",
+   "Mostra porte, indirizzi di ascolto e stato dell’egress guard.",
+   "Per sapere cosa è esposto.",
+   ""
+  ],
+  "en": [
+   "LIVE status",
+   "Shows ports, listen addresses and the egress guard state.",
+   "To know what is exposed.",
+   ""
+  ]
+ },
+ {
+  "id": "livedisable",
+  "group": "live",
+  "where": "terminal",
+  "cmd": "./aegisctl live disable",
+  "ui": null,
+  "it": [
+   "Disattivare LIVE",
+   "Chiude l’esposizione pubblica dei sensori.",
+   "Quando finisci lo studio.",
+   "Non rimuovere l’egress guard mentre i sensori sono esposti."
+  ],
+  "en": [
+   "Disable LIVE",
+   "Closes the public exposure of the sensors.",
+   "When the study is over.",
+   "Do not remove the egress guard while sensors are exposed."
+  ]
+ },
+ {
+  "id": "geoipstatus",
+  "group": "geoip",
+  "where": "both",
+  "cmd": "./aegisctl geoip status",
+  "ui": "health",
+  "it": [
+   "Stato GeoIP/ASN",
+   "Verifica i database geografici. In console: pagina Stato e mappa.",
+   "Se la mappa non mostra punti.",
+   ""
+  ],
+  "en": [
+   "GeoIP/ASN status",
+   "Checks the geographic databases. In the console: the Status page and the map.",
+   "If the map shows no points.",
+   ""
+  ]
+ },
+ {
+  "id": "geoipinstall",
+  "group": "geoip",
+  "where": "terminal",
+  "cmd": "./aegisctl geoip install-dbip",
+  "ui": null,
+  "it": [
+   "Installare GeoIP (DB-IP)",
+   "Scarica i database DB-IP (con --accept-license accetti la licenza).",
+   "Per posizionare sulla mappa gli IP pubblici.",
+   "Riguarda solo gli eventi acquisiti dopo l’attivazione; gli IP privati non si geolocalizzano."
+  ],
+  "en": [
+   "Install GeoIP (DB-IP)",
+   "Downloads the DB-IP databases (--accept-license accepts the licence).",
+   "To place public IPs on the map.",
+   "Only events captured after activation are enriched; private IPs are not geolocated."
+  ]
+ },
+ {
+  "id": "geoipuse",
+  "group": "geoip",
+  "where": "terminal",
+  "cmd": "./aegisctl geoip use City.mmdb ASN.mmdb",
+  "ui": null,
+  "it": [
+   "Usare database GeoIP propri",
+   "Importa file .mmdb locali (City e, opzionale, ASN).",
+   "Se hai già MaxMind o DB-IP.",
+   ""
+  ],
+  "en": [
+   "Use your own GeoIP databases",
+   "Imports local .mmdb files (City and optionally ASN).",
+   "If you already have MaxMind or DB-IP.",
+   ""
+  ]
+ },
+ {
+  "id": "update",
+  "group": "update",
+  "where": "terminal",
+  "cmd": "./aegisctl update",
+  "ui": null,
+  "it": [
+   "Aggiornare da GitHub",
+   "Fa git pull --ff-only e ricostruisce l’immagine conservando i dati.",
+   "Per avere le novità. Se segnala modifiche locali: git checkout -- src/aegis_nexus.egg-info.",
+   "L’immagine contiene il codice: senza update non vedi le modifiche."
+  ],
+  "en": [
+   "Update from GitHub",
+   "Runs git pull --ff-only and rebuilds the image, keeping data.",
+   "To get new versions. If it reports local changes: git checkout -- src/aegis_nexus.egg-info.",
+   "The image bakes the code: without update you will not see the changes."
+  ]
+ },
+ {
+  "id": "audit",
+  "group": "update",
+  "where": "terminal",
+  "cmd": "./aegisctl audit --bootstrap",
+  "ui": null,
+  "it": [
+   "Audit QA completo",
+   "Test, simulazione, API e browser con report. Opzioni: --bootstrap-browser, --skip-browser, --skip-tests, --report, --evidence-dir, --workdir.",
+   "Prima di una release o per verificare un’installazione.",
+   ""
+  ],
+  "en": [
+   "Full QA audit",
+   "Tests, simulation, API and browser with a report. Options: --bootstrap-browser, --skip-browser, --skip-tests, --report, --evidence-dir, --workdir.",
+   "Before a release or to verify an installation.",
+   ""
+  ]
+ },
+ {
+  "id": "macaudit",
+  "group": "update",
+  "where": "terminal",
+  "cmd": "bash scripts/aegis_remote_audit_macos.sh ubuntu@IP --out ~/Downloads/AEGIS-audit.zip",
+  "ui": null,
+  "it": [
+   "Audit remoto da macOS",
+   "Esegue l’audit sulla VM Ubuntu e scarica uno ZIP sul Mac. Opzioni: --dir, --out, --skip-browser.",
+   "Per raccogliere le evidenze da una VM.",
+   "Richiede SSH non interattivo."
+  ],
+  "en": [
+   "Remote audit from macOS",
+   "Runs the audit on the Ubuntu VM and downloads a ZIP to the Mac. Options: --dir, --out, --skip-browser.",
+   "To collect evidence from a VM.",
+   "Needs non-interactive SSH."
+  ]
+ },
+ {
+  "id": "help",
+  "group": "update",
+  "where": "terminal",
+  "cmd": "./aegisctl --lang it help",
+  "ui": null,
+  "it": [
+   "Aiuto del terminale",
+   "Mostra tutti i comandi nella lingua scelta (--lang it|en). Alias: help, --help, -h.",
+   "Per ricordare un comando.",
+   ""
+  ],
+  "en": [
+   "Terminal help",
+   "Shows all commands in the chosen language (--lang it|en). Aliases: help, --help, -h.",
+   "To recall a command.",
+   ""
+  ]
+ },
+ {
+  "id": "install",
+  "group": "install",
+  "where": "terminal",
+  "cmd": "./install.sh --install-docker --lang it",
+  "ui": null,
+  "it": [
+   "Installazione guidata",
+   "Installa Docker se manca e avvia AEGIS-NEXUS. Alla fine apre la console già autenticata.",
+   "Prima installazione.",
+   "--docker-group equivale a dare privilegi di root sull’host."
+  ],
+  "en": [
+   "Guided install",
+   "Installs Docker if missing and starts AEGIS-NEXUS. At the end it opens the console already signed in.",
+   "First installation.",
+   "--docker-group is root-equivalent on the host."
+  ]
+ },
+ {
+  "id": "installopts",
+  "group": "install",
+  "where": "terminal",
+  "cmd": "./install.sh --help",
+  "ui": null,
+  "it": [
+   "Opzioni dell’installer",
+   "--install-docker, --docker-group, --yes (senza domande), --check (solo controlli), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --show-key, --lang it|en, --verbose.",
+   "Per personalizzare l’installazione.",
+   "--expose-sensors apre i decoy a tutte le interfacce IPv4: leggi docs/DEPLOYMENT.md."
+  ],
+  "en": [
+   "Installer options",
+   "--install-docker, --docker-group, --yes (no prompts), --check (checks only), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --show-key, --lang it|en, --verbose.",
+   "To customise the installation.",
+   "--expose-sensors opens the decoys on all IPv4 interfaces: read docs/DEPLOYMENT.md."
+  ]
+ },
+ {
+  "id": "make-test",
+  "group": "dev",
+  "where": "terminal",
+  "cmd": "make test",
+  "ui": null,
+  "it": [
+   "Eseguire i test",
+   "Esegue la suite pytest.",
+   "Per chi sviluppa o verifica il progetto.",
+   ""
+  ],
+  "en": [
+   "Run the tests",
+   "Runs the pytest suite.",
+   "For developers and verifiers.",
+   ""
+  ]
+ },
+ {
+  "id": "make-lint",
+  "group": "dev",
+  "where": "terminal",
+  "cmd": "make lint",
+  "ui": null,
+  "it": [
+   "Analisi del codice",
+   "Ruff sul codice.",
+   "Per chi sviluppa o verifica il progetto.",
+   ""
+  ],
+  "en": [
+   "Lint",
+   "Ruff over the code.",
+   "For developers and verifiers.",
+   ""
+  ]
+ },
+ {
+  "id": "make-sast",
+  "group": "dev",
+  "where": "terminal",
+  "cmd": "make sast",
+  "ui": null,
+  "it": [
+   "Analisi di sicurezza statica",
+   "Bandit.",
+   "Per chi sviluppa o verifica il progetto.",
+   ""
+  ],
+  "en": [
+   "Static security analysis",
+   "Bandit.",
+   "For developers and verifiers.",
+   ""
+  ]
+ },
+ {
+  "id": "make-audit",
+  "group": "dev",
+  "where": "terminal",
+  "cmd": "make audit",
+  "ui": null,
+  "it": [
+   "Vulnerabilità delle dipendenze",
+   "pip-audit.",
+   "Per chi sviluppa o verifica il progetto.",
+   ""
+  ],
+  "en": [
+   "Dependency vulnerabilities",
+   "pip-audit.",
+   "For developers and verifiers.",
+   ""
+  ]
+ },
+ {
+  "id": "make-sbom",
+  "group": "dev",
+  "where": "terminal",
+  "cmd": "make sbom OUT=sbom.json",
+  "ui": null,
+  "it": [
+   "Generare la SBOM",
+   "Software Bill of Materials.",
+   "Per chi sviluppa o verifica il progetto.",
+   ""
+  ],
+  "en": [
+   "Generate the SBOM",
+   "Software Bill of Materials.",
+   "For developers and verifiers.",
+   ""
+  ]
+ },
+ {
+  "id": "make-verify",
+  "group": "dev",
+  "where": "terminal",
+  "cmd": "make verify-restore BACKUP=/percorso/backup",
+  "ui": null,
+  "it": [
+   "Verificare un backup",
+   "Controlla che un backup sia ripristinabile.",
+   "Per chi sviluppa o verifica il progetto.",
+   ""
+  ],
+  "en": [
+   "Verify a backup",
+   "Checks that a backup is restorable.",
+   "For developers and verifiers.",
+   ""
+  ]
+ },
+ {
+  "id": "make-egress",
+  "group": "dev",
+  "where": "terminal",
+  "cmd": "make egress-status",
+  "ui": null,
+  "it": [
+   "Stato egress guard",
+   "Mostra le regole di protezione del traffico in uscita (anche egress-validate, egress-guard, egress-remove).",
+   "Per chi sviluppa o verifica il progetto.",
+   ""
+  ],
+  "en": [
+   "Egress guard status",
+   "Shows the outbound-traffic protection rules (also egress-validate, egress-guard, egress-remove).",
+   "For developers and verifiers.",
+   ""
+  ]
+ },
+ {
+  "id": "make-dev",
+  "group": "dev",
+  "where": "terminal",
+  "cmd": "make run",
+  "ui": null,
+  "it": [
+   "Avvio di sviluppo",
+   "Avvia Flask in locale (anche make install, make up, make down, make ps, make smoke, make logs, make backup, make typecheck, make pcap-smoke).",
+   "Per chi sviluppa o verifica il progetto.",
+   ""
+  ],
+  "en": [
+   "Development run",
+   "Starts Flask locally (also make install, make up, make down, make ps, make smoke, make logs, make backup, make typecheck, make pcap-smoke).",
+   "For developers and verifiers.",
+   ""
+  ]
+ }
+]

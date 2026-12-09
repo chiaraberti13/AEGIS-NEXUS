@@ -9,7 +9,7 @@ from aegis_nexus.app import create_app
 
 OP = {"X-Aegis-Operator-Key": "o" * 40}
 SENSOR = {"X-Aegis-Key": "sensor-secret"}
-PUBLIC = {("GET", "/"), ("GET", "/health"), ("GET", "/api/v1/operator/status"), ("GET", "/static/<path:filename>")}
+PUBLIC = {("GET", "/"), ("GET", "/health"), ("GET", "/api/v1/operator/status"), ("POST", "/api/v1/operator/setup"), ("GET", "/static/<path:filename>")}
 SENSOR_ROUTES = {("POST", "/api/v1/events"), ("POST", "/api/v1/sensors/heartbeat"),
                 ("POST", "/api/v1/integrations/suricata/eve"), ("POST", "/api/v1/quarantine")}
 

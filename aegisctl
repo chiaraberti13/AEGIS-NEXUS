@@ -19,6 +19,7 @@ aegisctl $(T 'comando' 'command')
   status             $(T 'stato dei servizi e della console' 'service and console status')
   logs [svc]         $(T 'log in tempo reale (segreti oscurati)' 'follow logs (secrets masked)')
   doctor             $(T 'diagnosi completa con suggerimenti risolutivi' 'full diagnosis with fix suggestions')
+  login [--no-open]  $(T 'apre la console già autenticata (codice monouso valido 15 minuti, senza digitare la chiave)' 'open the console already signed in (one-time code valid 15 minutes, no key typing)')
   key                $(T 'mostra la credenziale operatore (campo «Accesso operatore»)' 'show the operator credential ("Operator access" field)')
   rotate-keys [operator|sensors|all]   $(T 'ruota le chiavi (backup di .env automatico)' 'rotate keys (automatic .env backup)')
   env-check          $(T 'valida .env prima dell’avvio' 'validate .env before starting')
@@ -103,6 +104,19 @@ case "$CMD" in
       && ok "$(T 'La credenziale operatore autentica' 'The operator credential authenticates')" || { warn "$(T 'Autenticazione operatore non verificata' 'Operator authentication not verified')"; }
     free_kb="$(df -Pk "$AEGIS_ROOT" | awk 'NR==2{print $4}')"; [ "${free_kb:-0}" -gt 1000000 ] && ok "$(T 'Spazio disco' 'Disk space') $((free_kb/1024)) MiB" || { warn "$(T 'Poco spazio disco' 'Low disk space')"; }
     [ "$PROBLEMS" = 0 ] && ok "$(T 'Nessun problema rilevato.' 'No problems found.')" || { err "$(T 'Problemi rilevati: segui i suggerimenti (→).' 'Problems found: follow the hints (→).')"; exit 1; } ;;
+
+  login)
+    need_docker
+    URL="$(console_url)"
+    tok="$(dc exec -T collector python -m aegis_nexus.setup_token create 2>/dev/null | tail -n 1)"
+    [ -n "$tok" ] || die "$(T 'Impossibile creare il codice monouso: il collector è avviato? (./aegisctl status)' 'Cannot create the one-time code: is the collector running? (./aegisctl status)')"
+    LINK="$URL/#setup=$tok"
+    if [ "${1:-}" != "--no-open" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+      xdg-open "$LINK" >/dev/null 2>&1 && ok "$(T 'Console aperta nel browser (codice valido 15 minuti, una sola volta).' 'Console opened in your browser (code valid 15 minutes, single use).')" && exit 0
+    fi
+    say "$(T 'Apri questo indirizzo nel browser (valido 15 minuti, una sola volta):' 'Open this address in your browser (valid 15 minutes, single use):')"
+    say "  $LINK"
+    say "${C_DIM}$(T 'Su un server remoto (es. OVH) apri prima un tunnel: ssh -L 8600:127.0.0.1:8600 utente@server — poi incolla l’indirizzo sul tuo PC. Non condividere questo indirizzo.' 'On a remote server (e.g. OVH) open a tunnel first: ssh -L 8600:127.0.0.1:8600 user@server — then paste the address on your PC. Do not share this address.')${C_OFF}" ;;
 
   key)
     [ -f .env ] || die "$(T '.env mancante: esegui ./install.sh' '.env missing: run ./install.sh')"

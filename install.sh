@@ -165,7 +165,8 @@ say ""
 say "${C_BLD}${C_GRN}✔ $(T 'AEGIS-NEXUS è operativo' 'AEGIS-NEXUS is up and running')${C_OFF}"
 say ""
 say "  ${C_BLD}1. $(T 'Apri la console' 'Open the console')${C_OFF}   $URL"
-say "  ${C_BLD}2. $(T 'Campo «Accesso operatore»' 'Field “Operator access”')${C_OFF}"
+say "  ${C_BLD}2. $(T 'Accesso' 'Sign in')${C_OFF}   $(T 'senza digitare la chiave:' 'without typing the key:')  ${C_BLD}./aegisctl login${C_OFF}"
+say "     $(T 'Oppure, nel campo «Accesso operatore»:' 'Or, in the “Operator access” field:')"
 say "     $(T 'Incolla il valore di AEGIS_OPERATOR_API_KEY (NON la password di Ubuntu, NON le chiavi dei sensori, NON AEGIS_OPERATOR_KEYS).' 'Paste the value of AEGIS_OPERATOR_API_KEY (NOT your OS password, NOT the sensor keys, NOT AEGIS_OPERATOR_KEYS).')"
 say "     $(T 'Mostrala in modo sicuro con:' 'Show it safely with:')  ${C_BLD}./aegisctl key${C_OFF}   $(T '(oppure ./aegisctl key --copy-hint)' '')"
 say "  ${C_BLD}3. $(T 'Prima telemetria' 'First telemetry')${C_OFF}"
@@ -182,4 +183,8 @@ say "  ${C_DIM}$(T 'Studio con attacchi reali: ./aegisctl live check, poi ./aegi
 say "  ${C_DIM}$(T 'Gestione: ./aegisctl status | logs | restart | stop | update | backup | doctor' 'Management: ./aegisctl status | logs | restart | stop | update | backup | doctor')${C_OFF}"
 [ "$NEED_RELOGIN" = 1 ] && warn "$(T 'Hai aggiunto l’utente al gruppo docker: esci e rientra (o riavvia la sessione) perché abbia effetto.' 'You were added to the docker group: log out and back in for it to take effect.')"
 if [ "$SHOW_KEY" = 1 ] && [ -t 1 ]; then say ""; say "  AEGIS_OPERATOR_API_KEY = $(env_tool show-key)"; fi
+if [ "${NO_START:-0}" != 1 ]; then
+  say ""
+  "$AEGIS_ROOT/aegisctl" --lang "$LANG_UI" login || warn "$(T 'Accesso automatico non disponibile (non bloccante): usa ./aegisctl login oppure ./aegisctl key.' 'Automatic sign-in unavailable (non-blocking): use ./aegisctl login or ./aegisctl key.')"
+fi
 log "install completed"

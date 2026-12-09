@@ -246,7 +246,9 @@ curl -fsS http://127.0.0.1:8600/health
 
 ### 5. Primo accesso alla console
 
-Apri **http://127.0.0.1:8600** e incolla il valore di `AEGIS_OPERATOR_API_KEY` in **Accesso operatore** (`./aegisctl key` oppure `python3 scripts/aegis_env.py show-key`). Il browser lo tiene solo in `sessionStorage`. Chiavi per analista, audit log e rotazione: [docs/OPERATIONS.md](docs/OPERATIONS.md), [docs/AUDIT_LOG.md](docs/AUDIT_LOG.md).
+**Senza digitare la chiave:** esegui `./aegisctl login` (lo fa già l'installer alla fine). Stampa/apre un URL con un **codice monouso** (valido 15 minuti, usabile una volta, salvato solo come hash) che autentica il browser; il codice sparisce subito dalla barra degli indirizzi. Su una VM remota (es. OVH) aprilo tramite tunnel SSH (`ssh -L 8600:127.0.0.1:8600 utente@host`). Non ancora verificato su una VM Docker reale.
+
+In alternativa apri **http://127.0.0.1:8600** e incolla il valore di `AEGIS_OPERATOR_API_KEY` in **Accesso operatore** (`./aegisctl key` oppure `python3 scripts/aegis_env.py show-key`). Il browser lo tiene solo in `sessionStorage`. Chiavi per analista, audit log e rotazione: [docs/OPERATIONS.md](docs/OPERATIONS.md), [docs/AUDIT_LOG.md](docs/AUDIT_LOG.md).
 
 **Dati reali, di test e simulati.** Gli eventi *reali* arrivano dai decoy (se esposti, da Internet). `./aegisctl test` invia *una richiesta reale dalla tua macchina* al decoy web: telemetria genuina del tuo test. `./aegisctl demo` carica uno *scenario sintetico con tag `data_mode=simulation`* (IP RFC 5737); si vede solo con «Dati di simulazione» attivo.
 
@@ -394,6 +396,12 @@ python scripts/send_suricata_event.py --file /var/log/suricata/eve.json --sensor
 ```
 
 Gli alert Suricata sono memorizzati come telemetria IDS osservata. AEGIS non inventa mapping MITRE o CVE dalla sola firma. I *valori* di fingerprint TLS (JA3/JA3S/JA4) e HTTP (JA4H) calcolati da Suricata/Zeek sono conservati come evidenza osservata — AEGIS non calcola mai quei fingerprint proprietari (vedi [`docs/NETWORK_EVIDENCE.md`](docs/NETWORK_EVIDENCE.md)).
+
+## 🧭 Pagine della console per principianti
+
+- **Test e demo** — tre schede: test reale locale (`POST /api/v1/lab/test` invia 8 richieste vere al decoy web indicato in `AEGIS_LAB_TEST_URL`), simulazione e scenario demo a un clic.
+- **Credenziali e configurazione** — mostra come è configurato l'accesso (mai le chiavi) e permette di impostare subito le posizioni di laboratorio sulla mappa (`PUT /api/v1/settings/lab-geo`); le chiavi si leggono/ruotano da terminale.
+- **Guida comandi** — elenco con ricerca di tutti i comandi da interfaccia e terminale (IT/EN): [docs/COMANDI.md](docs/COMANDI.md) · [docs/COMMANDS.md](docs/COMMANDS.md). Start/stop/restart, abilitazione live, update, audit e install restano solo da terminale.
 
 ## 🎛️ Dati e controllo (console web)
 

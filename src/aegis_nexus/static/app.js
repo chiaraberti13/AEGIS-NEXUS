@@ -20,6 +20,8 @@ import {
 import { loadAudit, renderAuditList } from "./audit.js";
 import { initData, loadData, setDataChanged } from "./data.js";
 import { initLab, loadLab } from "./lab.js";
+import { initSettings, loadSettings } from "./settings.js";
+import { initGuide, loadGuide } from "./guide.js";
 
 // The network layer lives in core.js; wire its 401 handling back to the
 // operator-gate UI that stays here (function declarations are hoisted).
@@ -142,6 +144,8 @@ setCaseSeeder((payload) => {
     rerenderMapText();
     if (document.querySelector('[data-view="data"].active')) loadData();
     if (document.querySelector('[data-view="lab"].active')) loadLab();
+    if (document.querySelector('[data-view="settings"].active')) loadSettings();
+    if (document.querySelector('[data-view="guide"].active')) loadGuide();
     if (state.relationGraph) {
       populateGraphKindFilter(state.relationGraph.nodes || []);
       renderRelations(state.relationGraph);
@@ -1826,6 +1830,8 @@ setCaseSeeder((payload) => {
       if (button.dataset.viewTarget === "health") loadHealth();
       if (button.dataset.viewTarget === "data") loadData();
       if (button.dataset.viewTarget === "lab") { simStatus(); loadLab(); }
+      if (button.dataset.viewTarget === "settings") loadSettings();
+      if (button.dataset.viewTarget === "guide") loadGuide();
     });
   });
 
@@ -2095,13 +2101,36 @@ setCaseSeeder((payload) => {
   $("report-markdown").addEventListener("click", downloadReportMarkdown);
   $("export-stats").addEventListener("click", exportStats);
 
+  // First access opened by the installer: "#setup=<one-time token>" (a URL fragment is never sent to a server).
+  // The token is removed from the address bar at once and exchanged for the operator key, which is then kept in
+  // sessionStorage exactly like a typed key. A wrong/expired token simply falls back to the normal key prompt.
+  async function redeemSetupToken() {
+    const match = /(?:^|[#&])setup=([A-Za-z0-9_-]{20,128})/.exec(window.location.hash || "");
+    if (!match) return;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    try {
+      const response = await fetch("/api/v1/operator/setup", {
+        method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token: match[1]}),
+      });
+      if (!response.ok) return;
+      const body = await response.json();
+      if (body && body.operator_key) {
+        state.operatorKey = body.operator_key;
+        sessionStorage.setItem("aegis-operator-key", body.operator_key);
+      }
+    } catch { /* fall back to the key prompt */ }
+  }
+
   async function bootstrap() {
     i18n();
     initMap();
     initData();
     initLab();
+    initSettings();
+    initGuide();
     updateFilterCount();
     resetCaseEditor([]);
+    await redeemSetupToken();
     try {
       const status = await getJSON("/api/v1/operator/status");
       if (status.required && !status.authenticated) {

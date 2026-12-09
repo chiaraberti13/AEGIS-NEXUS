@@ -44,9 +44,11 @@
       <p class="nav-group" data-i18n="nav.group.lab"></p>
       <button class="nav-item" data-view-target="lab" data-i18n="nav.lab"></button>
       <p class="nav-group" data-i18n="nav.group.system"></p>
+      <button class="nav-item" data-view-target="settings" data-i18n="nav.settings"></button>
       <button class="nav-item" data-view-target="data" data-i18n="nav.data"></button>
       <button class="nav-item" data-view-target="health" data-i18n="nav.health"></button>
       <button class="nav-item" data-view-target="audit" data-i18n="nav.audit"></button>
+      <button class="nav-item" data-view-target="guide" data-i18n="nav.guide"></button>
     </nav>
     <div class="sidebar-note"><span id="collector-status-dot" class="status-dot"></span><span id="collector-status" data-i18n="status.collectorUnknown"></span></div>
     <div id="sensor-telemetry-status" class="sidebar-substatus"></div>
@@ -743,6 +745,65 @@
         </table>
       </article>
     </section>
+    <section class="workspace" data-view="settings">
+      <article class="panel">
+        <div class="panel-head"><div><span class="eyebrow" data-i18n="settings.eyebrow"></span><h2 data-i18n="settings.title"></h2></div></div>
+        <p class="panel-note" data-i18n="settings.note"></p>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h3 data-i18n="settings.access.title"></h3></div>
+        <div id="settings-access" class="fact-grid"></div>
+        <p class="panel-note" data-i18n="settings.access.note"></p>
+        <div class="data-actions">
+          <button class="compact" type="button" data-copy="./aegisctl login" data-i18n="settings.copy.login"></button>
+          <button class="compact" type="button" data-copy="./aegisctl key" data-i18n="settings.copy.key"></button>
+          <button class="compact" type="button" data-copy="./aegisctl rotate-keys operator" data-i18n="settings.copy.rotate"></button>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h3 data-i18n="settings.labgeo.title"></h3><span id="settings-labgeo-source" class="status-pill">—</span></div>
+        <p class="panel-note" data-i18n="settings.labgeo.note"></p>
+        <label class="data-field"><span data-i18n="settings.labgeo.field"></span>
+          <textarea id="settings-labgeo" rows="3" spellcheck="false" placeholder="192.168.1.0/24=45.46,9.19,Milano lab;172.16.0.0/12=41.9,12.5,Roma lab"></textarea>
+        </label>
+        <div class="data-actions">
+          <button id="settings-labgeo-save" class="compact" type="button" data-i18n="settings.labgeo.save"></button>
+          <button id="settings-labgeo-reset" class="compact" type="button" data-i18n="settings.labgeo.reset"></button>
+        </div>
+        <p id="settings-labgeo-msg" class="data-message" role="status" aria-live="polite"></p>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h3 data-i18n="settings.runtime.title"></h3></div>
+        <p class="panel-note" data-i18n="settings.runtime.note"></p>
+        <table class="data-table">
+          <caption class="visually-hidden" data-i18n="settings.runtime.title"></caption>
+          <thead><tr><th scope="col" data-i18n="settings.runtime.name"></th><th scope="col" data-i18n="settings.runtime.value"></th></tr></thead>
+          <tbody id="settings-runtime"></tbody>
+        </table>
+        <div class="data-actions"><button class="compact" type="button" data-copy="./aegisctl restart" data-i18n="settings.copy.restart"></button></div>
+      </article>
+    </section>
+
+    <section class="workspace" data-view="guide">
+      <article class="panel">
+        <div class="panel-head"><div><span class="eyebrow" data-i18n="guide.eyebrow"></span><h2 data-i18n="guide.title"></h2></div></div>
+        <p class="panel-note" data-i18n="guide.note"></p>
+        <div class="guide-tools">
+          <label class="search guide-search"><span aria-hidden="true">⌕</span>
+            <input id="guide-search" type="search" data-i18n-placeholder="guide.search.placeholder" data-i18n-aria="guide.search.label" autocomplete="off">
+          </label>
+          <select id="guide-where" data-i18n-aria="guide.where.label">
+            <option value="" data-i18n="guide.where.all"></option>
+            <option value="ui" data-i18n="guide.where.ui"></option>
+            <option value="terminal" data-i18n="guide.where.terminal"></option>
+          </select>
+          <span id="guide-count" class="badge" role="status" aria-live="polite"></span>
+        </div>
+      </article>
+      <div id="guide-list" class="guide-list"></div>
+      <p id="guide-empty" class="panel-note" data-i18n="guide.empty" hidden></p>
+    </section>
+
     <section class="workspace" data-view="data">
       <section class="grid data-grid">
         <article class="panel data-wide">

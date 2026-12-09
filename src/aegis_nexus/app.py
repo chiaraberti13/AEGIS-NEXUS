@@ -50,6 +50,9 @@ from .security import SlidingWindowLimiter, verify_signed_payload
 from .sensor_sequence import SensorSequenceError, validate_heartbeat_sequence
 from .api_data import make_data_blueprint
 from .api_lab import make_lab_blueprint
+from .api_settings import make_settings_blueprint
+from . import settings_store
+from . import setup_token
 from .api_simulation import make_simulation_blueprint
 from .data_admin import ingest_paused
 from .store import Store
@@ -338,7 +341,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         enricher = LocalGeoIPEnricher(
             str(app.config.get("GEOIP_CITY_DB") or ""),
             str(app.config.get("GEOIP_ASN_DB") or ""),
-            lab_geo=str(app.config.get("LAB_GEO") or ""),
+            lab_geo=(lambda o: o if isinstance(o, str) else str(app.config.get("LAB_GEO") or ""))(
+                settings_store.get(app.config["DATABASE_PATH"], "lab_geo")),
         )
     threat_context = app.config.get("THREAT_CONTEXT")
     if threat_context is None:
@@ -357,6 +361,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         )
         validate_provider(threat_context)
 
+    app.extensions["aegis_enricher"] = enricher
     app.extensions["aegis_store"] = store
     app.extensions["aegis_alert_store"] = alert_store
     app.extensions["aegis_ioc_workspace"] = ioc_workspace
@@ -638,7 +643,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 response.headers["Retry-After"] = "30"
                 return response, 503
             return None
-        if request.path == "/api/v1/operator/status":
+        if request.path in {"/api/v1/operator/status", "/api/v1/operator/setup"}:
             return None
         if not operator_authorized():
             return jsonify({"error": "operator_unauthorized"}), 401
@@ -668,6 +673,22 @@ def create_app(test_config: dict | None = None) -> Flask:
         probe = store.operational_health(int(app.config.get("MIN_FREE_BYTES", 67_108_864)))
         status = "ok" if probe["ready"] else "degraded"
         return jsonify({"status": status}), 200 if probe["ready"] else 503
+
+    @app.post("/api/v1/operator/setup")
+    def operator_setup():
+        """Exchange the installer's one-time token (URL fragment) for the operator key. Public but single-use."""
+        remote = request.remote_addr or "unknown"
+        if not limiter.allow(f"operator-setup:{remote}", 10, 60):
+            return jsonify({"error": "rate_limited"}), 429
+        payload = request.get_json(silent=True)
+        token = str(payload.get("token", "")) if isinstance(payload, dict) else ""
+        key = str(app.config.get("OPERATOR_API_KEY") or "")
+        if not key or not setup_token.redeem(app.config["DATABASE_PATH"], token):
+            return jsonify({"error": "invalid_or_expired_token"}), 403
+        record_audit("operator.first_access", target_type="operator")
+        response = jsonify({"operator_key": key})
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/api/v1/operator/status")
     def operator_status():
@@ -986,6 +1007,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         )
     )
     app.register_blueprint(make_lab_blueprint(record_audit=record_audit))
+    app.register_blueprint(make_settings_blueprint(get_enricher=lambda: enricher, record_audit=record_audit))
     app.register_blueprint(
         make_simulation_blueprint(
             store=store, detection_engine=detection_engine, alert_store=alert_store, record_audit=record_audit
