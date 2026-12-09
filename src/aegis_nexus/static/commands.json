@@ -254,13 +254,13 @@
   "ui": null,
   "it": [
    "Test reale continuo",
-   "Genera traffico ogni N secondi finché premi Ctrl-C. In console c’è «Ripeti ogni».",
+   "Genera traffico ogni N secondi finché premi Ctrl-C. In console: «Avvia test continuo» e «Termina test».",
    "Per vedere mappa e contatori muoversi.",
    ""
   ],
   "en": [
    "Continuous real test",
-   "Generates traffic every N seconds until Ctrl-C. In the console use “Repeat every”.",
+   "Generates traffic every N seconds until Ctrl-C. In the console: “Start continuous test” and “Stop test”.",
    "To watch the map and counters move.",
    ""
   ]
@@ -311,13 +311,13 @@
   "ui": "lab",
   "it": [
    "Simulazione continua",
-   "Aggiunge nuovi eventi sintetici ogni N secondi. In console: «Tempo reale».",
+   "Aggiunge nuovi eventi sintetici ogni N secondi. In console: «Avvia simulazione live» e «Ferma simulazione live».",
    "Per una demo animata.",
    ""
   ],
   "en": [
    "Continuous simulation",
-   "Adds new synthetic events every N seconds. In the console: “Real time”.",
+   "Adds new synthetic events every N seconds. In the console: “Start live simulation” and “Stop live simulation”.",
    "For a live demo.",
    ""
   ]

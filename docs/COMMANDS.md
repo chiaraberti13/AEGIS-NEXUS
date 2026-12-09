@@ -31,10 +31,10 @@ Terminal commands run inside the project folder (`cd ~/AEGIS-NEXUS`). Where it s
 | Where | Command / page | What it does | When to use | Caution |
 |---|---|---|---|---|
 | Both | `./aegisctl test`<br>Page «Tests & demo» | **Local real test.** Sends real requests to the local web decoy. In the console: “Tests & demo → Local real test”. | To verify the sensor → collector → console chain. | The events are real; with ingestion paused they are rejected. |
-| Terminal | `./aegisctl test --watch 5` | **Continuous real test.** Generates traffic every N seconds until Ctrl-C. In the console use “Repeat every”. | To watch the map and counters move. |  |
+| Terminal | `./aegisctl test --watch 5` | **Continuous real test.** Generates traffic every N seconds until Ctrl-C. In the console: “Start continuous test” and “Stop test”. | To watch the map and counters move. |  |
 | Both | `./aegisctl ips`<br>Page «Tests & demo» | **Who contacted the decoys.** Summarises source IPs of the last 500 real events. In the console: the table in “Tests & demo”. | To see whether an IP will be placed on the map. |  |
 | Both | `./aegisctl sim load --state incident`<br>Page «Tests & demo» | **Load a simulation.** Loads labelled synthetic data. States: quiet, normal, busy, incident. In the console: “Tests & demo → Simulation”. | To try dashboards and rules without real attacks. | Replaces the previous simulation. It is not real telemetry. |
-| Both | `./aegisctl sim live --interval 5`<br>Page «Tests & demo» | **Continuous simulation.** Adds new synthetic events every N seconds. In the console: “Real time”. | For a live demo. |  |
+| Both | `./aegisctl sim live --interval 5`<br>Page «Tests & demo» | **Continuous simulation.** Adds new synthetic events every N seconds. In the console: “Start live simulation” and “Stop live simulation”. | For a live demo. |  |
 | Both | `./aegisctl sim remove`<br>Page «Tests & demo» | **Remove the simulation.** Removes only simulated data; real telemetry stays. | When the demo is over. |  |
 | Both | `./aegisctl demo`<br>Page «Tests & demo» | **Demo.** Loads the incident scenario and shows simulated data. In the console: “Tests & demo → Start the demo”. | To present the product. |  |
 | Console | Page «Dashboard» | **Choose which data to see.** The “Data shown” selector on the dashboard: real only, real + simulated, simulated only. | To avoid mixing test and working data. |  |

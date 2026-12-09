@@ -31,10 +31,10 @@ I comandi da terminale si eseguono nella cartella del progetto (`cd ~/AEGIS-NEXU
 | Dove | Comando / pagina | Cosa fa | Quando usarlo | Attenzione |
 |---|---|---|---|---|
 | Entrambi | `./aegisctl test`<br>Pagina «Test e demo» | **Test reale locale.** Invia richieste vere al decoy web locale. In console: «Test e demo → Test reale locale». | Per verificare la catena sensore → collector → console. | Gli eventi sono reali; con l’acquisizione in pausa vengono rifiutati. |
-| Terminale | `./aegisctl test --watch 5` | **Test reale continuo.** Genera traffico ogni N secondi finché premi Ctrl-C. In console c’è «Ripeti ogni». | Per vedere mappa e contatori muoversi. |  |
+| Terminale | `./aegisctl test --watch 5` | **Test reale continuo.** Genera traffico ogni N secondi finché premi Ctrl-C. In console: «Avvia test continuo» e «Termina test». | Per vedere mappa e contatori muoversi. |  |
 | Entrambi | `./aegisctl ips`<br>Pagina «Test e demo» | **Chi ha contattato le esche.** Riepiloga gli IP sorgente degli ultimi 500 eventi reali. In console: tabella in «Test e demo». | Per capire se un IP sarà posizionato sulla mappa. |  |
 | Entrambi | `./aegisctl sim load --state incident`<br>Pagina «Test e demo» | **Caricare una simulazione.** Carica dati sintetici etichettati. Stati: quiet, normal, busy, incident. In console: «Test e demo → Simulazione». | Per provare dashboard e regole senza attacchi reali. | Sostituisce la simulazione precedente. Non è telemetria reale. |
-| Entrambi | `./aegisctl sim live --interval 5`<br>Pagina «Test e demo» | **Simulazione continua.** Aggiunge nuovi eventi sintetici ogni N secondi. In console: «Tempo reale». | Per una demo animata. |  |
+| Entrambi | `./aegisctl sim live --interval 5`<br>Pagina «Test e demo» | **Simulazione continua.** Aggiunge nuovi eventi sintetici ogni N secondi. In console: «Avvia simulazione live» e «Ferma simulazione live». | Per una demo animata. |  |
 | Entrambi | `./aegisctl sim remove`<br>Pagina «Test e demo» | **Rimuovere la simulazione.** Toglie solo i dati simulati; la telemetria reale resta. | Quando finisci la demo. |  |
 | Entrambi | `./aegisctl demo`<br>Pagina «Test e demo» | **Demo.** Carica lo scenario d’incidente e mostra i dati simulati. In console: «Test e demo → Avvia la demo». | Per presentare il prodotto. |  |
 | Interfaccia | Pagina «Dashboard» | **Scegliere quali dati vedere.** Il selettore «Dati mostrati» in dashboard: solo reali, reali + simulati, solo simulati. | Per non confondere dati di prova e dati di lavoro. |  |

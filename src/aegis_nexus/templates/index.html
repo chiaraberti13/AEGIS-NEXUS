@@ -23,7 +23,7 @@
       <p data-i18n="auth.help.notThese"></p>
       <p><a href="https://github.com/chiaraberti13/AEGIS-NEXUS/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener noreferrer" data-i18n="auth.help.docs"></a></p>
     </details>
-    <button class="compact auth-language" type="button" data-lang-toggle>Inglese</button>
+    <button class="compact auth-language" type="button" data-lang-toggle>EN</button>
   </form>
 </div>
 <div id="console-shell" class="shell">
@@ -73,7 +73,7 @@
           <option value="168">7d</option>
           <option value="720">30d</option>
         </select>
-        <button id="lang-toggle" class="compact" data-lang-toggle type="button">Inglese</button>
+        <button id="lang-toggle" class="compact" data-lang-toggle type="button">EN</button>
         <span id="operator-identity" class="operator-identity" hidden></span>
         <button id="operator-lock" class="compact" type="button" data-i18n-title="auth.lock" data-i18n-aria="auth.lock">⌁</button>
       </div>
@@ -605,7 +605,7 @@
         </div>
         <p id="relation-warning" class="analytics-warning" hidden></p>
         <div class="graph-controls">
-          <select id="graph-kind-filter" aria-label="Node type"><option value="" data-i18n="relations.allKinds"></option></select>
+          <select id="graph-kind-filter" data-i18n-aria="relations.nodeType"><option value="" data-i18n="relations.allKinds"></option></select>
           <select id="graph-depth" aria-label="Graph depth">
             <option value="all" data-i18n="relations.depthAll"></option>
             <option value="1" data-i18n="relations.depth1"></option>
@@ -614,7 +614,7 @@
           </select>
           <label class="graph-toggle"><input id="graph-evidence-only" type="checkbox"> <span data-i18n="relations.evidenceOnly"></span></label>
           <button id="graph-expand" class="compact" type="button" data-i18n="relations.expand"></button>
-          <select id="graph-path-from" aria-label="Path start"><option value="" data-i18n="relations.pathFrom"></option></select>
+          <select id="graph-path-from" data-i18n-aria="relations.pathStart"><option value="" data-i18n="relations.pathFrom"></option></select>
           <select id="graph-path-to" aria-label="Path end"><option value="" data-i18n="relations.pathTo"></option></select>
           <button id="graph-find-path" class="compact" type="button" data-i18n="relations.findPath"></button>
         </div>

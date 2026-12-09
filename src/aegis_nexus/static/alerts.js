@@ -5,7 +5,7 @@
 // opening a referenced event in the investigate view, and seeding a new case
 // from the selected alert — are inverted via injected hooks that app.js
 // registers at bootstrap, so there is no import cycle.
-import { $, t, state, safeGet, requestJSON, formatDate } from "./core.js";
+import { $, t, state, safeGet, requestJSON, formatDate, sevLabel, ruleTitle, ruleDescription } from "./core.js";
 
 let openEventInInvestigate = null;
 export function setAlertEventOpener(fn) {
@@ -36,10 +36,10 @@ export function renderAlertList() {
     const head = document.createElement("div");
     head.className = "alert-list-head";
     const title = document.createElement("strong");
-    title.textContent = item.title;
+    title.textContent = ruleTitle(item);
     const severity = document.createElement("span");
     severity.className = "badge alert-severity " + String(item.severity || "info").toLowerCase();
-    severity.textContent = String(item.severity || "info").toUpperCase();
+    severity.textContent = sevLabel(item.severity).toUpperCase();
     head.append(title, severity);
     const meta = document.createElement("span");
     meta.className = "alert-list-meta";
@@ -130,15 +130,15 @@ export function renderAlertDetail(item) {
   state.selectedAlert = item;
   $("alert-empty").hidden = true;
   $("alert-detail-content").hidden = false;
-  $("alert-title").textContent = item.title || item.rule_id;
+  $("alert-title").textContent = ruleTitle(item);
   $("alert-rule").textContent = item.rule_id + " · v" + item.rule_version + " · schema " + item.schema_version;
-  $("alert-severity").textContent = String(item.severity || "info").toUpperCase();
+  $("alert-severity").textContent = sevLabel(item.severity).toUpperCase();
   $("alert-severity").className = "badge alert-severity " + String(item.severity || "info").toLowerCase();
   $("alert-confidence").textContent = String(item.confidence) + "%";
   $("alert-occurrences").textContent = String(item.occurrence_count || 1);
   $("alert-source").textContent = item.source_ip || "—";
   $("alert-session").textContent = item.session_id || "—";
-  $("alert-description").textContent = item.description || "";
+  $("alert-description").textContent = ruleDescription(item);
   $("alert-status").value = item.status || "new";
   $("alert-disposition").value = item.disposition || "";
   $("alert-tags").value = (item.tags || []).join(", ");

@@ -47,6 +47,38 @@ export const state = {
 
 export const $ = (id) => document.getElementById(id);
 export const t = (key) => (window.AEGIS_I18N[state.lang] || {})[key] || key;
+export const sevLabel = (value) => {
+  const key = "sev." + String(value || "info").toLowerCase();
+  const label = t(key);
+  return label === key ? String(value || "info") : label;
+};
+
+// Detection rule texts are stored in English by the collector; the Italian UI shows a translation by rule id.
+const RULES_IT = {
+  download_attempt: ["Comando di download di payload osservato", "Un comando acquisito contiene un’utilità o primitiva di download file di uso comune."],
+  command_staging_detected: ["Comportamento di preparazione comandi osservato", "Un comando acquisito contiene una primitiva di esecuzione o decodifica usata di solito nella fase di staging."],
+  suricata_high_severity: ["Alert Suricata ad alta severità osservato", "La telemetria Suricata osservata riporta severità 1 o 2. Conserva l’evidenza IDS senza aggiungere attribuzione."],
+  honeytoken_reuse: ["Credenziale honeytoken riutilizzata", "Una credenziale piantata di proposito nei contenuti esca è stata osservata nella telemetria normalizzata delle credenziali. È un’evidenza ad alta fedeltà di riuso di un honeytoken, non un’attribuzione all’attore."],
+  multiple_auth_failures: ["Fallimenti di autenticazione ripetuti", "Sono stati osservati {0} o più tentativi di credenziali dalla stessa sorgente entro {1} secondi."],
+  credential_bruteforce: ["Schema di brute force sulle credenziali osservato", "Sono stati osservati {0} o più tentativi di credenziali su almeno {1} nomi utente dalla stessa sorgente entro {2} secondi."],
+  credential_reuse: ["Impronta del segreto delle credenziali riutilizzata tra sorgenti", "La stessa impronta completa del segreto è stata osservata in almeno {0} eventi da almeno {1} IP sorgente entro {2} secondi. È un’evidenza di riuso, non un’attribuzione all’attore."],
+  web_scanning: ["Schema di scansione di percorsi web osservato", "Sono stati osservati {0} o più percorsi HTTP distinti dalla stessa sorgente entro {1} secondi."],
+  path_traversal_sequence: ["Sequenza ripetuta di path traversal osservata", "Sono state osservate {0} o più richieste o payload con evidenza di path traversal dalla stessa sorgente entro {1} secondi."],
+  rapid_port_sequence: ["Sequenza rapida su più porte osservata", "Sono state osservate {0} o più porte di destinazione distinte dalla stessa sorgente entro {1} secondi."],
+  recon_burst: ["Raffica di ricognizione osservata", "Sono stati osservati almeno {0} eventi con almeno {1} servizi o {2} porte dalla stessa sorgente entro {3} secondi."],
+};
+export function ruleTitle(item) {
+  const row = state.lang === "it" ? RULES_IT[item.rule_id] : null;
+  return row ? row[0] : (item.title || item.rule_id);
+}
+export function ruleDescription(item) {
+  const row = state.lang === "it" ? RULES_IT[item.rule_id] : null;
+  if (!row) return item.description || "";
+  const nums = String(item.description || "").match(/\d+/g) || [];
+  const out = row[1].replace(/\{(\d)\}/g, (_, i) => nums[Number(i)] ?? "?");
+  return out.includes("?") && nums.length === 0 && /\{\d\}/.test(row[1]) ? (item.description || "") : out;
+}
+
 export const pretty = (value) => JSON.stringify(value ?? {}, null, 2);
 
 // Which data the console shows: "real" (default), "all" (real + simulated) or "sim" (simulated only).
@@ -146,7 +178,7 @@ export function formatDate(value) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString();
+  return date.toLocaleString(state.lang === "it" ? "it-IT" : "en-GB");
 }
 
 export function fact(root, label, value) {

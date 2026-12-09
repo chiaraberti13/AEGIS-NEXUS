@@ -7,7 +7,7 @@
 import {
   state, $, t, pretty, apiHeaders, dataScope,
   getJSON, safeGet, requestJSON, currentParams, feedParams, updateFilterCount,
-  formatDate, fact,
+  formatDate, fact, sevLabel,
   setUnauthorizedHandler,
 } from "./core.js";
 import { initMap, loadGeoMap, setMapRefresh, rerenderMapText } from "./map.js";
@@ -131,7 +131,7 @@ setCaseSeeder((payload) => {
       node.setAttribute("aria-label", t(node.dataset.i18nAria));
     });
     document.querySelectorAll("[data-lang-toggle]").forEach((button) => {
-      button.textContent = t("language.target");
+      button.textContent = state.lang === "it" ? "EN" : "IT";
       button.setAttribute("aria-label", t("language.switch"));
     });
     refreshFilterLabels();
@@ -467,7 +467,7 @@ setCaseSeeder((payload) => {
   function severityBadge(value) {
     const node = document.createElement("span");
     node.className = "severity " + (value || "info");
-    node.textContent = value || "info";
+    node.textContent = sevLabel(value);
     return node;
   }
 
@@ -475,7 +475,7 @@ setCaseSeeder((payload) => {
     if (!value) return "—";
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return String(value);
-    return date.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"});
+    return date.toLocaleTimeString(state.lang === "it" ? "it-IT" : "en-GB", {hour: "2-digit", minute: "2-digit", second: "2-digit"});
   }
 
   function renderEventPagination() {
