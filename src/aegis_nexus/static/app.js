@@ -131,7 +131,7 @@ setCaseSeeder((payload) => {
       node.setAttribute("aria-label", t(node.dataset.i18nAria));
     });
     document.querySelectorAll("[data-lang-toggle]").forEach((button) => {
-      button.textContent = state.lang === "it" ? "EN" : "IT";
+      button.textContent = t("language.target");
       button.setAttribute("aria-label", t("language.switch"));
     });
     refreshFilterLabels();
