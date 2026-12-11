@@ -32,8 +32,9 @@
     <div class="brand">
       <span class="brand-mark">A</span>
       <div><strong>AEGIS-NEXUS</strong><small data-i18n="brand.subtitle"></small></div>
+      <button id="nav-toggle" class="compact nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" data-i18n="nav.menu"></button>
     </div>
-    <nav data-i18n-aria="nav.label">
+    <nav id="main-nav" data-i18n-aria="nav.label">
       <p class="nav-group" data-i18n="nav.group.monitor"></p>
       <button class="nav-item active" aria-current="page" data-view-target="dashboard" data-i18n="nav.dashboard"></button>
       <button class="nav-item" data-view-target="alerts" data-i18n="nav.alerts"></button>
@@ -118,11 +119,12 @@
         <button class="compact" type="button" data-goto="lab" data-i18n="empty.action"></button>
       </section>
       <section class="kpis">
-        <article><span data-i18n="kpi.events"></span><strong id="kpi-events">0</strong><small id="kpi-events-sim" class="kpi-sub" hidden></small></article>
-        <article><span data-i18n="kpi.ips"></span><strong id="kpi-ips">0</strong></article>
-        <article><span data-i18n="kpi.sessions"></span><strong id="kpi-sessions">0</strong></article>
-        <article><span data-i18n="kpi.critical"></span><strong id="kpi-critical">0</strong></article>
+        <article><span data-i18n="kpi.events"></span><strong id="kpi-events">0</strong><small id="kpi-events-sim" class="kpi-sub" hidden></small><small class="kpi-hint" data-i18n="kpi.events.hint"></small></article>
+        <article><span data-i18n="kpi.ips"></span><strong id="kpi-ips">0</strong><small class="kpi-hint" data-i18n="kpi.ips.hint"></small></article>
+        <article><span data-i18n="kpi.sessions"></span><strong id="kpi-sessions">0</strong><small class="kpi-hint" data-i18n="kpi.sessions.hint"></small></article>
+        <article><span data-i18n="kpi.critical"></span><strong id="kpi-critical">0</strong><small class="kpi-hint" data-i18n="kpi.critical.hint"></small></article>
       </section>
+      <p class="gloss-link"><button class="linklike" type="button" data-goto="guide" data-i18n="gloss.link"></button></p>
 
       <section class="grid primary-grid">
         <article class="panel">
@@ -198,7 +200,10 @@
         <article class="panel">
           <div class="panel-head">
             <div><span class="eyebrow" data-i18n="panel.timeline.eyebrow"></span><h2 id="timeline-title" data-i18n="panel.timeline.title"></h2></div>
-            <div class="panel-tools"><span class="badge">UTC</span><button id="export-stats" class="compact" type="button" data-i18n="report.stats"></button></div>
+            <div class="panel-tools"><span class="badge">UTC</span>
+              <details class="export-menu"><summary class="compact" data-i18n="report.export"></summary>
+                <div class="export-menu-list"><button id="export-stats" class="compact" type="button" data-i18n="report.stats"></button></div>
+              </details></div>
           </div>
           <svg id="timeline" class="timeline" viewBox="0 0 900 260" role="img" aria-labelledby="timeline-title"></svg>
           <details id="timeline-data">
@@ -815,6 +820,10 @@
           <span id="guide-count" class="badge" role="status" aria-live="polite"></span>
         </div>
       </article>
+      <details id="glossary" class="fold" open>
+        <summary><span data-i18n="gloss.title"></span></summary>
+        <dl class="glossary"><dt data-i18n="gloss.honeypot.t"></dt><dd data-i18n="gloss.honeypot.d"></dd><dt data-i18n="gloss.collector.t"></dt><dd data-i18n="gloss.collector.d"></dd><dt data-i18n="gloss.sensor.t"></dt><dd data-i18n="gloss.sensor.d"></dd><dt data-i18n="gloss.event.t"></dt><dd data-i18n="gloss.event.d"></dd><dt data-i18n="gloss.session.t"></dt><dd data-i18n="gloss.session.d"></dd><dt data-i18n="gloss.alert.t"></dt><dd data-i18n="gloss.alert.d"></dd><dt data-i18n="gloss.case.t"></dt><dd data-i18n="gloss.case.d"></dd><dt data-i18n="gloss.ioc.t"></dt><dd data-i18n="gloss.ioc.d"></dd><dt data-i18n="gloss.mitre.t"></dt><dd data-i18n="gloss.mitre.d"></dd><dt data-i18n="gloss.enrichment.t"></dt><dd data-i18n="gloss.enrichment.d"></dd><dt data-i18n="gloss.simulation.t"></dt><dd data-i18n="gloss.simulation.d"></dd><dt data-i18n="gloss.fingerprint.t"></dt><dd data-i18n="gloss.fingerprint.d"></dd></dl>
+      </details>
       <div id="guide-list" class="guide-list"></div>
       <p id="guide-empty" class="panel-note" data-i18n="guide.empty" hidden></p>
     </section>

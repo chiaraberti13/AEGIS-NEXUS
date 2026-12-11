@@ -4,6 +4,7 @@
 // Shared state and base helpers live in core.js; this module imports them as
 // live bindings and holds the view logic. Per-view modules are not split out
 // yet (they call back into these helpers — see core.js / ADR 0003).
+import { buildTimeline } from "./timelinemodel.js";
 import {
   state, $, t, pretty, apiHeaders, dataScope,
   getJSON, safeGet, requestJSON, currentParams, feedParams, updateFilterCount,
@@ -258,6 +259,25 @@ setCaseSeeder((payload) => {
     link.addEventListener("click", () => document.querySelector('.nav-item[data-view-target="' + link.dataset.goto + '"]')?.click());
   });
 
+  // Small screens: the menu is a collapsible drawer so the page content starts
+  // right under the header instead of below 13 navigation buttons.
+  const navToggle = $("nav-toggle");
+  const sidebar = document.querySelector(".sidebar");
+  function setNavOpen(open) {
+    sidebar.classList.toggle("nav-open", open);
+    navToggle.setAttribute("aria-expanded", String(open));
+  }
+  navToggle.addEventListener("click", () => setNavOpen(navToggle.getAttribute("aria-expanded") !== "true"));
+  sidebar.addEventListener("click", (event) => {
+    if (event.target.closest(".nav-item")) setNavOpen(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && navToggle.getAttribute("aria-expanded") === "true") {
+      setNavOpen(false);
+      navToggle.focus();
+    }
+  });
+
   function showView(name) {
     document.querySelectorAll("[data-view]").forEach((node) => {
       node.classList.toggle("active", node.dataset.view === name);
@@ -376,35 +396,47 @@ setCaseSeeder((payload) => {
   function timeline(id, items) {
     const svg = $(id);
     svg.replaceChildren();
-    if (!items?.length) return;
-    const W = 900, H = 260, P = 28;
-    const max = Math.max(...items.map((item) => Number(item.value) || 0), 1);
-    const points = items.map((item, index) => [
-      P + index * (W - P * 2) / Math.max(items.length - 1, 1),
-      H - P - (Number(item.value) / max) * (H - P * 2),
-    ]);
-    const grid = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    grid.setAttribute("class", "timeline-grid");
-    for (let i = 0; i < 5; i += 1) {
-      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-      const y = P + i * ((H - P * 2) / 4);
-      [["x1", P], ["x2", W - P], ["y1", y], ["y2", y]].forEach(([key, value]) => line.setAttribute(key, String(value)));
-      grid.append(line);
-    }
-    const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-    polyline.setAttribute("points", points.map((point) => point.join(",")).join(" "));
-    polyline.setAttribute("class", "timeline-line");
-    svg.append(grid, polyline);
-    points.forEach(([x, y], index) => {
-      const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      circle.setAttribute("cx", String(x));
-      circle.setAttribute("cy", String(y));
-      circle.setAttribute("r", "3");
-      circle.setAttribute("class", "timeline-dot");
-      const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-      title.textContent = items[index].label + ": " + items[index].value;
-      circle.append(title);
-      svg.append(circle);
+    // Size the chart to its real box so axis text keeps a readable size in narrow panels.
+    const measured = Math.round(svg.getBoundingClientRect().width);
+    const W = measured >= 240 ? measured : 600;
+    const H = Math.min(Math.round(W * (W < 520 ? 0.58 : 0.4)), 300);
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    const model = buildTimeline(items, {W, H, maxXTicks: W < 460 ? 4 : 6});
+    if (!model) return;
+    const NS = "http://www.w3.org/2000/svg";
+    const el = (name, attrs = {}, text) => {
+      const node = document.createElementNS(NS, name);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+    const locale = state.lang === "it" ? "it-IT" : "en-GB";
+    const spanMs = new Date(items[items.length - 1].label) - new Date(items[0].label);
+    const xFormat = new Intl.DateTimeFormat(locale, spanMs <= 48 * 3600e3
+      ? {hour: "2-digit", minute: "2-digit", timeZone: "UTC"}
+      : {day: "numeric", month: "short", timeZone: "UTC"});
+    const number = new Intl.NumberFormat(locale);
+    const axis = el("g", {class: "timeline-axis"});
+    model.yTicks.forEach((tick) => {
+      axis.append(
+        el("line", {x1: model.left, x2: model.W - model.right, y1: tick.y, y2: tick.y, class: "timeline-gridline"}),
+        el("text", {x: model.left - 8, y: tick.y + 4, "text-anchor": "end"}, number.format(Math.round(tick.value * 10) / 10)),
+      );
+    });
+    model.xTicks.forEach((tick) => {
+      axis.append(el("text", {x: tick.x, y: model.H - 10, "text-anchor": "middle"}, xFormat.format(new Date(tick.label))));
+    });
+    svg.append(axis, el("path", {d: model.areaPath, class: "timeline-area"}), el("path", {d: model.linePath, class: "timeline-line"}));
+    model.points.forEach((point, index) => {
+      const peak = index === model.peakIndex && point.value > 0;
+      const dot = el("circle", {cx: point.x, cy: point.y, r: peak ? 5 : 3.5, class: "timeline-dot" + (peak ? " peak" : "")});
+      dot.append(el("title", {}, xFormat.format(new Date(point.label)) + ": " + number.format(point.value)));
+      svg.append(dot);
+      if (peak) {
+        const anchor = point.x > model.W * 0.8 ? "end" : "middle";
+        svg.append(el("text", {x: point.x, y: Math.max(point.y - 10, 12), "text-anchor": anchor, class: "timeline-peak"},
+          t("chart.peak").replace("{n}", number.format(point.value))));
+      }
     });
   }
 
@@ -2113,6 +2145,17 @@ setCaseSeeder((payload) => {
   $("report-csv").addEventListener("click", downloadReportCSV);
   $("report-markdown").addEventListener("click", downloadReportMarkdown);
   $("export-stats").addEventListener("click", exportStats);
+  const redrawTimelines = () => {
+    if (!state.dashboard) return;
+    timeline("timeline", state.dashboard.timeline);
+    timeline("unique-ip-timeline", state.dashboard.unique_source_ip_timeline);
+  };
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(redrawTimelines, 150);
+  });
+  $("analytics-fold")?.addEventListener("toggle", redrawTimelines);
 
   // First access opened by the installer: "#setup=<one-time token>" (a URL fragment is never sent to a server).
   // The token is removed from the address bar at once and exchanged for the operator key, which is then kept in

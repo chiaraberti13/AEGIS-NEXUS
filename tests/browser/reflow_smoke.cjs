@@ -41,7 +41,24 @@ function fail(msg) {
       if (!m.mapTableHidden) fail(`map data-table is not inside a visually-hidden wrapper at ${width}px`);
       await page.close();
     }
-    console.log("REFLOW SMOKE OK: no horizontal overflow at 320/360px; map SR table preserved");
+    // Mobile menu drawer: closed by default, opens from the Menu button, closes after choosing a view,
+    // and the page header follows the chosen view.
+    {
+      const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+      await page.goto(baseURL, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('section[data-view="dashboard"].active', { timeout: 20000 });
+      const navShown = () => page.evaluate(() => getComputedStyle(document.getElementById("main-nav")).display !== "none");
+      if (await navShown()) fail("mobile menu should be collapsed by default");
+      await page.click("#nav-toggle");
+      if (!(await navShown())) fail("mobile menu did not open");
+      if ((await page.getAttribute("#nav-toggle", "aria-expanded")) !== "true") fail("aria-expanded not true when open");
+      await page.click('.nav-item[data-view-target="alerts"]');
+      if (await navShown()) fail("mobile menu should close after choosing a view");
+      const key = await page.getAttribute("#view-title", "data-i18n");
+      if (key !== "view.alerts.title") fail("page header did not follow the view: " + key);
+      await page.close();
+    }
+    console.log("REFLOW SMOKE OK: no horizontal overflow at 320/360px; map SR table preserved; mobile menu drawer works");
     await browser.close();
     process.exit(0);
   } catch (err) {
