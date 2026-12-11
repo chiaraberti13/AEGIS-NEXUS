@@ -41,6 +41,7 @@ def measure(database: Path, mode: str, requests: int, clients: int) -> dict[str,
         AEGIS_DATABASE_PATH=str(database),
         AEGIS_OPERATOR_API_KEY=operator_key,
         AEGIS_INGEST_API_KEY=sensor_key,
+        AEGIS_REQUIRE_SENSOR_SIGNATURE="false",  # the benchmark posts plain JSON; the shipped default is signed
     )
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))

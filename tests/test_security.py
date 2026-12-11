@@ -529,3 +529,22 @@ def test_operator_key_rotation_accepts_previous_key_until_cleared(tmp_path):
         assert client.get("/api/v1/events", headers={"X-Aegis-Operator-Key": key}).status_code == expected
     cleared = create_app(dict(config, OPERATOR_API_KEY_PREVIOUS="")).test_client()
     assert cleared.get("/api/v1/events", headers={"X-Aegis-Operator-Key": "old-operator"}).status_code == 401
+
+
+@pytest.mark.signed_default
+def test_signed_ingest_is_required_by_default(tmp_path, monkeypatch):
+    """Fail closed: with no configuration at all, an unsigned sensor request is refused (401)."""
+    monkeypatch.delenv("AEGIS_REQUIRE_SENSOR_SIGNATURE", raising=False)
+    app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "aegis.db"), "INGEST_API_KEY": "secret"})
+    assert app.config["REQUIRE_SENSOR_SIGNATURE"] is True
+    unsigned = app.test_client().post(
+        "/api/v1/events",
+        headers={"X-Aegis-Key": "secret"},
+        json={"honeypot": "web", "event_type": "connection", "observed": {"source_ip": "203.0.113.4"}},
+    )
+    assert unsigned.status_code == 401
+
+    # An operator can still opt out explicitly (documented for unsigned third-party feeds).
+    monkeypatch.setenv("AEGIS_REQUIRE_SENSOR_SIGNATURE", "false")
+    assert create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "b.db"),
+                       "INGEST_API_KEY": "secret"}).config["REQUIRE_SENSOR_SIGNATURE"] is False

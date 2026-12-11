@@ -31,6 +31,7 @@ aegis_nexus = ["static/*.js", "static/*.css", "static/*.json", "templates/*.html
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+markers = ["signed_default: run with the shipped default for AEGIS_REQUIRE_SENSOR_SIGNATURE (no test override)"]
 
 # Lint gate: high-signal correctness rules (pyflakes, syntax, bugbear) over the
 # whole tree. Stylistic rules (line length etc.) are intentionally not enforced.

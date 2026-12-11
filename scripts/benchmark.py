@@ -199,6 +199,7 @@ def bench_http(tmp: Path, volume: int, warmup: int) -> dict:
         "TESTING": True,
         "DATABASE_PATH": str(db),
         "INGEST_API_KEY": "bench-sensor-secret",
+        "REQUIRE_SENSOR_SIGNATURE": False,  # measures the store, not HMAC; the default is signed ingest
     })
     client = app.test_client()
     headers = {"X-Aegis-Key": "bench-sensor-secret"}

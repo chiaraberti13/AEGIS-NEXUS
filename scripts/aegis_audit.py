@@ -241,7 +241,9 @@ def stage_api(audit: Audit, env: dict[str, str]) -> None:
     db = audit.work / "audit-api.db"
     for suffix in ("", "-wal", "-shm"):
         Path(str(db) + suffix).unlink(missing_ok=True)
-    app = create_app({"TESTING": True, "DATABASE_PATH": str(db), "INGEST_API_KEY": "audit-key"})
+    # Synthetic, isolated instance that posts unsigned events: signed ingest is opted out explicitly.
+    app = create_app({"TESTING": True, "DATABASE_PATH": str(db), "INGEST_API_KEY": "audit-key",
+                      "REQUIRE_SENSOR_SIGNATURE": False})
     client = app.test_client()
 
     # Real telemetry first (so separation is meaningful).

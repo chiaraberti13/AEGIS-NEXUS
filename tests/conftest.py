@@ -38,3 +38,17 @@ def pytest_configure(config):
             "(it selects and verifies a writable work directory).",
             returncode=3,
         )
+
+
+@pytest.fixture(autouse=True)
+def _unsigned_ingest_for_unit_tests(monkeypatch, request):
+    """Most unit tests post plain JSON to the collector; the shipped default is signed ingest.
+
+    The product default (`AEGIS_REQUIRE_SENSOR_SIGNATURE` true) is asserted by
+    `tests/test_security.py::test_signed_ingest_is_required_by_default`; every other test opts out
+    here, explicitly and through the environment (never through a code path that checks for TESTING).
+    """
+    if request.node.get_closest_marker("signed_default"):
+        monkeypatch.delenv("AEGIS_REQUIRE_SENSOR_SIGNATURE", raising=False)
+    else:
+        monkeypatch.setenv("AEGIS_REQUIRE_SENSOR_SIGNATURE", "false")
