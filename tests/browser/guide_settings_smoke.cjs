@@ -37,10 +37,18 @@ const [baseURL, setupToken] = process.argv.slice(2);
     await page.locator("#guide-where").selectOption("ui");
     await page.waitForFunction(() => document.querySelectorAll(".cmd-where-terminal").length === 0);
     await page.locator("#guide-where").selectOption("");
+    // loadGuide() re-renders asynchronously: wait for the full list to be back before clicking,
+    // otherwise the click can land on an entry of the previous (filtered) list (TST-01).
+    await page.waitForFunction((n) => document.querySelectorAll(".cmd-entry").length === n, total);
     await page.locator(".cmd-code button").first().click();
     await page.waitForFunction(() => /✓|copia/i.test(document.querySelector(".cmd-code button").textContent));
     // A UI entry offers a button that opens the right page.
     await page.locator("#guide-search").fill("esportare");
+    // Wait for the filtered render (every remaining entry matches) before picking the first button.
+    await page.waitForFunction((n) => {
+      const entries = [...document.querySelectorAll(".cmd-entry")];
+      return entries.length > 0 && entries.length < n && entries.every((e) => /esportare/i.test(e.textContent));
+    }, total);
     await page.locator(".cmd-entry button:not(.cmd-code button)").first().click();
     await page.locator('[data-view="data"].active').waitFor();
 

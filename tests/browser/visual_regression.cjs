@@ -22,7 +22,7 @@ const OUT = process.env.AEGIS_VISUAL_OUT || path.join(require("os").tmpdir(), "a
 const KEY = "visual-test-operator-key-0123456789abcdef";
 // Tolerance: a pixel differs when any channel moves by more than PIXEL_DELTA;
 // a shot fails when more than MAX_RATIO of its pixels differ.
-const PIXEL_DELTA = 12;
+const PIXEL_DELTA = Number(process.env.AEGIS_VISUAL_DELTA || 12); // AEGIS_VISUAL_DELTA=0 for a strict diagnostic run
 const MAX_RATIO = 0.0003;
 
 const DESKTOP = { width: 1440, height: 900 };

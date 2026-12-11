@@ -70,6 +70,9 @@ These are the values the running app actually uses (they differ slightly from th
 | Radius | `--radius-sm` 6, `--radius` 7, `--radius-md` 8, `--radius-lg` 9, `--radius-pill` 999 px |
 | Font size | `--fs-2xs` 10, `--fs-xs` 11, `--fs-sm` 12, `--fs-md` 13, `--fs-base` 14 px |
 | Spacing (gap) | `--space-1` 4, `--space-2` 6, `--space-3` 8, `--space-4` 10, `--space-5` 14 px |
+| Component palettes | relation graph `--kind-default/-mitre/-cve/-ioc/-credential/-command/-intel`; map `--marker-outline`, `--marker-outline-soft`, `--marker-ink`; states `--ok-text`, `--ok-border`, `--bad-text`, `--warn-soft`, `--warn-text`, `--warn-border`, `--sev-critical-text`, `--peak`, `--link-soft`, `--text-meta`, `--line-card`, `--accent-border` |
+
+**Policy for one-off colours:** a colour used **once** by a single component may stay a literal next to its rule (a token per one-off value would add noise, not consistency); as soon as a value is used twice it must become a token (enforced by `tests/test_design_tokens.py`). When adding a colour, first look for a token within 3/255 per channel and use it. Values within 3/255 of an existing token were merged into it (not perceptible); the ratchet in the test only allows the literal count to go down.
 
 Reusable components (CSS classes): `.panel`, KPI card + `.kpi-hint`, `.badge` / severity badges, `.btn` (compact, icon), `.nav-item`, tables, `.empty` / `.mini-empty`, `<details class="fold">` (progressive disclosure), `.next-steps` (what to do next), `.quality-card`, bar/timeline charts with a text-table alternative.
 
@@ -150,6 +153,9 @@ Sono i valori che l'app in esecuzione usa davvero (differiscono leggermente dall
 | Raggi | `--radius-sm` 6, `--radius` 7, `--radius-md` 8, `--radius-lg` 9, `--radius-pill` 999 px |
 | Corpo del testo | `--fs-2xs` 10, `--fs-xs` 11, `--fs-sm` 12, `--fs-md` 13, `--fs-base` 14 px |
 | Spaziatura (gap) | `--space-1` 4, `--space-2` 6, `--space-3` 8, `--space-4` 10, `--space-5` 14 px |
+| Palette dei componenti | grafo relazioni `--kind-default/-mitre/-cve/-ioc/-credential/-command/-intel`; mappa `--marker-outline`, `--marker-outline-soft`, `--marker-ink`; stati `--ok-text`, `--ok-border`, `--bad-text`, `--warn-soft`, `--warn-text`, `--warn-border`, `--sev-critical-text`, `--peak`, `--link-soft`, `--text-meta`, `--line-card`, `--accent-border` |
+
+**Politica per i colori puntuali:** un colore usato **una sola volta** da un componente può restare letterale accanto alla sua regola (un token per ogni valore isolato aggiungerebbe rumore, non coerenza); appena un valore è usato due volte deve diventare un token (lo impone `tests/test_design_tokens.py`). Aggiungendo un colore cerca prima un token entro 3/255 per canale e usalo. I valori entro 3/255 da un token esistente sono stati unificati (non percepibili); il tetto del test consente solo di ridurre i letterali.
 
 Componenti riusabili (classi CSS): `.panel`, card KPI + `.kpi-hint`, `.badge` / badge di severità, `.btn` (compact, icona), `.nav-item`, tabelle, `.empty` / `.mini-empty`, `<details class="fold">` (disclosure progressiva), `.next-steps` (cosa fare ora), `.quality-card`, grafici a barre/cronologia con alternativa in tabella testuale.
 

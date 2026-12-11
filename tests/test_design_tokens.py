@@ -16,10 +16,13 @@ REQUIRED = {
     "--surface-input", "--surface-raised", "--text-subtle", "--text-strong",
     "--line-control", "--radius", "--radius-pill",
     "--fs-xs", "--fs-sm", "--fs-md", "--space-3",
+    "--kind-default", "--kind-mitre", "--kind-cve", "--kind-ioc", "--kind-credential",
+    "--kind-command", "--kind-intel", "--line-card", "--ok-text", "--ok-border", "--bad-text",
+    "--warn-text", "--warn-border", "--peak",
 }
 # Ratchet: lower these when residual literals are tokenised, never raise them.
-MAX_HEX_LITERALS = 170
-MAX_UNIQUE_HEX = 145
+MAX_HEX_LITERALS = 91
+MAX_UNIQUE_HEX = 91
 
 
 def _split() -> tuple[str, str]:
@@ -67,3 +70,21 @@ def test_hex_literal_ratchet() -> None:
     lits = [m.group(0).lower() for m in re.finditer(r"#[0-9a-fA-F]{3,8}(?![0-9a-fA-F])", body)]
     assert len(lits) <= MAX_HEX_LITERALS
     assert len(set(lits)) <= MAX_UNIQUE_HEX
+
+
+def test_no_hex_literal_is_repeated() -> None:
+    """A colour used twice must be a token; only one-off component values may stay literal."""
+    _, body = _split()
+    counts: dict[str, int] = {}
+    for m in re.finditer(r"#[0-9a-fA-F]{3,8}(?![0-9a-fA-F])", body):
+        counts[m.group(0).lower()] = counts.get(m.group(0).lower(), 0) + 1
+    repeated = {lit: n for lit, n in counts.items() if n > 1}
+    assert not repeated, f"repeated literals must become tokens: {repeated}"
+
+
+def test_every_referenced_token_is_defined() -> None:
+    """An undefined var(--x) silently falls back in the browser; catch it here."""
+    css = CSS.read_text(encoding="utf-8")
+    defined = set(re.findall(r"(--[\w-]+)\s*:", css))
+    used = set(re.findall(r"var\((--[\w-]+)", css))
+    assert not (used - defined), f"undefined tokens: {sorted(used - defined)}"
