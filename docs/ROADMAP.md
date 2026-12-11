@@ -77,6 +77,54 @@ Matrice di evidenze iniziale (baseline `685c8df`, 526 test dichiarati; 544 super
 | IN-27 | FEATURE_DONE | P1 · 0,2 g | IN-26 | Verifica manuale su OVH (produzione) con Ubuntu 26, esito riferito dall'utente: installazione, console, Dati e controllo (export/import/azzera) e controlli dashboard OK. Primo test reale su Ubuntu 26 di AEGIS-NEXUS. NON eseguiti lì: `./aegisctl audit` completo, soak, esposizione reale delle esche con GeoIP, scansioni supply chain. Restano in IN-22. |
 | IN-28 | PARTIAL | P1 · 1 g | IN-26, IN-27 | Riorganizzazione UI/UX per principianti, tranche 1 di 3 (studio multidisciplinare: UX, Information Architect, Visual/UI, Accessibility, UX Writer, AppSec). FEATURE_DONE: menu a gruppi (Monitoraggio / Laboratorio / Sistema), nuova voce «Test e demo» con la simulazione (via dal topbar), striscia di stato unica in dashboard (acquisizione + Metti in pausa / Avvia acquisizione + selettore «Dati mostrati» reali/reali+simulati/simulati), filtri comprimibili con contatore, «Azzera tutto» solo in «Dati e controllo», sezioni sempre sbloccate al login (aggiornamento stato). Test: suite 618+ passed, browser reali (nav, data, toggle simulazione, a11y, contrast, reflow). Tranche 2 FEATURE_DONE: pagina «Test e demo» in 3 schede (1 test reale locale: `POST /api/v1/lab/test` invia 8 richieste vere al decoy web configurato in `AEGIS_LAB_TEST_URL`, target fisso, rate limit 1 s, solo operatore, ripetizione dal browser; 2 simulazione; 3 demo a un clic = scenario incident, ora anche `./aegisctl demo`), tabella «Chi ha contattato le esche», stato vuoto guidato in dashboard. Test: `tests/test_lab_api.py` (decoy HTTP locale finto), browser reale. NON verificato: raggiungibilità reale di `web-decoy:8080` dal collector in Docker (da provare sulla VM). Tranche 3 FEATURE_DONE: pagina «Credenziali e configurazione» (`GET /api/v1/settings`, `PUT/DELETE /api/v1/settings/lab-geo` con applicazione live, chiavi mai mostrate), «Guida comandi» con ricerca (catalogo `commands.json` 48 voci, docs/COMANDI.md + docs/COMMANDS.md generati e verificati in sync), primo accesso con codice monouso (`setup_token.py`, `POST /api/v1/operator/setup`, `./aegisctl login`, hook installer), menu compattato scorrevole. Test: suite 628 passed/24 skipped, ruff pulito, browser reale (primo accesso, guida, settings). NON verificato su VM Docker reale: flusso token/`aegisctl login`/hook installer e `web-decoy:8080`; revisione manuale mobile/screen reader/WCAG ancora aperta (IN-22). Stato resta PARTIAL fino a prova sulla VM. Installer: se Compose V2 manca nei repository (es. Ubuntu 26.04) ora installa solo i plugin dal repository APT ufficiale Docker (firmato GPG) o, in subordine, il binario ufficiale con SHA-256; test con stub in `tests/test_installer.py`; NON verificato su una VM reale (da riprovare su OVH). Fix dopo prova OVH: la «Guida comandi» era vuota perché `static/commands.json` non era nel package-data (l'immagine Docker installa il pacchetto): aggiunto `static/*.json` + test di regressione; simulazione live e demo ora con Avvia/Ferma; sulla mappa gli eventi da IP privati rimandano a «Credenziali e configurazione» per dichiarare la posizione del laboratorio. Suite 631 passed/24 skipped. Restano solo da terminale: start/stop/restart stack, live enable, update, audit, install. |
 
+## Ciclo UX — console professionale e fruibile da tutti (2026-12-11)
+
+Origine: analisi intermedia multidisciplinare richiesta dal proprietario («ancora molto mediocre anche per come espone le cose»). Verifica fatta su `f12a771` con console reale, simulazione «incidente» e screenshot desktop IT/EN e mobile. Ruoli applicati ([COMPETENZE.md](COMPETENZE.md)): Product Lead, Roadmap Strategist, UX Designer, Information Architect, Visual Designer/Art Director, UI e Design System, Accessibility, UX Writer, Italian/English Language, Terminology, Frontend, QA. Valutazione onesta: backend, sicurezza e distribuzione sono solidi; **la presentazione no**. `FEATURE_DONE` basato solo su test automatici di esistenza dei controlli aveva nascosto il problema di usabilità, quindi IN-28 resta `PARTIAL` finché il ciclo UX non è chiuso.
+
+### Baseline misurata (prima del ciclo)
+
+| Misura | Valore |
+| --- | --- |
+| Test | 630 superati, 24 saltati; ruff pulito; 1 test browser instabile in suite completa (`test_browser_guide_settings`, passa da solo) |
+| Altezza dashboard | 3.113 px desktop · 8.347 px mobile (circa 20 pannelli di pari peso) |
+| Titolo pagina | Uguale in ogni vista («Osservazione e investigazione delle minacce») |
+| Coda alert | 87 righe per 34 storie distinte (stessa regola + stesso IP ripetuti), dettaglio vuoto all'ingresso |
+| i18n | 678 chiavi IT = EN; 48 identiche (in parte legittime) e testo IT con parole inglesi («Live Feed», «Enrichment», «cold start», «finding») |
+
+### Matrice di evidenze (problema, ruolo, rischio, costo)
+
+| Voce | Lacuna | Rischio | Costo |
+| --- | --- | --- | --- |
+| Gerarchia dashboard | Nessuna risposta immediata a «cosa sta succedendo» | Alto | M |
+| Orientamento | Titolo fisso, nessuno scopo per vista | Alto | S |
+| Alert | Duplicati, nessuna priorità, nessun «cosa fare» | Alto | M |
+| Grafici | Poca leggibilità (assi, valori), pulsante JSON nel titolo | Medio | M |
+| Linguaggio | Gergo non spiegato, mix IT/EN | Medio | M |
+| Design system | Nessun catalogo di componenti/token | Medio | L |
+| Mobile | Pagina lunga, tabelle non adattate | Medio | M |
+| Accessibilità | Contrasto etichette piccole, lettori di schermo mai provati | Medio | M |
+
+### Backlog UX
+
+| ID | Stato | Priorità · stima | Dipendenze | Criterio di chiusura ed evidenze |
+| --- | --- | --- | --- | --- |
+| UX-01 | PARTIAL | P0 · 1 g | — | Dashboard a livelli: KPI → mappa grande + andamento + top sorgenti → ultimi eventi → «Analisi dettagliate» e «Qualità dei dati» comprimibili (progressive disclosure, id e logica JS invariati). **Misurato dopo:** 1.560 px desktop (−50%), 3.217 px mobile (−61%). Obiettivo ≤ ~1.500 / ≤ ~3.000 px: **non ancora raggiunto** su mobile (resta da lavorare in UX-08). Test: `tests/browser/nav_smoke.cjs` aggiornato (le tabelle dati dei grafici stanno nella sezione chiusa), suite 632 passed. |
+| UX-02 | FEATURE_DONE | P0 · 0,3 g | — | Ogni vista ha titolo e sottotitolo propri (12 viste, IT/EN, aggiornati anche al cambio lingua); pulsante di blocco con etichetta visibile («Blocca»/«Lock»). Verificato con screenshot e suite. Non verificato con lettore di schermo. |
+| UX-03 | FEATURE_DONE | P0 · 1 g | — | Alert raggruppati per regola + IP (`static/alertgroups.js`, 3 test Node in `tests/js/alertgroups.test.mjs`): 87 alert → 34 gruppi ordinati per gravità e recenza, contatore «N alert simili», occorrenze sommate; dettaglio del primo gruppo aperto in automatico; blocco «Cosa fare adesso» per severità (IT/EN). Limite: indicazioni generiche per severità, non per regola. Etichette dei fatti corrette (non più attaccate ai valori) e elenco evidenze scorrevole. |
+| UX-04 | TODO | P1 · 1 g | UX-01 | Grafici con assi e valori leggibili, area riempita, tooltip; «Statistiche JSON» spostato in un menu «Esporta». |
+| UX-05 | PARTIAL | P1 · 0,5 g | UX-01 | Pannello integrità spostato in «Qualità dei dati» (comprimibile, fondo dashboard). Resta: pagina dedicata e testi in linguaggio semplice. |
+| UX-06 | TODO | P1 · 1 g | — | Glossario unico IT/EN, tooltip accessibili per honeypot/decoy/IOC/sessione, rimozione delle parole inglesi non intenzionali dal testo IT. Verifica con revisione linguistica contestuale. |
+| UX-07 | TODO | P1 · 2 g | UX-01 | Design system: token e componenti (`card`, `stat`, `badge`, `table`, `empty-state`) in un unico CSS documentato; nessun valore hardcoded fuori dai token. |
+| UX-08 | TODO | P1 · 1 g | UX-01 | Mobile: navigazione a drawer, KPI a 2 colonne, tabelle a schede; nessun overflow a 360/390 px; dashboard mobile ≤ ~3.000 px. |
+| UX-09 | TODO | P2 · 1 g | UX-07 | Contrasto ≥ 4,5 per tutto il testo piccolo, audit automatico pulito; **verifica umana con lettore di schermo (azione esterna)** tracciata. |
+| UX-10 | TODO | P2 · 1 g | UX-01…UX-08 | Regressione visiva con screenshot di riferimento per le viste principali; roadmap consolidata con matrice sintetica. |
+| TST-01 | TODO | P2 · 0,3 g | — | `test_browser_guide_settings` instabile nella suite completa (fallito una volta, poi superato da solo): individuare la causa (ordine/porte/timeout) e renderlo deterministico. |
+| IN-22 | TODO | P1-P2 | — | Invariata: E2E sensori, soak su PostgreSQL, verifiche manuali mobile/lettore di schermo. |
+
+### Punto di ripresa
+
+Prossime tranche, in ordine: UX-04 + UX-05 (grafici e qualità dati), UX-06 (linguaggio), UX-08 (mobile), poi UX-07/UX-09/UX-10 e TST-01. Verifiche da host reale (live mode, DB-IP, amd64) restano `DEFERRED` come sopra. Le percentuali di avanzamento si calcolano sul denominatore dichiarato: 2 attività UX su 10 `FEATURE_DONE` (UX-02, UX-03) e 2 `PARTIAL` (UX-01, UX-05).
+
 ## Supply chain
 
 - Remediata `PYSEC-2026-2858` (paramiko `rsakey.py` ammetteva SHA-1): il pin runtime passa a `paramiko>=5,<6` e il lock con hash a `paramiko==5.1.0` (dipendenze transitive già soddisfatte dal lock, hash verificati contro PyPI). Rimossa la soppressione `--ignore-vuln PYSEC-2026-2858` dalla CI e aggiornata la triage in SUPPLY_CHAIN.md: `pip-audit --requirement requirements.lock` ora riporta «No known vulnerabilities found» e la suite resta verde (520 test con PostgreSQL). Contribuisce al percorso di sicurezza/supply chain di AN-08.

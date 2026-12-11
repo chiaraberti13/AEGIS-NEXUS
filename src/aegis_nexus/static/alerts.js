@@ -5,6 +5,7 @@
 // opening a referenced event in the investigate view, and seeding a new case
 // from the selected alert — are inverted via injected hooks that app.js
 // registers at bootstrap, so there is no import cycle.
+import { groupAlerts, SEVERITY_RANK } from "./alertgroups.js";
 import { $, t, state, safeGet, requestJSON, formatDate, sevLabel, ruleTitle, ruleDescription } from "./core.js";
 
 let openEventInInvestigate = null;
@@ -21,32 +22,37 @@ export function renderAlertList() {
   const root = $("alert-list");
   if (!root) return;
   root.replaceChildren();
-  $("alert-count").textContent = String(state.alerts.length);
-  if (!state.alerts.length) {
+  const groups = groupAlerts(state.alerts);
+  $("alert-count").textContent = String(groups.length);
+  if (!groups.length) {
     const empty = document.createElement("p");
     empty.className = "mini-empty";
     empty.textContent = t("alerts.empty");
     root.append(empty);
     return;
   }
-  state.alerts.forEach((item) => {
+  groups.forEach((group) => {
+    const item = group.latest;
+    const selected = group.items.some((entry) => state.selectedAlert?.id === entry.id);
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "alert-list-item" + (state.selectedAlert?.id === item.id ? " selected" : "");
+    button.className = "alert-list-item" + (selected ? " selected" : "");
     const head = document.createElement("div");
     head.className = "alert-list-head";
     const title = document.createElement("strong");
     title.textContent = ruleTitle(item);
     const severity = document.createElement("span");
-    severity.className = "badge alert-severity " + String(item.severity || "info").toLowerCase();
-    severity.textContent = sevLabel(item.severity).toUpperCase();
+    severity.className = "badge alert-severity " + String(group.severity || "info").toLowerCase();
+    severity.textContent = sevLabel(group.severity).toUpperCase();
     head.append(title, severity);
     const meta = document.createElement("span");
     meta.className = "alert-list-meta";
-    meta.textContent = [item.rule_id + "@" + item.rule_version, item.source_ip || "—", t("alerts.status." + item.status)].join(" · ");
+    const parts = [item.source_ip || "—", t("alerts.status." + item.status)];
+    if (group.items.length > 1) parts.push(t("alerts.group.similar").replace("{n}", String(group.items.length)));
+    meta.textContent = parts.join(" · ");
     const tail = document.createElement("span");
     tail.className = "alert-list-meta";
-    tail.textContent = formatDate(item.last_seen) + " · " + t("alerts.occurrences") + ": " + String(item.occurrence_count || 1);
+    tail.textContent = t("alerts.group.latest") + ": " + formatDate(item.last_seen) + " · " + t("alerts.occurrences") + ": " + String(group.occurrences);
     button.append(head, meta, tail);
     button.addEventListener("click", () => selectAlert(item.id));
     root.append(button);
@@ -139,6 +145,11 @@ export function renderAlertDetail(item) {
   $("alert-source").textContent = item.source_ip || "—";
   $("alert-session").textContent = item.session_id || "—";
   $("alert-description").textContent = ruleDescription(item);
+  const next = $("alert-next");
+  if (next) {
+    const level = String(item.severity || "info").toLowerCase();
+    next.querySelector("p").textContent = t("alerts.next." + (SEVERITY_RANK[level] === undefined ? "info" : level));
+  }
   $("alert-status").value = item.status || "new";
   $("alert-disposition").value = item.disposition || "";
   $("alert-tags").value = (item.tags || []).join(", ");
@@ -164,6 +175,11 @@ export async function loadAlerts() {
   if (!data) return;
   state.alerts = data.items || [];
   renderAlertList();
+  // Never leave the detail pane blank while alerts exist: open the top group.
+  if (!state.selectedAlert && state.alerts.length) {
+    const top = groupAlerts(state.alerts)[0];
+    if (top) await selectAlert(top.latest.id);
+  }
 }
 
 export async function saveAlert() {

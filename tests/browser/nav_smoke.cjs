@@ -142,6 +142,10 @@ function fail(msg) {
     await page.evaluate(() => window.runConsolePoll());
     assert.equal(await page.locator("#console-refresh-status").textContent(), "");
 
+    // The detailed charts live in a collapsed "Detailed analysis" section (progressive disclosure).
+    assert.equal(await page.locator("#analytics-fold").evaluate((node) => node.open), false);
+    await page.locator("#analytics-fold > summary").click();
+    assert.equal(await page.locator("#analytics-fold").evaluate((node) => node.open), true);
     for (const id of ["timeline-data", "unique-ip-timeline-data", "heatmap-data"]) {
       const details = page.locator("#" + id);
       const summary = details.locator("summary");

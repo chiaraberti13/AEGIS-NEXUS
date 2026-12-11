@@ -92,7 +92,7 @@ main{min-width:0;padding:24px;max-width:1800px;width:100%;margin:0 auto}
 .integrity-grid span{display:block;color:#738da1;font-size:10px;text-transform:uppercase;letter-spacing:.07em}
 .integrity-grid strong{display:block;margin-top:4px;color:#cbd9e3;font-size:18px}
 .grid{display:grid;gap:10px;margin-bottom:10px}
-.primary-grid{grid-template-columns:1.25fr .9fr}
+.primary-grid{grid-template-columns:1.7fr 1fr;align-items:start}
 .signal-grid{grid-template-columns:1.25fr .9fr}
 .chart-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 .investigation-grid{grid-template-columns:minmax(430px,.9fr) minmax(520px,1.1fr)}
@@ -551,3 +551,29 @@ td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;o
 .cmd-code code{background:#0b141c;border:1px solid #243746;border-radius:6px;padding:4px 8px;font:12px ui-monospace,monospace;word-break:break-all}
 .cmd-entry p{margin:4px 0}
 .cmd-warn{color:#e3c46a}
+
+/* UX cycle: header, progressive disclosure, calmer dashboard */
+.view-subtitle{margin:4px 0 0;color:var(--muted);font-size:14px;max-width:70ch}
+.stack{display:grid;gap:10px;align-content:start}
+.signal-grid.single{grid-template-columns:1fr}
+.fold{margin-bottom:10px;border:1px solid var(--line);border-radius:9px;background:rgba(13,23,33,.6)}
+.fold>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;padding:12px 14px;font-weight:600;font-size:15px;list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:"▸";color:var(--muted);margin-right:2px}
+.fold[open]>summary::before{content:"▾"}
+.fold>summary small{color:var(--muted);font-weight:400;font-size:13px}
+.fold>summary:focus-visible{outline:2px solid #7fd6d6;outline-offset:2px}
+.fold>.grid,.fold>.panel{margin:0 10px 10px}
+.map-notes{margin-top:8px}
+.map-notes>summary{cursor:pointer;color:var(--muted);font-size:13px}
+.next-steps{margin:10px 0;padding:10px 12px;border-left:3px solid #7fd6d6;background:rgba(127,214,214,.07);border-radius:0 7px 7px 0}
+.next-steps h3{margin:0 0 4px;font-size:13px;letter-spacing:.02em}
+.next-steps p{margin:0;font-size:14px}
+@media (min-width:1100px){
+  .top-actions{flex-wrap:nowrap}
+  .search{min-width:200px;flex:0 1 260px}
+  .view-subtitle{max-width:58ch}
+}
+.alert-facts>div>span{display:block;color:var(--muted);font-size:12px;margin-bottom:2px}
+.alert-facts>div>strong{display:block}
+#alert-evidence{max-height:240px;overflow:auto}

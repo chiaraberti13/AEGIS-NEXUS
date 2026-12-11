@@ -60,7 +60,8 @@
     <header class="topbar">
       <div>
         <p class="eyebrow" data-i18n="header.eyebrow"></p>
-        <h1 data-i18n="header.title"></h1>
+        <h1 id="view-title" data-i18n="view.dashboard.title"></h1>
+        <p id="view-subtitle" class="view-subtitle" data-i18n="view.dashboard.sub"></p>
       </div>
       <div class="top-actions">
         <label class="search">
@@ -75,7 +76,7 @@
         </select>
         <button id="lang-toggle" class="compact" data-lang-toggle type="button">EN</button>
         <span id="operator-identity" class="operator-identity" hidden></span>
-        <button id="operator-lock" class="compact" type="button" data-i18n-title="auth.lock" data-i18n-aria="auth.lock">⌁</button>
+        <button id="operator-lock" class="compact" type="button" data-i18n-title="auth.lock" data-i18n-aria="auth.lock" data-i18n="auth.lockShort"></button>
       </div>
     </header>
 
@@ -123,38 +124,7 @@
         <article><span data-i18n="kpi.critical"></span><strong id="kpi-critical">0</strong></article>
       </section>
 
-      <article class="panel integrity-panel">
-        <div class="panel-head">
-          <div><span class="eyebrow" data-i18n="integrity.eyebrow"></span><h2 data-i18n="integrity.title"></h2></div>
-          <span class="provenance collector-meta" data-i18n="provenance.collector"></span>
-        </div>
-        <div class="integrity-grid">
-          <div><span data-i18n="integrity.lossyEvents"></span><strong id="quality-lossy">0</strong></div>
-          <div><span data-i18n="integrity.truncatedEvents"></span><strong id="quality-truncated">0</strong></div>
-          <div><span data-i18n="integrity.sensorTruncated"></span><strong id="quality-sensor-truncated">0</strong></div>
-          <div><span data-i18n="integrity.sensorRejected"></span><strong id="quality-sensor-rejected">0</strong></div>
-          <div><span data-i18n="integrity.redactedCredentials"></span><strong id="quality-redacted">0</strong></div>
-          <div><span data-i18n="integrity.droppedKeys"></span><strong id="quality-dropped-keys">0</strong></div>
-        </div>
-        <p class="panel-note" data-i18n="integrity.limit"></p>
-      </article>
-
       <section class="grid primary-grid">
-        <article class="panel">
-          <div class="panel-head">
-            <div><span class="eyebrow" data-i18n="panel.timeline.eyebrow"></span><h2 id="timeline-title" data-i18n="panel.timeline.title"></h2></div>
-            <div class="panel-tools"><span class="badge">UTC</span><button id="export-stats" class="compact" type="button" data-i18n="report.stats"></button></div>
-          </div>
-          <svg id="timeline" class="timeline" viewBox="0 0 900 260" role="img" aria-labelledby="timeline-title"></svg>
-          <details id="timeline-data">
-            <summary data-i18n="chart.showData"></summary>
-            <table aria-labelledby="timeline-title">
-              <thead><tr><th scope="col" data-i18n="chart.interval"></th><th scope="col" data-i18n="chart.count"></th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </details>
-        </article>
-
         <article class="panel">
           <div class="panel-head">
             <div><span class="eyebrow" data-i18n="panel.map.eyebrow"></span><h2 data-i18n="panel.map.title"></h2></div>
@@ -198,10 +168,13 @@
             <li class="lg-text" data-i18n="map.legend.size"></li>
           </ul>
           <p id="map-geoip-hint" class="panel-note map-geoip-hint" role="status" hidden></p>
-          <p id="map-keys" class="panel-note" data-i18n="map.legend.controls"></p>
+          <details class="map-notes">
+            <summary data-i18n="map.notes"></summary>
+            <p id="map-keys" class="panel-note" data-i18n="map.legend.controls"></p>
           <p class="panel-note" data-i18n="map.attributionCaveat"></p>
           <p class="panel-note" data-i18n="map.limit"></p>
           <p class="panel-note" data-i18n="map.basemap"></p>
+          </details>
           <!-- Screen-reader data-table equivalent of the map. Wrapped in a
                visually-hidden *block*: a bare visually-hidden <table> keeps its
                content's intrinsic width (table/caption layout ignores width:1px),
@@ -221,9 +194,44 @@
           </table>
           </div>
         </article>
+        <div class="stack">
+        <article class="panel">
+          <div class="panel-head">
+            <div><span class="eyebrow" data-i18n="panel.timeline.eyebrow"></span><h2 id="timeline-title" data-i18n="panel.timeline.title"></h2></div>
+            <div class="panel-tools"><span class="badge">UTC</span><button id="export-stats" class="compact" type="button" data-i18n="report.stats"></button></div>
+          </div>
+          <svg id="timeline" class="timeline" viewBox="0 0 900 260" role="img" aria-labelledby="timeline-title"></svg>
+          <details id="timeline-data">
+            <summary data-i18n="chart.showData"></summary>
+            <table aria-labelledby="timeline-title">
+              <thead><tr><th scope="col" data-i18n="chart.interval"></th><th scope="col" data-i18n="chart.count"></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </details>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><div><span class="eyebrow" data-i18n="panel.sources.eyebrow"></span><h2 data-i18n="panel.sources.title"></h2></div></div>
+          <div id="chart-source-ip" class="bar-chart"></div>
+        </article>
+        </div>
       </section>
 
-      <section class="grid signal-grid">
+      <article class="panel">
+        <div class="panel-head">
+          <div><span class="eyebrow" data-i18n="feed.eyebrow"></span><h2 data-i18n="feed.latest"></h2></div>
+          <span class="pulse"></span>
+        </div>
+        <div class="table-wrap dashboard-feed-wrap">
+          <table><thead><tr>
+            <th data-i18n="table.time"></th><th data-i18n="table.source"></th><th data-i18n="table.type"></th>
+            <th data-i18n="table.service"></th><th data-i18n="table.severity"></th>
+          </tr></thead><tbody id="dashboard-feed"></tbody></table>
+        </div>
+      </article>
+
+      <details id="analytics-fold" class="fold">
+        <summary><span data-i18n="fold.analytics"></span><small data-i18n="fold.analyticsHint"></small></summary>
+        <section class="grid signal-grid single">
         <article class="panel">
           <div class="panel-head">
             <div><span class="eyebrow" data-i18n="panel.uniqueIp.eyebrow"></span><h2 id="unique-ip-title" data-i18n="panel.uniqueIp.title"></h2></div>
@@ -238,13 +246,8 @@
             </table>
           </details>
         </article>
-        <article class="panel">
-          <div class="panel-head"><div><span class="eyebrow" data-i18n="panel.sources.eyebrow"></span><h2 data-i18n="panel.sources.title"></h2></div></div>
-          <div id="chart-source-ip" class="bar-chart"></div>
-        </article>
-      </section>
-
-      <section class="grid chart-grid">
+        </section>
+        <section class="grid chart-grid">
         <article class="panel"><div class="panel-head"><h3 data-i18n="chart.eventType"></h3></div><div id="chart-event-type" class="bar-chart"></div></article>
         <article class="panel"><div class="panel-head"><h3 data-i18n="chart.severity"></h3></div><div id="chart-severity" class="bar-chart"></div></article>
         <article class="panel"><div class="panel-head"><h3 data-i18n="chart.country"></h3></div><div id="chart-country" class="bar-chart"></div></article>
@@ -271,19 +274,26 @@
           </details>
         </article>
       </section>
+      </details>
 
-      <article class="panel">
+      <details id="quality-fold" class="fold">
+        <summary><span data-i18n="fold.quality"></span><small data-i18n="fold.qualityHint"></small></summary>
+        <article class="panel integrity-panel">
         <div class="panel-head">
-          <div><span class="eyebrow" data-i18n="feed.eyebrow"></span><h2 data-i18n="feed.latest"></h2></div>
-          <span class="pulse"></span>
+          <div><span class="eyebrow" data-i18n="integrity.eyebrow"></span><h2 data-i18n="integrity.title"></h2></div>
+          <span class="provenance collector-meta" data-i18n="provenance.collector"></span>
         </div>
-        <div class="table-wrap dashboard-feed-wrap">
-          <table><thead><tr>
-            <th data-i18n="table.time"></th><th data-i18n="table.source"></th><th data-i18n="table.type"></th>
-            <th data-i18n="table.service"></th><th data-i18n="table.severity"></th>
-          </tr></thead><tbody id="dashboard-feed"></tbody></table>
+        <div class="integrity-grid">
+          <div><span data-i18n="integrity.lossyEvents"></span><strong id="quality-lossy">0</strong></div>
+          <div><span data-i18n="integrity.truncatedEvents"></span><strong id="quality-truncated">0</strong></div>
+          <div><span data-i18n="integrity.sensorTruncated"></span><strong id="quality-sensor-truncated">0</strong></div>
+          <div><span data-i18n="integrity.sensorRejected"></span><strong id="quality-sensor-rejected">0</strong></div>
+          <div><span data-i18n="integrity.redactedCredentials"></span><strong id="quality-redacted">0</strong></div>
+          <div><span data-i18n="integrity.droppedKeys"></span><strong id="quality-dropped-keys">0</strong></div>
         </div>
+        <p class="panel-note" data-i18n="integrity.limit"></p>
       </article>
+      </details>
     </section>
 
     <section class="workspace" data-view="alerts">
@@ -327,6 +337,7 @@
               <div><span data-i18n="alerts.session"></span><strong id="alert-session"></strong></div>
             </div>
             <p id="alert-description" class="panel-note"></p>
+            <div id="alert-next" class="next-steps"><h3 data-i18n="alerts.next.title"></h3><p></p></div>
             <div class="case-form-row">
               <label><span data-i18n="alerts.status"></span>
                 <select id="alert-status">

@@ -262,6 +262,14 @@ setCaseSeeder((payload) => {
     document.querySelectorAll("[data-view]").forEach((node) => {
       node.classList.toggle("active", node.dataset.view === name);
     });
+    // The page header names the current view (title + one-line purpose), so the
+    // user always knows where they are and what the page is for.
+    [["view-title", "title"], ["view-subtitle", "sub"]].forEach(([id, part]) => {
+      const node = $(id);
+      if (!node) return;
+      node.dataset.i18n = "view." + name + "." + part;
+      node.textContent = t(node.dataset.i18n);
+    });
     document.querySelectorAll("[data-view-target]").forEach((node) => {
       const current = node.dataset.viewTarget === name;
       node.classList.toggle("active", current);
