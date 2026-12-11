@@ -790,11 +790,13 @@
         <div class="panel-head"><h3 data-i18n="lab.src.title"></h3><button id="lab-sources-refresh" class="compact" type="button" data-i18n="lab.src.refresh"></button></div>
         <p class="panel-note" data-i18n="lab.src.note"></p>
         <p id="lab-sources-empty" class="panel-note" data-i18n="lab.src.empty"></p>
+        <div class="table-scroll">
         <table id="lab-sources-table" class="data-table" hidden>
           <caption class="visually-hidden" data-i18n="lab.src.title"></caption>
           <thead><tr><th scope="col" data-i18n="lab.src.ip"></th><th scope="col" data-i18n="lab.src.events"></th><th scope="col" data-i18n="lab.src.last"></th><th scope="col" data-i18n="lab.src.services"></th><th scope="col" data-i18n="lab.src.map"></th></tr></thead>
           <tbody id="lab-sources-body"></tbody>
         </table>
+        </div>
       </article>
     </section>
     <section class="workspace" data-view="settings">
@@ -827,11 +829,13 @@
       <article class="panel">
         <div class="panel-head"><h3 data-i18n="settings.runtime.title"></h3></div>
         <p class="panel-note" data-i18n="settings.runtime.note"></p>
+        <div class="table-scroll">
         <table class="data-table">
           <caption class="visually-hidden" data-i18n="settings.runtime.title"></caption>
           <thead><tr><th scope="col" data-i18n="settings.runtime.name"></th><th scope="col" data-i18n="settings.runtime.value"></th></tr></thead>
           <tbody id="settings-runtime"></tbody>
         </table>
+        </div>
         <div class="data-actions"><button class="compact" type="button" data-copy="./aegisctl restart" data-i18n="settings.copy.restart"></button></div>
       </article>
     </section>

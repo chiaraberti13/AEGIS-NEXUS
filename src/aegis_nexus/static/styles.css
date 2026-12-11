@@ -58,6 +58,7 @@
   --peak:#f2c36b;
   --radius-pill:999px;
   /* UX-07 scales: spacing (px), type, radius, stacking */
+  --target-min:24px;
   --sp-2:2px;
   --sp-3:3px;
   --sp-4:4px;
@@ -848,3 +849,11 @@ td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--
 .quality-do{padding:var(--sp-8) var(--sp-10);border-left:3px solid var(--amber);background:var(--quality-do-bg);border-radius:0 var(--radius) var(--radius) 0}
 @media(max-width:1100px){.quality-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:620px){.quality-grid{grid-template-columns:1fr}}
+
+/* Target size (WCAG 2.2 2.5.8, 24 CSS px) and narrow-screen reflow (1.4.10) — found by tests/browser/viewport_matrix_smoke.cjs */
+.linklike,summary,.data-check{padding-block:var(--sp-3)}
+.bar-row{min-height:var(--target-min)}
+#sim-state{min-height:var(--target-min)}
+.data-field{grid-template-columns:minmax(0,1fr)}
+.data-field input[type=file],.data-field input[type=text]{width:100%;min-width:0;box-sizing:border-box}
+.table-scroll{overflow-x:auto;max-width:100%}

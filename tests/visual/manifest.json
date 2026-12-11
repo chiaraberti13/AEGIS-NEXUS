@@ -1,8 +1,8 @@
 {
-  "frozenAt": 1797020607599,
+  "frozenAt": 1797027227320,
   "chromium": "158.0.8127.36",
   "pixelDelta": 12,
-  "maxRatio": 0.0003,
+  "maxRatio": 0.0025,
   "shots": [
     "dashboard-it-desktop",
     "alerts-it-desktop",

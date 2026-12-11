@@ -63,7 +63,7 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _wait_port(port: int, timeout: float = 25.0) -> None:
+def _wait_port(port: int, timeout: float = 60.0) -> None:
     end = time.time() + timeout
     while time.time() < end:
         try:
@@ -150,7 +150,7 @@ class Stack:
         for name in ("ssh", "smtp", "redis", "mysql", "smb", "tcp", "ftp", "telnet", "web"):
             _wait_port(self.ports[name])
 
-    def stop(self) -> None:
+    def stop_sensors(self) -> None:
         for proc in self.procs:
             proc.terminate()
         for proc in self.procs:
@@ -160,6 +160,17 @@ class Stack:
                 proc.kill()
         for log in self.logs:
             log.close()
+        self.procs, self.logs = [], []
+
+    def log_tails(self) -> str:
+        out = []
+        for path in sorted(self.tmp.glob("*.log")):
+            text = path.read_text(errors="replace").strip()
+            out.append(f"--- {path.name}: {text[-400:] or '(empty)'}")
+        return "\n".join(out)
+
+    def stop(self) -> None:
+        self.stop_sensors()
         self.server.shutdown()
 
     def api(self, path: str):
@@ -189,7 +200,17 @@ class Stack:
 def stack(tmp_path_factory):
     s = Stack(tmp_path_factory.mktemp("sensors-e2e"))
     try:
-        s.start_all()
+        # A port picked with bind(0) can be taken by another process before the sensor binds it (an
+        # inherent race on a busy CI host): retry with fresh ports and show the sensor logs if it persists.
+        for attempt in (1, 2, 3):
+            try:
+                s.start_all()
+                break
+            except AssertionError as exc:
+                logs = s.log_tails()
+                s.stop_sensors()
+                if attempt == 3:
+                    raise AssertionError(f"sensor stack did not start after 3 attempts: {exc}\n{logs}") from exc
         yield s
     finally:
         s.stop()
