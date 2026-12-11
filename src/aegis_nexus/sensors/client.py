@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import secrets
@@ -107,18 +108,40 @@ class SensorClient:
         payload = json.dumps(event, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace")
         if len(payload) > MAX_EVENT_BYTES:
             return False
-        headers = {
-            "Content-Type": "application/json",
-            "X-Aegis-Key": self.key,
-            "X-Aegis-Sensor": self.honeypot,
-        }
-        if self.sign_requests:
-            headers.update(self._signed_headers(payload))
-        request = urllib.request.Request(self.url, data=payload, headers=headers, method="POST")
+        # One immediate retry, only for failures that are transient on the collector side and
+        # where a fresh signature is safe: a connection reset (gunicorn recycling a worker) or
+        # HTTP 503 (SQLite writer busy). A timeout is never retried (it would block the decoy
+        # thread for another full timeout). The retry carries the same event id, so if the first
+        # attempt had in fact been stored the collector answers 409 duplicate_event, which counts
+        # as delivered; every other failure is a local drop, visible as a sequence gap.
+        for attempt in (1, 2):
+            headers = {
+                "Content-Type": "application/json",
+                "X-Aegis-Key": self.key,
+                "X-Aegis-Sensor": self.honeypot,
+            }
+            if self.sign_requests:
+                headers.update(self._signed_headers(payload))
+            request = urllib.request.Request(self.url, data=payload, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                    return 200 <= response.status < 300
+            except urllib.error.HTTPError as exc:
+                if attempt == 2 and exc.code == 409 and self._is_duplicate_event(exc):
+                    return True
+                if exc.code != 503:
+                    return False
+            except (ConnectionResetError, http.client.RemoteDisconnected):
+                pass
+            except (urllib.error.URLError, TimeoutError, OSError):
+                return False
+        return False
+
+    @staticmethod
+    def _is_duplicate_event(exc: urllib.error.HTTPError) -> bool:
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                return 200 <= response.status < 300
-        except (urllib.error.URLError, TimeoutError, OSError):
+            return json.loads(exc.read(4096).decode("utf-8", "replace")).get("error") == "duplicate_event"
+        except (OSError, ValueError, AttributeError):
             return False
 
     def quarantine_artifact(

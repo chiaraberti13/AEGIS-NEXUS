@@ -66,8 +66,16 @@ class FTPDataHandler(socketserver.BaseRequestHandler):
 
 
 
-def _readline_with_status(stream: BinaryIO) -> tuple[str, dict | None]:
+def _readline_with_status(stream: BinaryIO) -> tuple[str | None, dict | None]:
+    """Read one bounded line. ``(None, None)`` means the peer closed (EOF).
+
+    EOF must stay distinguishable from an empty line: reading it as an empty
+    username/password fabricated credential events and made the sensor write
+    its prompt to an already closed socket.
+    """
     data = stream.readline(MAX_LINE + 1)
+    if not data:
+        return None, None
     if len(data) > MAX_LINE:
         return "", {
             "reason": "line_too_long",
@@ -79,7 +87,7 @@ def _readline_with_status(stream: BinaryIO) -> tuple[str, dict | None]:
 
 def _readline(stream: BinaryIO) -> str:
     line, _status = _readline_with_status(stream)
-    return line
+    return line or ""
 
 
 class BaseHandler(socketserver.StreamRequestHandler):

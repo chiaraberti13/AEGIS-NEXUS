@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import socketserver
 import time
@@ -21,6 +22,13 @@ from .persona import load_persona
 from .registry import register_sensor
 
 HOST_KEY = paramiko.RSAKey.generate(2048)
+
+# Every scanner that connects and vanishes before sending its banner makes paramiko's
+# transport thread log "Exception (server): ..." plus a multi-line traceback at ERROR.
+# For a honeypot that is routine hostile-client behaviour, already recorded as sensor
+# events; left alone it floods the container log. Genuine sensor faults are not logged
+# through this logger.
+logging.getLogger("paramiko.transport").setLevel(logging.CRITICAL)
 MAX_COMMAND = 512
 # RFC 4253 §4.2 caps the SSH identification string at 255 bytes.
 MAX_SSH_IDENTIFICATION = 255

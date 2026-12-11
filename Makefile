@@ -1,4 +1,4 @@
-.PHONY: install test run up down ps smoke logs backup egress-validate egress-guard egress-status egress-remove verify-integrity verify-restore sbom sast audit typecheck lint pcap-smoke
+.PHONY: install test run up down ps smoke logs backup egress-validate egress-guard egress-status egress-remove verify-integrity verify-restore sbom sast audit typecheck lint pcap-smoke soak
 
 install:
 	python -m pip install -e '.[dev]'
@@ -71,3 +71,6 @@ egress-remove:
 # a real host (e.g. Ubuntu). Override the decoy with AEGIS_PCAP_SMOKE_DECOY.
 pcap-smoke:
 	@bash scripts/pcap_smoke.sh
+
+soak:
+	python scripts/soak.py --duration $(or $(DURATION),120) --clients $(or $(CLIENTS),12)

@@ -712,3 +712,31 @@ def test_static_app_uses_text_content_for_behavioral_finding_evidence(tmp_path):
     assert 'baseline.textContent = pretty({' in script
     assert 'safeGet("/api/v1/analytics/events/"' in script
     assert "chartDrilldown(behavior, String(item.label))" in script
+
+
+def test_write_lock_saturation_is_503_with_retry_after_not_a_500(tmp_path, monkeypatch, caplog):
+    """SQLite 'database is locked' (writer busy past busy_timeout) is explicit back-pressure, not a crash."""
+    import sqlite3
+
+    app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "aegis.db"), "INGEST_API_KEY": "secret"})
+    client = app.test_client()
+    store = app.extensions["aegis_store"]
+    event = {"honeypot": "web", "event_type": "connection",
+             "observed": {"source_ip": "203.0.113.4", "service": "http", "protocol": "tcp", "destination_port": 80}}
+
+    def locked(*_args, **_kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(store, "ingest", locked)
+    response = client.post("/api/v1/events", headers={"X-Aegis-Key": "secret"}, json=event)
+    assert response.status_code == 503
+    assert response.headers["Retry-After"] == "1"
+    assert response.get_json()["error"] == "storage_busy"
+    assert not any(record.exc_info for record in caplog.records), "no traceback for a busy writer"
+
+    # Any other database error stays a 500 (it is a real fault, not back-pressure).
+    def broken(*_args, **_kwargs):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(store, "ingest", broken)
+    assert client.post("/api/v1/events", headers={"X-Aegis-Key": "secret"}, json=event).status_code == 500

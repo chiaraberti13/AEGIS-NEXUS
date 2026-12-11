@@ -512,6 +512,19 @@ def create_app(test_config: dict | None = None) -> Flask:
         app.logger.warning("aegis-load-shed: free_bytes=%d below min_free_bytes=%d", free, threshold)
         return jsonify({"error": "load_shed", "detail": "insufficient free storage; telemetry shed (evidence loss)"}), 503
 
+    def _storage_busy(exc: sqlite3.OperationalError) -> bool:
+        message = str(exc).lower()
+        return "database is locked" in message or "database table is locked" in message
+
+    def _storage_busy_response() -> tuple[Response, int]:
+        # The single SQLite writer stayed locked beyond busy_timeout (sustained write saturation).
+        # Say so explicitly (503 + Retry-After) instead of a generic 500 with a traceback: the
+        # sensor's sequence gap still accounts for the undelivered event.
+        app.logger.warning("aegis-storage-busy: write lock not acquired within busy_timeout; ingest refused (503)")
+        response = jsonify({"error": "storage_busy", "detail": "write lock busy; retry later"})
+        response.headers["Retry-After"] = "1"
+        return response, 503
+
     def sensor_auth_failure(sensor_id: str, raw_body: bytes) -> tuple[Response, int] | None:
         error = sensor_authorization_error(sensor_id, raw_body)
         if error is None:
@@ -841,6 +854,11 @@ def create_app(test_config: dict | None = None) -> Flask:
             return jsonify({"error": "validation_error", "detail": str(exc)}), 422
         except HTTPException as exc:  # malformed JSON etc.: a client error, never a 500
             return jsonify({"error": "bad_request", "detail": exc.description}), exc.code or 400
+        except sqlite3.OperationalError as exc:
+            if _storage_busy(exc):
+                return _storage_busy_response()
+            app.logger.exception("event ingestion failed")
+            return jsonify({"error": "ingestion_failed"}), 500
         except Exception:
             app.logger.exception("event ingestion failed")
             return jsonify({"error": "ingestion_failed"}), 500
@@ -883,6 +901,11 @@ def create_app(test_config: dict | None = None) -> Flask:
             return jsonify({"error": "clock_validation_error", "detail": str(exc)}), 422
         except (SuricataValidationError, EventValidationError) as exc:
             return jsonify({"error": "validation_error", "detail": str(exc)}), 422
+        except sqlite3.OperationalError as exc:
+            if _storage_busy(exc):
+                return _storage_busy_response()
+            app.logger.exception("suricata ingestion failed")
+            return jsonify({"error": "ingestion_failed"}), 500
         except Exception:
             app.logger.exception("suricata ingestion failed")
             return jsonify({"error": "ingestion_failed"}), 500
