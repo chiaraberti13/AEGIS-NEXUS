@@ -104,3 +104,10 @@ Stati: PASS/FAIL/ERROR/BLOCKED/SKIPPED/NOT_RUN. Non copre: egress guard iptables
 ## Data & control view (IN-26)
 
 Covered by `tests/test_data_admin.py` (export/validate/restore/reset/ingest pause), `tests/test_browser_data.py` (real browser: guarded actions, typed confirmation, IT/EN), the nav smoke test and the API matrix. The binary export route is excluded from the text-based simulation-separation scans (`SEP-01`). Real PostgreSQL checks: run `tests/test_postgres_migrations.py` and `tests/test_backend_compatibility.py` with `AEGIS_TEST_POSTGRES_DSN` set (verified once against an ephemeral PostgreSQL 16: 38 passed).
+
+## UI regression: contrast and visual baselines / Regressione UI: contrasto e riferimenti visivi
+
+- **Contrast (always on):** `tests/test_browser_contrast.py` audits every visible text element of every view, in IT and EN, against WCAG 2.2 AA 1.4.3 (4.5:1; 3:1 for large text). Disabled controls are exempt and counted separately. Use the `--text-*` tokens: a lighter value passes, a darker one fails the test.
+- **Visual baselines (opt-in):** `AEGIS_VISUAL=1 pytest tests/test_browser_visual.py` compares 11 screenshots with `tests/visual/baseline/`. API answers are replayed from `tests/visual/api-fixture.json` with a frozen browser clock, so the result does not depend on the backend. Baselines depend on fonts and the Chromium build; the test skips itself on another Chromium major version.
+- **After an intentional UI change**, load the `incident` simulation in a console started with `AEGIS_OPERATOR_API_KEY=visual-test-operator-key-0123456789abcdef`, then run `node tests/browser/visual_regression.cjs update http://127.0.0.1:<port>/` and commit the changed files in `tests/visual/` (review the PNGs first).
+- **Italiano:** il contrasto è sempre verificato (tutte le viste, IT/EN). I riferimenti visivi sono opzionali (`AEGIS_VISUAL=1`) perché dipendono da font e versione di Chromium. Dopo una modifica voluta dell'interfaccia rigenera con il comando `update` sopra, dopo aver caricato la simulazione «incident», e controlla i PNG prima del commit.
