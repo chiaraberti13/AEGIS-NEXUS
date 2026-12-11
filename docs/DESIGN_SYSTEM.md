@@ -67,12 +67,13 @@ These are the values the running app actually uses (they differ slightly from th
 | Text | `--text-strong`, `--text-bright`, `--text-soft`, `--text-subtle`, `--text-faint` |
 | Lines | `--line-control`, `--line-subtle`, `--line-hover`, `--line-faint`, `--line-dim` |
 | Focus / accent | `--focus`, `--accent-warm`, `--accent-sand` |
-| Radius | `--radius-sm` 6, `--radius` 7, `--radius-md` 8, `--radius-lg` 9, `--radius-pill` 999 px |
-| Font size | `--fs-2xs` 10, `--fs-xs` 11, `--fs-sm` 12, `--fs-md` 13, `--fs-base` 14 px |
-| Spacing (gap) | `--space-1` 4, `--space-2` 6, `--space-3` 8, `--space-4` 10, `--space-5` 14 px |
-| Component palettes | relation graph `--kind-default/-mitre/-cve/-ioc/-credential/-command/-intel`; map `--marker-outline`, `--marker-outline-soft`, `--marker-ink`; states `--ok-text`, `--ok-border`, `--bad-text`, `--warn-soft`, `--warn-text`, `--warn-border`, `--sev-critical-text`, `--peak`, `--link-soft`, `--text-meta`, `--line-card`, `--accent-border` |
+| Radius | `--radius-2xs` 2, `--radius-xs` 5, `--radius-sm` 6, `--radius` 7, `--radius-md` 8, `--radius-lg` 9, `--radius-xl` 10, `--radius-2xl` 12, `--radius-3xl` 20, `--radius-pill` 999 px, `--radius-round` 50% |
+| Font size | `--fs-3xs` 9, `--fs-2xs` 10, `--fs-micro` 10.5, `--fs-xs` 11, `--fs-sm` 12, `--fs-md` 13, `--fs-base` 14, `--fs-lg` 15, `--fs-xl` 18, `--fs-2xl` 22, `--fs-3xl` 24, `--fs-4xl` 26 px |
+| Spacing (padding, margin, gap) | `--sp-N` where N is the value in px: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 26 |
+| Component tokens | every other colour, shadow and animation duration is a token named after its component and role (`--<component>-bg`, `-fg`, `-border`, `-fill`, `-stroke`, `--shadow-<component>`, `--motion-<component>-<kind>`); stacking `--z-1`…`--z-5`, `--z-10`, `--z-modal` |
+| Shared palettes | relation graph `--kind-default/-mitre/-cve/-ioc/-credential/-command/-intel`; map `--marker-outline`, `--marker-outline-soft`, `--marker-ink`; states `--ok-text`, `--ok-border`, `--bad-text`, `--warn-soft`, `--warn-text`, `--warn-border`, `--sev-critical-text`, `--peak`, `--link-soft`, `--text-meta`, `--line-card`, `--accent-border` |
 
-**Policy for one-off colours:** a colour used **once** by a single component may stay a literal next to its rule (a token per one-off value would add noise, not consistency); as soon as a value is used twice it must become a token (enforced by `tests/test_design_tokens.py`). When adding a colour, first look for a token within 3/255 per channel and use it. Values within 3/255 of an existing token were merged into it (not perceptible); the ratchet in the test only allows the literal count to go down.
+**Rule: no design value outside `:root`.** In covered properties — colours (hex, `rgb()`, `rgba()`, `hsl()`), `box-shadow`, animation durations, `font-size`, `border-radius`, `padding`/`margin`/`gap`, `z-index` — write `var(--token)`, never a literal. Not tokenised on purpose: layout geometry (width, height, offsets, grid tracks), `line-height`, `letter-spacing`, negative margins. When you need a new value, add a token to `:root` first. `tests/test_design_tokens.py` enforces all of this; a computed-style comparison of every element in every view proved the tokenisation changed nothing.
 
 Reusable components (CSS classes): `.panel`, KPI card + `.kpi-hint`, `.badge` / severity badges, `.btn` (compact, icon), `.nav-item`, tables, `.empty` / `.mini-empty`, `<details class="fold">` (progressive disclosure), `.next-steps` (what to do next), `.quality-card`, bar/timeline charts with a text-table alternative.
 
@@ -150,12 +151,13 @@ Sono i valori che l'app in esecuzione usa davvero (differiscono leggermente dall
 | Testo | `--text-strong`, `--text-bright`, `--text-soft`, `--text-subtle`, `--text-faint` |
 | Linee | `--line-control`, `--line-subtle`, `--line-hover`, `--line-faint`, `--line-dim` |
 | Focus / accento | `--focus`, `--accent-warm`, `--accent-sand` |
-| Raggi | `--radius-sm` 6, `--radius` 7, `--radius-md` 8, `--radius-lg` 9, `--radius-pill` 999 px |
-| Corpo del testo | `--fs-2xs` 10, `--fs-xs` 11, `--fs-sm` 12, `--fs-md` 13, `--fs-base` 14 px |
-| Spaziatura (gap) | `--space-1` 4, `--space-2` 6, `--space-3` 8, `--space-4` 10, `--space-5` 14 px |
-| Palette dei componenti | grafo relazioni `--kind-default/-mitre/-cve/-ioc/-credential/-command/-intel`; mappa `--marker-outline`, `--marker-outline-soft`, `--marker-ink`; stati `--ok-text`, `--ok-border`, `--bad-text`, `--warn-soft`, `--warn-text`, `--warn-border`, `--sev-critical-text`, `--peak`, `--link-soft`, `--text-meta`, `--line-card`, `--accent-border` |
+| Raggi | `--radius-2xs` 2, `--radius-xs` 5, `--radius-sm` 6, `--radius` 7, `--radius-md` 8, `--radius-lg` 9, `--radius-xl` 10, `--radius-2xl` 12, `--radius-3xl` 20, `--radius-pill` 999 px, `--radius-round` 50% |
+| Corpo del testo | `--fs-3xs` 9, `--fs-2xs` 10, `--fs-micro` 10,5, `--fs-xs` 11, `--fs-sm` 12, `--fs-md` 13, `--fs-base` 14, `--fs-lg` 15, `--fs-xl` 18, `--fs-2xl` 22, `--fs-3xl` 24, `--fs-4xl` 26 px |
+| Spaziatura (padding, margini, gap) | `--sp-N` dove N è il valore in px: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 26 |
+| Token di componente | ogni altro colore, ombra e durata di animazione è un token col nome del componente e del ruolo (`--<componente>-bg`, `-fg`, `-border`, `-fill`, `-stroke`, `--shadow-<componente>`, `--motion-<componente>-<tipo>`); livelli `--z-1`…`--z-5`, `--z-10`, `--z-modal` |
+| Palette condivise | grafo relazioni `--kind-default/-mitre/-cve/-ioc/-credential/-command/-intel`; mappa `--marker-outline`, `--marker-outline-soft`, `--marker-ink`; stati `--ok-text`, `--ok-border`, `--bad-text`, `--warn-soft`, `--warn-text`, `--warn-border`, `--sev-critical-text`, `--peak`, `--link-soft`, `--text-meta`, `--line-card`, `--accent-border` |
 
-**Politica per i colori puntuali:** un colore usato **una sola volta** da un componente può restare letterale accanto alla sua regola (un token per ogni valore isolato aggiungerebbe rumore, non coerenza); appena un valore è usato due volte deve diventare un token (lo impone `tests/test_design_tokens.py`). Aggiungendo un colore cerca prima un token entro 3/255 per canale e usalo. I valori entro 3/255 da un token esistente sono stati unificati (non percepibili); il tetto del test consente solo di ridurre i letterali.
+**Regola: nessun valore di design fuori da `:root`.** Nelle proprietà coperte — colori (hex, `rgb()`, `rgba()`, `hsl()`), `box-shadow`, durate delle animazioni, `font-size`, `border-radius`, `padding`/`margin`/`gap`, `z-index` — scrivi `var(--token)`, mai un letterale. Non sono tokenizzati di proposito: geometria di layout (larghezze, altezze, offset, colonne della griglia), `line-height`, `letter-spacing`, margini negativi. Se serve un valore nuovo, aggiungi prima il token in `:root`. `tests/test_design_tokens.py` lo fa rispettare; un confronto degli stili calcolati di ogni elemento in ogni vista ha dimostrato che la tokenizzazione non ha cambiato nulla.
 
 Componenti riusabili (classi CSS): `.panel`, card KPI + `.kpi-hint`, `.badge` / badge di severità, `.btn` (compact, icona), `.nav-item`, tabelle, `.empty` / `.mini-empty`, `<details class="fold">` (disclosure progressiva), `.next-steps` (cosa fare ora), `.quality-card`, grafici a barre/cronologia con alternativa in tabella testuale.
 

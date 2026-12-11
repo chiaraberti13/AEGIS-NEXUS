@@ -1,8 +1,10 @@
 """Guard for the design-token layer of styles.css (ROADMAP UX-07).
 
-Tokens live in the first ``:root`` rule. A literal that equals a token value
-must use ``var(--token)`` instead; the number of remaining hex literals may
-only decrease (ratchet), never grow.
+All design values live in the first ``:root`` rule. Outside it, the covered
+properties must reference tokens: colours (hex, rgb/rgba/hsl/hsla), shadows,
+animation durations, font sizes, radii, spacing (padding, margin, gap) and
+z-index. Layout geometry (width, height, offsets, grid tracks, line height,
+letter spacing) is deliberately not tokenised.
 """
 
 from __future__ import annotations
@@ -14,15 +16,13 @@ CSS = Path(__file__).resolve().parents[1] / "src/aegis_nexus/static/styles.css"
 REQUIRED = {
     "--bg", "--panel", "--line", "--text", "--muted", "--focus",
     "--surface-input", "--surface-raised", "--text-subtle", "--text-strong",
-    "--line-control", "--radius", "--radius-pill",
-    "--fs-xs", "--fs-sm", "--fs-md", "--space-3",
+    "--line-control", "--radius", "--radius-pill", "--radius-round",
+    "--fs-xs", "--fs-sm", "--fs-md", "--sp-4", "--sp-8", "--z-modal",
     "--kind-default", "--kind-mitre", "--kind-cve", "--kind-ioc", "--kind-credential",
     "--kind-command", "--kind-intel", "--line-card", "--ok-text", "--ok-border", "--bad-text",
     "--warn-text", "--warn-border", "--peak",
 }
-# Ratchet: lower these when residual literals are tokenised, never raise them.
-MAX_HEX_LITERALS = 91
-MAX_UNIQUE_HEX = 91
+COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}(?![0-9a-fA-F])|\b(?:rgba?|hsla?)\([^)]*\)")
 
 
 def _split() -> tuple[str, str]:
@@ -31,55 +31,51 @@ def _split() -> tuple[str, str]:
     return css[:end], css[end:]
 
 
-def _tokens(root: str) -> dict[str, str]:
-    return {m.group(1): m.group(2) for m in re.finditer(r"(--[\w-]+):\s*([^;}]+)", root)}
+def _declarations(body: str):
+    for rule in re.finditer(r"([^{}]+)\{([^{}]*)\}", body):
+        if rule.group(1).strip().startswith("@"):
+            continue
+        for decl in re.finditer(r"(?:^|;)\s*([a-z-]+)\s*:([^;]*)", rule.group(2)):
+            yield rule.group(1).strip(), decl.group(1), decl.group(2).strip()
 
 
 def test_required_tokens_defined() -> None:
     root, _ = _split()
-    assert REQUIRED <= set(_tokens(root))
+    assert REQUIRED <= set(re.findall(r"(--[\w-]+)\s*:", root))
 
 
-def test_no_literal_duplicates_a_colour_token() -> None:
-    root, body = _split()
-    colours = {
-        v.strip().lower(): k
-        for k, v in _tokens(root).items()
-        if re.fullmatch(r"#[0-9a-fA-F]{3,8}", v.strip())
-    }
-    found = {
-        m.group(0).lower()
-        for m in re.finditer(r"#[0-9a-fA-F]{3,8}(?![0-9a-fA-F])", body)
-    }
-    dup = {lit: colours[lit] for lit in found if lit in colours}
-    assert not dup, f"use var(--token) instead of literals: {dup}"
-
-
-def test_no_literal_duplicates_scale_tokens() -> None:
-    root, body = _split()
-    toks = _tokens(root)
-    checks = {"border-radius": "--radius", "font-size": "--fs", "gap": "--space"}
-    for prop, prefix in checks.items():
-        values = {v.strip() for k, v in toks.items() if k.startswith(prefix)}
-        for m in re.finditer(rf"(?<![\w-]){prop}:\s*([\d.]+px)(?=[;}}\s])", body):
-            assert m.group(1) not in values, f"{prop}:{m.group(1)} should use a token"
-
-
-def test_hex_literal_ratchet() -> None:
+def test_no_colour_literal_outside_root() -> None:
     _, body = _split()
-    lits = [m.group(0).lower() for m in re.finditer(r"#[0-9a-fA-F]{3,8}(?![0-9a-fA-F])", body)]
-    assert len(lits) <= MAX_HEX_LITERALS
-    assert len(set(lits)) <= MAX_UNIQUE_HEX
+    found = [(sel[:40], prop, v) for sel, prop, v in _declarations(body) if COLOUR.search(v)]
+    assert not found, f"use a colour token instead of a literal: {found[:5]}"
 
 
-def test_no_hex_literal_is_repeated() -> None:
-    """A colour used twice must be a token; only one-off component values may stay literal."""
+def test_no_px_literal_in_tokenised_properties() -> None:
     _, body = _split()
-    counts: dict[str, int] = {}
-    for m in re.finditer(r"#[0-9a-fA-F]{3,8}(?![0-9a-fA-F])", body):
-        counts[m.group(0).lower()] = counts.get(m.group(0).lower(), 0) + 1
-    repeated = {lit: n for lit, n in counts.items() if n > 1}
-    assert not repeated, f"repeated literals must become tokens: {repeated}"
+    px = re.compile(r"(?<![\w.-])\d+(?:\.\d+)?px")
+    scoped = re.compile(r"font-size|border-radius|padding[\w-]*|margin[\w-]*|gap|row-gap|column-gap")
+    bad = []
+    for sel, prop, v in _declarations(body):
+        if scoped.fullmatch(prop) and px.search(v) and "calc(" not in v and not v.lstrip().startswith("-"):
+            bad.append((sel[:40], prop, v))
+        if prop == "font" and re.match(r"\s*(?:\w+\s+)?\d+(?:\.\d+)?px", v):
+            bad.append((sel[:40], prop, v))
+    # negative margins (e.g. the visually-hidden idiom) are intentionally literal
+    bad = [b for b in bad if not re.search(r"(?<![\w.-])-\d+px", b[2])]
+    assert not bad, f"use a scale token instead of px literals: {bad[:5]}"
+
+
+def test_no_literal_shadow_zindex_or_duration() -> None:
+    _, body = _split()
+    bad = []
+    for sel, prop, v in _declarations(body):
+        if prop == "box-shadow" and v != "none" and not re.fullmatch(r"var\(--[\w-]+\)", v):
+            bad.append((sel[:40], prop, v))
+        if prop == "z-index" and not v.startswith("var("):
+            bad.append((sel[:40], prop, v))
+        if prop in ("animation", "transition") and re.search(r"(?<![\w.-])\d+(?:\.\d+)?m?s(?![\w-])", v):
+            bad.append((sel[:40], prop, v))
+    assert not bad, f"use shadow/z-index/motion tokens: {bad[:5]}"
 
 
 def test_every_referenced_token_is_defined() -> None:
@@ -88,3 +84,12 @@ def test_every_referenced_token_is_defined() -> None:
     defined = set(re.findall(r"(--[\w-]+)\s*:", css))
     used = set(re.findall(r"var\((--[\w-]+)", css))
     assert not (used - defined), f"undefined tokens: {sorted(used - defined)}"
+
+
+def test_no_unused_token() -> None:
+    """Every token is referenced at least once (no dead design values)."""
+    css = CSS.read_text(encoding="utf-8")
+    root, _ = _split()
+    defined = set(re.findall(r"(--[\w-]+)\s*:", root))
+    used = set(re.findall(r"var\((--[\w-]+)", css))
+    assert not (defined - used), f"unused tokens: {sorted(defined - used)}"
