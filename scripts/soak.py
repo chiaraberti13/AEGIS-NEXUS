@@ -145,9 +145,9 @@ def run_http(args: argparse.Namespace) -> dict:
         "AEGIS_OPERATOR_API_KEY": OPERATOR_KEY, "AEGIS_SENSOR_KEYS": json.dumps(keys),
         "AEGIS_REQUIRE_SENSOR_SIGNATURE": "true",
         "AEGIS_INGEST_RATE_LIMIT_PER_MINUTE": "1000000",  # measure capacity, not the limiter
-        # Replay cache fails closed at this many live nonces per sensor (default 4096 per 300 s window,
-        # i.e. ~13.6 signed events/s/sensor sustained). Raised so the soak measures the store, not that
-        # documented ceiling; pass --nonce-cap 4096 to reproduce the ceiling (HTTP 409 once it is full).
+        # Replay cache fails closed at this many live nonces per sensor (default 30000 per 300 s window,
+        # i.e. ~100 signed events/s/sensor sustained). Raised so the soak measures the store, not that
+        # documented ceiling; pass --nonce-cap 4096 to reproduce the former default the ceiling (HTTP 409 once it is full).
         "AEGIS_SENSOR_REPLAY_MAX_NONCES_PER_SENSOR": str(args.nonce_cap),
     }
     log = open(tmp / "gunicorn.log", "wb")
@@ -390,7 +390,7 @@ def main() -> int:
     parser.add_argument("--max-requests", type=int, default=2000,
                         help="gunicorn worker recycling (Dockerfile value 2000; 0 disables it)")
     parser.add_argument("--nonce-cap", type=int, default=100_000,
-                        help="AEGIS_SENSOR_REPLAY_MAX_NONCES_PER_SENSOR (collector default 4096)")
+                        help="AEGIS_SENSOR_REPLAY_MAX_NONCES_PER_SENSOR (collector default 30000)")
     parser.add_argument("--dsn", default=os.environ.get("AEGIS_TEST_POSTGRES_DSN", ""))
     parser.add_argument("--json", help="write the report to this file")
     args = parser.parse_args()

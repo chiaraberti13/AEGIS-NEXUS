@@ -238,7 +238,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         ALLOW_UNAUTHENTICATED_OPERATOR=os.getenv("AEGIS_ALLOW_UNAUTHENTICATED_OPERATOR", "false").lower() in {"1", "true", "yes"},
         REQUIRE_SENSOR_SIGNATURE=os.getenv("AEGIS_REQUIRE_SENSOR_SIGNATURE", "true").lower() in {"1", "true", "yes"},
         SENSOR_SIGNATURE_MAX_SKEW=int(os.getenv("AEGIS_SENSOR_SIGNATURE_MAX_SKEW", "300")),
-        SENSOR_REPLAY_MAX_NONCES_PER_SENSOR=int(os.getenv("AEGIS_SENSOR_REPLAY_MAX_NONCES_PER_SENSOR", "4096")),
+        SENSOR_REPLAY_MAX_NONCES_PER_SENSOR=int(os.getenv("AEGIS_SENSOR_REPLAY_MAX_NONCES_PER_SENSOR", "30000")),
         SENSOR_HEARTBEAT_STALE_SECONDS=int(os.getenv("AEGIS_SENSOR_HEARTBEAT_STALE_SECONDS", "180")),
         INGEST_RATE_LIMIT=int(os.getenv("AEGIS_INGEST_RATE_LIMIT_PER_MINUTE", "600")),
         OPERATOR_RATE_LIMIT=int(os.getenv("AEGIS_OPERATOR_RATE_LIMIT_PER_MINUTE", "1200")),
@@ -485,7 +485,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 sensor_id,
                 nonce,
                 window_seconds=int(app.config.get("SENSOR_SIGNATURE_MAX_SKEW", 300)),
-                max_nonces_per_sensor=int(app.config.get("SENSOR_REPLAY_MAX_NONCES_PER_SENSOR", 4096)),
+                max_nonces_per_sensor=int(app.config.get("SENSOR_REPLAY_MAX_NONCES_PER_SENSOR", 30000)),
             ):
                 return "sensor_replay_rejected"
         return None

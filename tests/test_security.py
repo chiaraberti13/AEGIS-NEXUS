@@ -548,3 +548,12 @@ def test_signed_ingest_is_required_by_default(tmp_path, monkeypatch):
     monkeypatch.setenv("AEGIS_REQUIRE_SENSOR_SIGNATURE", "false")
     assert create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "b.db"),
                        "INGEST_API_KEY": "secret"}).config["REQUIRE_SENSOR_SIGNATURE"] is False
+
+
+@pytest.mark.signed_default
+def test_replay_cache_default_leaves_room_for_busy_sensors(tmp_path, monkeypatch):
+    """4096 nonces per 300 s capped a sensor at ~13.6 events/s (soak finding); the default must not."""
+    monkeypatch.delenv("AEGIS_SENSOR_REPLAY_MAX_NONCES_PER_SENSOR", raising=False)
+    app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "aegis.db"), "INGEST_API_KEY": "secret"})
+    window = app.config["SENSOR_SIGNATURE_MAX_SKEW"]
+    assert app.config["SENSOR_REPLAY_MAX_NONCES_PER_SENSOR"] / window >= 50  # events/s a sensor may sustain
