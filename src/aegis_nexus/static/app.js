@@ -5,6 +5,7 @@
 // live bindings and holds the view logic. Per-view modules are not split out
 // yet (they call back into these helpers — see core.js / ADR 0003).
 import { buildTimeline } from "./timelinemodel.js";
+import { qualityVerdict } from "./qualityverdict.js";
 import {
   state, $, t, pretty, apiHeaders, dataScope,
   getJSON, safeGet, requestJSON, currentParams, feedParams, updateFilterCount,
@@ -277,6 +278,26 @@ setCaseSeeder((payload) => {
       navToggle.focus();
     }
   });
+
+  function renderQualityVerdict(quality) {
+    const verdict = qualityVerdict(quality);
+    const warn = verdict.level === "warn";
+    const box = $("quality-verdict");
+    box.className = "quality-verdict " + verdict.level;
+    $("quality-verdict-title").textContent = warn ? t("quality.warn").replace("{n}", String(verdict.problems)) : t("quality.ok");
+    $("quality-verdict-sub").textContent = warn ? t("quality.warnSub") : t("quality.okSub");
+    const chip = $("quality-summary");
+    chip.className = "quality-chip " + verdict.level;
+    chip.textContent = warn ? t("quality.summary.warn").replace("{n}", String(verdict.problems)) : t("quality.summary.ok");
+    document.querySelectorAll(".quality-card").forEach((card) => {
+      const isLoss = card.dataset.loss === "true";
+      const value = Number(card.querySelector("strong").textContent) || 0;
+      const flagged = isLoss && value > 0;
+      card.classList.toggle("flagged", flagged);
+      const todo = card.querySelector(".quality-do");
+      if (todo) todo.hidden = !flagged;
+    });
+  }
 
   function showView(name) {
     document.querySelectorAll("[data-view]").forEach((node) => {
@@ -1767,7 +1788,7 @@ setCaseSeeder((payload) => {
   async function refresh({poll = false} = {}) {
     if (!$("operator-gate").hidden) return;
     const view = document.querySelector("[data-view].active")?.dataset.view;
-    const loadDashboard = !poll || view === "dashboard";
+    const loadDashboard = !poll || view === "dashboard" || view === "quality";
     const preserveHistory = showingOlderEvents || state.eventsLoadingOlder;
     if (poll && (activeRefresh || (!loadDashboard && (view !== "investigate" || preserveHistory)))) return;
     if (!poll) {
@@ -1827,6 +1848,7 @@ setCaseSeeder((payload) => {
     $("quality-sensor-rejected").textContent = String(quality.events_with_sensor_rejection || 0);
     $("quality-redacted").textContent = String(quality.events_with_credential_redaction || 0);
     $("quality-dropped-keys").textContent = String(quality.dropped_keys || 0);
+    renderQualityVerdict(quality);
     const analyticsWarning = $("analytics-warning");
     analyticsWarning.hidden = !dashboard.analysis?.truncated;
     if (dashboard.analysis?.truncated) {
@@ -1862,7 +1884,7 @@ setCaseSeeder((payload) => {
         refresh({poll: true});
         loadGeoMap();
       }
-      if (button.dataset.viewTarget === "investigate") refresh({poll: true});
+      if (button.dataset.viewTarget === "investigate" || button.dataset.viewTarget === "quality") refresh({poll: true});
       if (button.dataset.viewTarget === "cases") loadCases();
       if (button.dataset.viewTarget === "alerts") loadAlerts();
       if (button.dataset.viewTarget === "iocs") loadIocs();

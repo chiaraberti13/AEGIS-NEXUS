@@ -55,6 +55,24 @@ Keyboard path for every flow; visible focus; contrast ≥ 4.5:1 for text and ≥
 
 Italian and English parity for navigation, labels, errors and content; centralized i18n catalogues, no hardcoded strings, key parity and fallback verified. Code, API and commits in English; internal governance in Italian.
 
+### Implemented tokens (`static/styles.css`, first `:root` rule)
+
+These are the values the running app actually uses (they differ slightly from the banner palette above; aligning them is tracked in the roadmap). **Rule: never write a literal that equals a token value — use `var(--token)`.** `tests/test_design_tokens.py` enforces it and keeps a ratchet on the remaining hex literals.
+
+| Family | Tokens |
+| --- | --- |
+| Base | `--bg`, `--panel`, `--panel-2`, `--line`, `--line-strong`, `--text`, `--muted`, `--shadow` |
+| Semantic accents | `--cyan`, `--green`, `--amber`, `--red`, `--violet`, `--blue` |
+| Surfaces | `--surface-input`, `--surface-raised`, `--surface-menu`, `--surface-sunken`, `--surface-deep` |
+| Text | `--text-strong`, `--text-bright`, `--text-soft`, `--text-subtle`, `--text-faint` |
+| Lines | `--line-control`, `--line-subtle`, `--line-hover`, `--line-faint`, `--line-dim` |
+| Focus / accent | `--focus`, `--accent-warm`, `--accent-sand` |
+| Radius | `--radius-sm` 6, `--radius` 7, `--radius-md` 8, `--radius-lg` 9, `--radius-pill` 999 px |
+| Font size | `--fs-2xs` 10, `--fs-xs` 11, `--fs-sm` 12, `--fs-md` 13, `--fs-base` 14 px |
+| Spacing (gap) | `--space-1` 4, `--space-2` 6, `--space-3` 8, `--space-4` 10, `--space-5` 14 px |
+
+Reusable components (CSS classes): `.panel`, KPI card + `.kpi-hint`, `.badge` / severity badges, `.btn` (compact, icon), `.nav-item`, tables, `.empty` / `.mini-empty`, `<details class="fold">` (progressive disclosure), `.next-steps` (what to do next), `.quality-card`, bar/timeline charts with a text-table alternative.
+
 ### Stato di implementazione / Implementation status
 
 AEGIS-NEXUS renders its interface from Python/Flask templates and static assets; the shared identity is applied there via its own CSS.
@@ -116,6 +134,24 @@ Percorso da tastiera per ogni flusso; focus visibile; contrasto ≥ 4,5:1 per il
 ### Interfaccia bilingue
 
 Parità italiano/inglese per navigazione, etichette, errori e contenuti; cataloghi i18n centralizzati, nessuna stringa hardcoded, parità delle chiavi e fallback verificati. Codice, API e commit in inglese; governance interna in italiano.
+
+### Token implementati (`static/styles.css`, prima regola `:root`)
+
+Sono i valori che l'app in esecuzione usa davvero (differiscono leggermente dalla palette del banner sopra; l'allineamento è tracciato in roadmap). **Regola: non scrivere mai un valore letterale uguale a quello di un token — usa `var(--token)`.** `tests/test_design_tokens.py` la fa rispettare e mantiene un tetto (ratchet) sui letterali esadecimali residui.
+
+| Famiglia | Token |
+| --- | --- |
+| Base | `--bg`, `--panel`, `--panel-2`, `--line`, `--line-strong`, `--text`, `--muted`, `--shadow` |
+| Accenti semantici | `--cyan`, `--green`, `--amber`, `--red`, `--violet`, `--blue` |
+| Superfici | `--surface-input`, `--surface-raised`, `--surface-menu`, `--surface-sunken`, `--surface-deep` |
+| Testo | `--text-strong`, `--text-bright`, `--text-soft`, `--text-subtle`, `--text-faint` |
+| Linee | `--line-control`, `--line-subtle`, `--line-hover`, `--line-faint`, `--line-dim` |
+| Focus / accento | `--focus`, `--accent-warm`, `--accent-sand` |
+| Raggi | `--radius-sm` 6, `--radius` 7, `--radius-md` 8, `--radius-lg` 9, `--radius-pill` 999 px |
+| Corpo del testo | `--fs-2xs` 10, `--fs-xs` 11, `--fs-sm` 12, `--fs-md` 13, `--fs-base` 14 px |
+| Spaziatura (gap) | `--space-1` 4, `--space-2` 6, `--space-3` 8, `--space-4` 10, `--space-5` 14 px |
+
+Componenti riusabili (classi CSS): `.panel`, card KPI + `.kpi-hint`, `.badge` / badge di severità, `.btn` (compact, icona), `.nav-item`, tabelle, `.empty` / `.mini-empty`, `<details class="fold">` (disclosure progressiva), `.next-steps` (cosa fare ora), `.quality-card`, grafici a barre/cronologia con alternativa in tabella testuale.
 
 ### Stato di implementazione
 

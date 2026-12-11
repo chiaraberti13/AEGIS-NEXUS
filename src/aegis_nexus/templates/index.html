@@ -47,6 +47,7 @@
       <p class="nav-group" data-i18n="nav.group.system"></p>
       <button class="nav-item" data-view-target="settings" data-i18n="nav.settings"></button>
       <button class="nav-item" data-view-target="data" data-i18n="nav.data"></button>
+      <button class="nav-item" data-view-target="quality" data-i18n="nav.quality"></button>
       <button class="nav-item" data-view-target="health" data-i18n="nav.health"></button>
       <button class="nav-item" data-view-target="audit" data-i18n="nav.audit"></button>
       <button class="nav-item" data-view-target="guide" data-i18n="nav.guide"></button>
@@ -124,7 +125,7 @@
         <article><span data-i18n="kpi.sessions"></span><strong id="kpi-sessions">0</strong><small class="kpi-hint" data-i18n="kpi.sessions.hint"></small></article>
         <article><span data-i18n="kpi.critical"></span><strong id="kpi-critical">0</strong><small class="kpi-hint" data-i18n="kpi.critical.hint"></small></article>
       </section>
-      <p class="gloss-link"><button class="linklike" type="button" data-goto="guide" data-i18n="gloss.link"></button></p>
+      <p class="kpi-links"><span id="quality-summary" class="quality-chip ok" role="status"></span> <button class="linklike" type="button" data-goto="quality" data-i18n="quality.summary.link"></button><span class="kpi-links-sep" aria-hidden="true">·</span><button class="linklike" type="button" data-goto="guide" data-i18n="gloss.link"></button></p>
 
       <section class="grid primary-grid">
         <article class="panel">
@@ -281,25 +282,7 @@
       </section>
       </details>
 
-      <details id="quality-fold" class="fold">
-        <summary><span data-i18n="fold.quality"></span><small data-i18n="fold.qualityHint"></small></summary>
-        <article class="panel integrity-panel">
-        <div class="panel-head">
-          <div><span class="eyebrow" data-i18n="integrity.eyebrow"></span><h2 data-i18n="integrity.title"></h2></div>
-          <span class="provenance collector-meta" data-i18n="provenance.collector"></span>
-        </div>
-        <div class="integrity-grid">
-          <div><span data-i18n="integrity.lossyEvents"></span><strong id="quality-lossy">0</strong></div>
-          <div><span data-i18n="integrity.truncatedEvents"></span><strong id="quality-truncated">0</strong></div>
-          <div><span data-i18n="integrity.sensorTruncated"></span><strong id="quality-sensor-truncated">0</strong></div>
-          <div><span data-i18n="integrity.sensorRejected"></span><strong id="quality-sensor-rejected">0</strong></div>
-          <div><span data-i18n="integrity.redactedCredentials"></span><strong id="quality-redacted">0</strong></div>
-          <div><span data-i18n="integrity.droppedKeys"></span><strong id="quality-dropped-keys">0</strong></div>
-        </div>
-        <p class="panel-note" data-i18n="integrity.limit"></p>
-      </article>
-      </details>
-    </section>
+          </section>
 
     <section class="workspace" data-view="alerts">
       <section class="grid alert-grid">
@@ -678,6 +661,55 @@
       </article>
     </section>
 
+
+    <section class="workspace" data-view="quality">
+      <div id="quality-verdict" class="quality-verdict ok" role="status">
+        <strong id="quality-verdict-title"></strong>
+        <p id="quality-verdict-sub"></p>
+      </div>
+      <div class="quality-grid">
+        <article class="quality-card" data-quality="lossy" data-loss="true">
+          <span class="quality-label" data-i18n="integrity.lossyEvents"></span>
+          <strong id="quality-lossy">0</strong>
+          <p class="quality-what" data-i18n="q.lossy.what"></p>
+          <p class="quality-do" hidden><b data-i18n="q.do"></b> <span data-i18n="q.lossy.do"></span></p>
+        </article>
+        <article class="quality-card" data-quality="truncated" data-loss="true">
+          <span class="quality-label" data-i18n="integrity.truncatedEvents"></span>
+          <strong id="quality-truncated">0</strong>
+          <p class="quality-what" data-i18n="q.truncated.what"></p>
+          <p class="quality-do" hidden><b data-i18n="q.do"></b> <span data-i18n="q.truncated.do"></span></p>
+        </article>
+        <article class="quality-card" data-quality="sensor-truncated" data-loss="true">
+          <span class="quality-label" data-i18n="integrity.sensorTruncated"></span>
+          <strong id="quality-sensor-truncated">0</strong>
+          <p class="quality-what" data-i18n="q.sensortruncated.what"></p>
+          <p class="quality-do" hidden><b data-i18n="q.do"></b> <span data-i18n="q.sensortruncated.do"></span></p>
+        </article>
+        <article class="quality-card" data-quality="sensor-rejected" data-loss="true">
+          <span class="quality-label" data-i18n="integrity.sensorRejected"></span>
+          <strong id="quality-sensor-rejected">0</strong>
+          <p class="quality-what" data-i18n="q.sensorrejected.what"></p>
+          <p class="quality-do" hidden><b data-i18n="q.do"></b> <span data-i18n="q.sensorrejected.do"></span></p>
+        </article>
+        <article class="quality-card" data-quality="dropped-keys" data-loss="true">
+          <span class="quality-label" data-i18n="integrity.droppedKeys"></span>
+          <strong id="quality-dropped-keys">0</strong>
+          <p class="quality-what" data-i18n="q.droppedkeys.what"></p>
+          <p class="quality-do" hidden><b data-i18n="q.do"></b> <span data-i18n="q.droppedkeys.do"></span></p>
+        </article>
+        <article class="quality-card" data-quality="redacted" data-loss="false">
+          <span class="quality-label" data-i18n="integrity.redactedCredentials"></span>
+          <strong id="quality-redacted">0</strong>
+          <p class="quality-what" data-i18n="q.redacted.what"></p>
+          
+        </article>
+      </div>
+      <details class="fold">
+        <summary><span data-i18n="q.tech"></span></summary>
+        <p class="panel-note" data-i18n="integrity.limit"></p>
+      </details>
+    </section>
 
     <section class="workspace" data-view="health">
       <section class="grid health-grid">
