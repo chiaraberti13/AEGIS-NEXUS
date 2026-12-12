@@ -429,7 +429,7 @@ Dopo aver scaricato una nuova versione esegui `./aegisctl update` per ricostruir
 
 Riepilogo comandi: `start|stop|restart [svc]`, `status`, `logs [svc]`, `doctor`, `key`, `rotate-keys`, `env-check|env-fix`, `ports --remap`, `test [--watch s]`, `ips`, `sim load|remove|status`, `backup`, `update`, `live`, `geoip`, `audit`. Lingua: `--lang it|en`.
 
-> Limiti dichiarati: soak di lunga durata, PostgreSQL in produzione, E2E sensori con protocolli completi, scansioni supply chain e revisione WCAG manuale restano aperti in [docs/ROADMAP.md](docs/ROADMAP.md) (IN-22). La release è completa nelle funzioni, non dichiarata pronta per la produzione.
+> Limiti dichiarati: i protocolli dei sensori sono coperti end-to-end con processi reali (`tests/test_sensors_e2e.py`) e un soak di 15 minuti su una sandbox a 4 core ha mostrato descrittori di file stabili e memoria in plateau, ma restano aperti in [docs/ROADMAP.md](docs/ROADMAP.md) (IN-22, VER-01, VER-02): cattura pacchetti reale e binario Suricata, soak di almeno 1 ora sull'immagine Docker, scansione dell'immagine e firma dello SBOM, revisione manuale con lettore di schermo e zoom, PostgreSQL come store di produzione (oggi è solo un contratto di storage testato, ADR 0002). La release è completa nelle funzioni, non dichiarata pronta per la produzione.
 
 ## ⚙️ Operations
 
