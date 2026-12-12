@@ -283,6 +283,23 @@ La branch protection su `main` è stata abilitata e verificata (`gh api .../rule
 Stato finale del progetto: AN-01…AN-09 **FEATURE_DONE**. La verifica tecnica di release è completa e il gate definitivo è attivo. L'unico elemento non automatizzabile resta il test con software di tecnologia assistiva reale (obiettivo continuo dichiarato in ACCESSIBILITY.md). L'applicazione di un **tag stabile** è la sola azione residua ed è una decisione del proprietario; questa sessione non crea tag (operazione comunque vietata dal proxy di sessione).
 
 
+### Collaudo finale a carico del proprietario (raccolto 2026-12-12)
+
+Tutto ciò che non si può provare dal sandbox, in ordine consigliato. Ogni riga ha un comando e un esito atteso; riportare l'esito reale (anche negativo) e lo aggiorno qui.
+
+| # | Voce | Comando / azione sull'host Docker | Esito atteso |
+| --- | --- | --- | --- |
+| 1 | Aggiornamento e avvio (sblocca anche 8600) | `git pull origin main && docker compose up -d --build`, poi `./aegisctl test` | `collector` risulta «Recreated»; `curl http://127.0.0.1:8600/health` risponde `{"status":"ok"}`; se resta «connection reset»: `docker inspect` della rete e `sudo ufw status` |
+| 2 | Primo accesso e installer (IN-28) | `./aegisctl login` con il codice monouso; ripetere `install.sh` su VM pulita | accesso riuscito, codice invalidato dopo l'uso, nessun errore dell'hook |
+| 3 | Test reale locale (IN-28) | Console → «Test e demo» → «Invia un test» | 8 eventi reali dal decoy `web-decoy:8080`, visibili in dashboard e nella tabella sorgenti |
+| 4 | Egress guard reale (IN-22e) | `sudo make egress-validate && sudo make egress-guard && make egress-status`, poi da un container decoy `curl -m 5 https://example.com` (IPv4 e IPv6) | la connessione in uscita viene scartata; `sudo make egress-remove` ripristina |
+| 5 | PCAP reale (IN-22b) | `make pcap-smoke` (richiede Docker e `CAP_NET_RAW`) | file PCAP creato, scaricabile e con checksum coerente |
+| 6 | Suricata reale (IN-22b) | stack con profilo Suricata, un `nmap -sS` dal laptop verso la VM | alert EVE ricevuti e visibili in «IDS / Suricata alerts» |
+| 7 | Scansione immagini e SBOM (IN-22e) | `trivy image` su ogni immagine di `docker compose images`; `python scripts/generate_sbom.py --output sbom.json` | nessuna vulnerabilità High/Critical non triagiata; SBOM generato (la firma resta da decidere) |
+| 8 | Soak ≥ 1 h (VER-02) | `make soak DURATION=3600` sull'host (con `docker stats` aperto in un altro terminale durante `./aegisctl demo`) | tutti i controlli `SOAK OK`; RSS stabile; nessun riavvio/OOM dei container |
+| 9 | Lettore di schermo e zoom (VER-01) | NVDA/VoiceOver su dashboard, alert, Qualità e menu mobile; zoom 200 % e 400 % | percorsi principali completabili, nomi accessibili corretti, nessun contenuto perso |
+| 10 | Giudizio estetico | aprire ogni vista su desktop e telefono reali | nessuna incoerenza visiva percepita; segnalare cosa non convince |
+
 ### Verifiche differite del ciclo IN (2026-12-08)
 
 | Verifica | Stato | Criterio di accettazione |
