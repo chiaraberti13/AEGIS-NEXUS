@@ -126,7 +126,7 @@ fi
 # ── Reachability ────────────────────────────────────────────────────────────────
 step "$(T 'Raggiungibilità e sensori' 'Reachability and sensors')"
 URL="$(console_url)"
-[ "$(http_code "$URL/health")" = 200 ] && ok "$(T 'Collector raggiungibile' 'Collector reachable'): $URL/health → 200" || { diagnose_stack; DIE_CODE=53; die "$(T "La console non risponde su $URL." "The console does not answer on $URL.")"; }
+[ "$(http_code "$URL/health")" = 200 ] && ok "$(T 'Collector raggiungibile' 'Collector reachable'): $URL/health → 200" || { diagnose_stack; console_path_diagnosis; DIE_CODE=53; die "$(T "La console non risponde su $URL." "The console does not answer on $URL.")"; }
 [ "$(http_code "$URL/")" = 200 ] && ok "$(T 'Console web' 'Web console'): $URL/ → 200"
 if operator_get /api/v1/operator/status 2>/dev/null | grep -q '"authenticated":[ ]*true'; then
   ok "$(T 'Credenziale operatore verificata (AEGIS_OPERATOR_API_KEY autentica sulla console)' 'Operator credential verified (AEGIS_OPERATOR_API_KEY authenticates on the console)')"

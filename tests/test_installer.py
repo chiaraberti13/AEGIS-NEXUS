@@ -475,3 +475,26 @@ def test_compose_fallback_then_binary_then_manual_hint(tmp_path):
     )
     out = _run_bash(script).stdout
     assert "HINT" in out and "docker-compose-plugin" in out and "rc=1" in out
+
+
+_DIAG_STUBS = (
+    'AEGIS_ROOT=. ; T(){ echo "$2"; }; info(){ echo "INFO $*"; }; warn(){ echo "WARN $*"; }; hint(){ echo "HINT $*"; }; '
+    'env_value(){ :; }; . scripts/lib/stack.sh; DOCKER=(fakedocker); '
+    'dc(){ case "$1" in ps) echo cid123;; exec) return 0;; esac; }; '
+    'fakedocker(){ echo "172.31.109.2 "; }; '
+)
+
+
+def test_console_path_diagnosis_blocked_bridge_prints_firewall_fix():
+    out = _run_bash(_DIAG_STUBS + 'http_code(){ echo 000; }; console_path_diagnosis').stdout
+    assert "ufw allow out to 172.31.109.0/24" in out and "ufw allow in from 172.31.109.0/24" in out
+
+
+def test_console_path_diagnosis_direct_ok_points_to_docker_proxy():
+    out = _run_bash(_DIAG_STUBS + 'http_code(){ echo 200; }; console_path_diagnosis').stdout
+    assert "restart docker" in out and "ufw allow" not in out
+
+
+def test_http_code_prints_single_000_when_curl_fails():
+    out = _run_bash('AEGIS_ROOT=. ; . scripts/lib/stack.sh; http_code http://127.0.0.1:9/x').stdout
+    assert out == "000"

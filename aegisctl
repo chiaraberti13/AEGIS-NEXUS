@@ -99,7 +99,7 @@ case "$CMD" in
     quiet dc config -q && ok "$(T 'Compose valido' 'Compose valid')" || { err "$(T 'Compose non valido' 'Compose invalid')"; tail -n 4 "$LOG_FILE" 2>/dev/null || true; PROBLEMS=1; }
     if stack_status; then ok "$(T 'Servizi sani' 'Services healthy')"; else PROBLEMS=1; diagnose_stack; fi
     URL="$(console_url)"; c="$(http_code "$URL/health")"
-    if [ "$c" = 200 ]; then ok "$URL/health → 200"; else err "$URL/health → $c  ($(T 'se 000: il collector non ascolta; vedi i log sopra' 'if 000: the collector is not listening; see the logs above'))"; PROBLEMS=1; fi
+    if [ "$c" = 200 ]; then ok "$URL/health → 200"; else err "$URL/health → $c  ($(T 'se 000: il collector non ascolta; vedi i log sopra' 'if 000: the collector is not listening; see the logs above'))"; PROBLEMS=1; [ "$c" = 200 ] || console_path_diagnosis; fi
     operator_get /api/v1/operator/status 2>/dev/null | grep -q '"authenticated":[ ]*true' \
       && ok "$(T 'La credenziale operatore autentica' 'The operator credential authenticates')" || { warn "$(T 'Autenticazione operatore non verificata' 'Operator authentication not verified')"; }
     free_kb="$(df -Pk "$AEGIS_ROOT" | awk 'NR==2{print $4}')"; [ "${free_kb:-0}" -gt 1000000 ] && ok "$(T 'Spazio disco' 'Disk space') $((free_kb/1024)) MiB" || { warn "$(T 'Poco spazio disco' 'Low disk space')"; }

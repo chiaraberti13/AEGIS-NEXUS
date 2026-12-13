@@ -336,6 +336,7 @@ Parti da `./aegisctl doctor`: controlla Docker, `.env`, porte, ogni container (R
 
 | Sintomo / messaggio | Causa e soluzione |
 |---|---|
+| I servizi sono sani ma `curl http://127.0.0.1:8600/health` va in timeout o reset (`doctor`: «sano DENTRO il container») | Un firewall dell'host blocca il bridge Docker — tipicamente ufw con *default deny outgoing* o le regole di egress di un altro honeypot. Consenti solo la rete della console: `sudo ufw allow out to 172.31.109.0/24` e `sudo ufw allow in from 172.31.109.0/24` (vedi `AEGIS_CONSOLE_SUBNET`), poi `./aegisctl doctor`. `doctor` stampa questi comandi esatti; non modifica nulla da solo. |
 | `ValueError: AEGIS_OPERATOR_KEYS must be valid JSON` poi `gunicorn.errors.HaltServer: Worker failed to boot.` | `AEGIS_OPERATOR_KEYS` contiene un valore non-JSON (tipicamente una chiave incollata nella riga sbagliata). Per un solo operatore lasciala **vuota**. Soluzione: `./aegisctl env-fix` (backup di `.env` e svuotamento), poi `./aegisctl restart`. L'installer ora rifiuta di avviare con questo errore. |
 | `curl: (7) Failed to connect to 127.0.0.1 port 8600` | Il collector non è in esecuzione (di solito per l'errore sopra) o la 8600 è occupata. `./aegisctl doctor` mostra `Restarting`/`Exited` e la causa; `./aegisctl ports --remap` risolve una porta occupata. |
 | Container «avviato» ma in continuo riavvio | `docker compose ps` non basta: `./aegisctl status` segnala Restarting/Exited/Unhealthy e `./aegisctl logs collector` mostra i log con segreti oscurati. |

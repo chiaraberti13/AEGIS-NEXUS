@@ -90,7 +90,7 @@ diagnose_stack() {
 
 console_url() { printf 'http://127.0.0.1:%s' "$(env_value AEGIS_CONSOLE_PORT | sed 's/^$/8600/')"; }
 
-http_code() { curl -s -o /dev/null -m 6 -w '%{http_code}' "$1" 2>/dev/null || echo 000; }
+http_code() { local c; c="$(curl -s -o /dev/null -m 6 -w '%{http_code}' "$1" 2>/dev/null)" || true; printf '%s' "${c:-000}"; }
 
 # Authenticated GET; the key is passed through a curl config on stdin (not argv).
 operator_call() { # method path [json-body]
@@ -101,4 +101,38 @@ operator_call() { # method path [json-body]
 operator_get() { # path
   local key; key="$(env_tool show-key AEGIS_OPERATOR_API_KEY)" || return 1
   printf 'header = "X-Aegis-Operator-Key: %s"\n' "$key" | curl -s -m 8 -K - "$(console_url)$1"
+}
+
+# The console is healthy inside its container but the host cannot reach it: almost always a host
+# firewall (e.g. ufw with "default deny outgoing", or another honeypot's egress rules) blocking the
+# Docker bridge. Classify the failure, show the evidence and print the exact (never auto-applied) fix.
+console_path_diagnosis() {
+  local cid ip subnet inside direct fw="" policy=""
+  cid="$(dc ps -q collector 2>/dev/null | head -n1)"
+  [ -n "$cid" ] || return 0
+  inside="no"; dc exec -T collector python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8600/health', timeout=4)" >/dev/null 2>&1 && inside="yes"
+  if [ "$inside" != yes ]; then
+    warn "$(T 'La console non risponde nemmeno dentro il container: guarda i log con ./aegisctl logs collector.' 'The console does not answer even inside the container: check ./aegisctl logs collector.')"
+    return 0
+  fi
+  subnet="$(env_value AEGIS_CONSOLE_SUBNET)"; subnet="${subnet:-172.31.109.0/24}"
+  ip="$("${DOCKER[@]}" inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$cid" 2>/dev/null | tr ' ' '\n' | grep "^${subnet%.*/*}\." | head -n1 || true)"
+  [ -n "$ip" ] && { direct="$(http_code "http://$ip:8600/health")"; } || direct=000
+  warn "$(T 'Il collector è sano DENTRO il container, ma la porta 127.0.0.1 dell’host non risponde.' 'The collector is healthy INSIDE the container, but the host port 127.0.0.1 does not answer.')"
+  if command -v ufw >/dev/null 2>&1; then
+    fw="$(sudo -n ufw status verbose 2>/dev/null || true)"
+    policy="$(printf '%s' "$fw" | grep -i '^Default:' || true)"
+  fi
+  if [ "$direct" = 200 ]; then
+    info "$(T "Raggiungibile direttamente su http://$ip:8600 ma non via 127.0.0.1: problema del proxy/NAT di Docker sul loopback." "Reachable directly on http://$ip:8600 but not via 127.0.0.1: a Docker proxy/NAT loopback issue.")"
+    hint "$(T 'Prova: sudo systemctl restart docker && ./aegisctl restart; poi ./aegisctl login.' 'Try: sudo systemctl restart docker && ./aegisctl restart; then ./aegisctl login.')"
+    return 0
+  fi
+  info "$(T "Anche l’IP del container ($ip) non è raggiungibile dall’host: il traffico verso il bridge Docker è bloccato da un firewall dell’host." "The container IP ($ip) is not reachable from the host either: host firewall traffic to the Docker bridge is blocked.")"
+  if [ -n "$policy" ]; then info "ufw: $policy"; elif command -v ufw >/dev/null 2>&1; then info "$(T 'ufw è installato (esegui «sudo ufw status verbose» per vedere le policy).' 'ufw is installed (run “sudo ufw status verbose” to see the policies).')"; fi
+  hint "$(T "Consenti il solo traffico dell’host verso la rete della console (nessun accesso da Internet):" "Allow only host traffic to the console network (no Internet exposure):")"
+  hint "  sudo ufw allow out to $subnet"
+  hint "  sudo ufw allow in from $subnet"
+  hint "$(T 'Se usi un altro honeypot/firewall (iptables/nftables, DOCKER-USER), aggiungi regole equivalenti per' 'If another honeypot/firewall (iptables/nftables, DOCKER-USER) is in place, add equivalent rules for') $subnet."
+  hint "$(T 'Poi riprova: curl http://127.0.0.1:8600/health. In alternativa cambia sottorete con AEGIS_CONSOLE_SUBNET in .env se confligge.' 'Then retry: curl http://127.0.0.1:8600/health. Alternatively change the subnet with AEGIS_CONSOLE_SUBNET in .env if it conflicts.')"
 }
