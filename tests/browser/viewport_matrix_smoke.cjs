@@ -1,4 +1,4 @@
-// Every view x 4 viewports x IT/EN layout audit (Node Playwright, CommonJS) — ROADMAP IN-22(f).
+// Every view x 4 viewports x IT/EN layout audit (Node Playwright, CommonJS).
 // Usage: node viewport_matrix_smoke.cjs <baseURL> [screenshotDir]
 //
 // For each navigation view, at 320 / 390 / 768 / 1280 px and in both languages, with all <details> open:

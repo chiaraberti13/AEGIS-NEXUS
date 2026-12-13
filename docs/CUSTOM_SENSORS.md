@@ -147,6 +147,6 @@ I sensori built-in vengono caricati esplicitamente dal catalogo. I plugin estern
 
 ## 9. Review gate / Gate di revisione
 
-Before marking a roadmap sensor task complete, require a green CI run for the exact head containing the implementation and documentation. If a protocol needs real command execution, unrestricted filesystem access, real credentials, uncontrolled packet capture or outbound callbacks to behave convincingly, reduce the emulation scope instead of weakening the safety boundary.
+Before marking a sensor task complete, require a green CI run for the exact head containing the implementation and documentation. If a protocol needs real command execution, unrestricted filesystem access, real credentials, uncontrolled packet capture or outbound callbacks to behave convincingly, reduce the emulation scope instead of weakening the safety boundary.
 
-Prima di completare un task della roadmap, la CI dell'head esatto deve essere verde. Se un protocollo richiede esecuzione reale o accessi non controllati, riduci lo scope dell'emulazione invece di indebolire il confine di sicurezza.
+Prima di completare un task di un sensore, la CI dell'head esatto deve essere verde. Se un protocollo richiede esecuzione reale o accessi non controllati, riduci lo scope dell'emulazione invece di indebolire il confine di sicurezza.

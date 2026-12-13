@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Load a synthetic demo scenario into a *lab* AEGIS collector (roadmap AN-06).
+"""Load a synthetic demo scenario into a *lab* AEGIS collector.
 
 Reduces the time to the first investigation: a fresh honeypot console is empty
 until an attack arrives, so a new operator has nothing to explore. This sends a

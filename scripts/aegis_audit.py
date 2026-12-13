@@ -202,7 +202,7 @@ def stage_pytest(audit: Audit, env: dict[str, str]) -> None:
                                       "branch_percent": None if branch_pct is None else round(branch_pct, 1)}
             audit.add(Check("COV-01", f"Code coverage (line {line:.1f}%"
                             + (f", branch {branch_pct:.1f}%)" if branch_pct is not None else ")"), "PASS",
-                            "measured, not a pass/fail gate; gaps are tracked in docs/ROADMAP.md",
+                            "measured, not a pass/fail gate; coverage gaps are listed in the report",
                             evidence=[str(cov_json)], kind="code"))
         except (ValueError, KeyError):
             audit.add(Check("COV-01", "Code coverage", "ERROR", "coverage.json unreadable", kind="code"))
@@ -482,7 +482,7 @@ def stage_matrix(audit: Audit) -> None:
         tests_ref = len(re.findall(pattern, test_text))
         audit.matrix.append({
             "feature": f"{','.join(methods)} {rule}", "area": area,
-            "requirement": "ROADMAP/AGENTS: operator API contract",
+            "requirement": "operator API contract",
             "tests_referencing": tests_ref,
             "audit_probe": "yes" if _probed(rule, probed) else "no",
             "outcome": "VERIFIED" if tests_ref and _probed(rule, probed) else ("TEST_ONLY" if tests_ref else ("PROBE_ONLY" if _probed(rule, probed) else "UNVERIFIED")),

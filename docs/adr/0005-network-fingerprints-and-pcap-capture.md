@@ -113,7 +113,7 @@ hostile-input handling. This keeps JA4-family HTTP/SSH/TLS signals available to
 operators who want them, via a component they chose to deploy, without taking the
 FoxIO licence or patent exposure into the GPLv3 codebase.
 
-**Net effect on the ROADMAP items (both now closed by decision):**
+**Net effect on the planned work items (both now closed by decision):**
 - "sensor-native JA4 TLS fingerprints" — licence-**permitted** (BSD-3,
   GPLv3-compatible), but the team **declines to build it now**. Suricata's
   JA3/JA3S/JA4 passthrough already supplies JA4 as observed evidence, and a

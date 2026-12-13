@@ -115,6 +115,6 @@ If these candidates are promoted into implementation work, the preferred order i
 4. SNMP only after a reusable bounded UDP abstraction and parser tests;
 5. Modbus/TCP only as an explicitly enabled lab-only sensor.
 
-The roadmap keeps evaluation and implementation distinct so a completed assessment is never mistaken for a deployed attack surface.
+The project keeps evaluation and implementation distinct so a completed assessment is never mistaken for a deployed attack surface.
 
 Se questi candidati verranno promossi a implementazione, l'ordine preferito è PostgreSQL, RDP, VNC, quindi SNMP dopo l'astrazione UDP e infine Modbus/TCP esclusivamente come sensore lab opt-in. La roadmap mantiene separati valutazione e implementazione.

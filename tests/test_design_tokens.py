@@ -1,4 +1,4 @@
-"""Guard for the design-token layer of styles.css (ROADMAP UX-07).
+"""Guard for the design-token layer of styles.css.
 
 All design values live in the first ``:root`` rule. Outside it, the covered
 properties must reference tokens: colours (hex, rgb/rgba/hsl/hsla), shadows,

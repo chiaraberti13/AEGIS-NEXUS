@@ -2,7 +2,7 @@
 
 - Status: **Accepted**
 - Date: 2026-11-24
-- Context: ROADMAP Cycle I — "Split monolithic storage responsibilities into
+- Context: planned work item — "Split monolithic storage responsibilities into
   modules" (and the per-domain event/session/alert/case/analytics/relationship
   splits), "Split API routes by domain", "Introduce explicit service layer
   where useful", "Review frontend module boundaries", "Split `static/app.js`
@@ -19,7 +19,7 @@ security-critical code (migrations, hash chain, PRAGMAs, auth/trust boundary,
 safe-DOM rendering). It carries real regression risk, is hard to review, and
 delivers little behavioural value on its own.
 
-The ROADMAP already prescribes the safer approach: *"when a cycle touches
+The project already prescribes the safer approach: *"when a cycle touches
 store.py/app.py/app.js, extract the touched domain into its own module instead
 of growing the monolith."*
 

@@ -1,4 +1,4 @@
-"""End-to-end sensor tests (ROADMAP IN-22b).
+"""End-to-end sensor tests.
 
 Real sensor processes (``python -m aegis_nexus.sensors.<x>`` / gunicorn for the
 web decoy) talk to a real collector over HTTP with signed requests; the tests

@@ -2,7 +2,7 @@
 
 - Status: **Accepted** (standalone adapter implemented; collector integration deferred)
 - Date: 2026-11-24
-- Context: ROADMAP Cycle H — "Define StorageBackend interface", "Refactor SQLite
+- Context: planned work item — "Define StorageBackend interface", "Refactor SQLite
   backend behind StorageBackend", "Add optional PostgreSQL backend", "Extend the
   Cycle P migration strategy to PostgreSQL", "Add backend compatibility tests",
   "Document SQLite vs PostgreSQL deployment profiles".

@@ -2,7 +2,7 @@
 
 - Status: **Accepted** (evaluation outcome — feasible, implement on demand)
 - Date: 2026-11-24
-- Context: ROADMAP Cycle C, "Evaluate optional Zeek log ingestion (`conn`,
+- Context: planned work item, "Evaluate optional Zeek log ingestion (`conn`,
   `http`, `ssh`, `dns`) with the same provenance model as Suricata _(evaluate)_"
 
 ## Context

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible performance baseline for the AEGIS collector (roadmap AN-04).
+"""Reproducible performance baseline for the AEGIS collector.
 
 Measures, against synthetic fixtures, the costs the console actually incurs:
 

@@ -1,4 +1,4 @@
-// Visual regression for the main views (Node Playwright, CommonJS) — ROADMAP UX-10.
+// Visual regression for the main views (Node Playwright, CommonJS).
 //
 //   node visual_regression.cjs compare <baseURL>   compare against the baselines
 //   node visual_regression.cjs update  <baseURL>   re-record API fixture + baselines

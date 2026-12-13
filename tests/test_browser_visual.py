@@ -1,4 +1,4 @@
-"""Visual regression for the main views (ROADMAP UX-10).
+"""Visual regression for the main views.
 
 Opt-in (``AEGIS_VISUAL=1``): pixel baselines depend on the host's fonts and on
 the Chromium build, so they are not enforced on every machine. The browser

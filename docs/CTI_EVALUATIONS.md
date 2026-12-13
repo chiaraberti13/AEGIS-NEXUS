@@ -24,7 +24,7 @@ Recommended AEGIS scope:
 - expose provider health without exposing authentication material;
 - use bounded retry/backoff and fail enrichment independently from telemetry ingestion.
 
-**Push/publication is intentionally deferred.** Sending CTI outward requires the roadmap's TLP/sharing-policy controls and export sanitization first, so AEGIS cannot accidentally disclose sensor-internal data, operator notes or other non-shareable context.
+**Push/publication is intentionally deferred.** Sending CTI outward requires the TLP/sharing-policy controls and export sanitization first, so AEGIS cannot accidentally disclose sensor-internal data, operator notes or other non-shareable context.
 
 A TAXII client must run from the collector/provider side only. Decoy containers must never receive Internet egress to fetch intelligence.
 

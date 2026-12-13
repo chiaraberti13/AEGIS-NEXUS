@@ -16,7 +16,7 @@
 
 > An evidence-first bilingual honeypot and SOC analysis platform for attack monitoring, investigation, threat research and cybersecurity learning.
 
-<p align="center"><a href="SECURITY.md">Security</a> · <a href="docs/THREAT_MODEL.md">Threat model</a> · <a href="docs/DATA_PROVENANCE.md">Data provenance</a> · <a href="docs/NETWORK_EVIDENCE.md">Network evidence</a> · <a href="docs/PRIVACY.md">Privacy &amp; retention</a> · <a href="docs/INVESTIGATION.md">Investigation</a> · <a href="docs/ONBOARDING.md">Onboarding</a> · <a href="docs/OPERATIONS.md">Operations</a> · <a href="docs/PERFORMANCE.md">Performance</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="LICENSE">Licence</a></p>
+<p align="center"><a href="SECURITY.md">Security</a> · <a href="docs/THREAT_MODEL.md">Threat model</a> · <a href="docs/DATA_PROVENANCE.md">Data provenance</a> · <a href="docs/NETWORK_EVIDENCE.md">Network evidence</a> · <a href="docs/PRIVACY.md">Privacy &amp; retention</a> · <a href="docs/INVESTIGATION.md">Investigation</a> · <a href="docs/ONBOARDING.md">Onboarding</a> · <a href="docs/OPERATIONS.md">Operations</a> · <a href="docs/PERFORMANCE.md">Performance</a> · <a href="LICENSE">Licence</a></p>
 
 > [!IMPORTANT]
 > Deploy honeypot sensors only on infrastructure you own or are explicitly authorized to monitor. The console binds to loopback. By default the sensors are bound to `127.0.0.1` too (`AEGIS_SENSOR_BIND`): exposure is an explicit choice. Before exposing anything to the Internet, read the security, privacy and isolation documentation.
@@ -434,7 +434,7 @@ After pulling a new version run `./aegisctl update` so the image is rebuilt with
 
 Command cheat-sheet: `start|stop|restart [svc]`, `status`, `logs [svc]`, `doctor`, `key`, `rotate-keys`, `env-check|env-fix`, `ports --remap`, `test [--watch s]`, `ips`, `sim load|remove|status`, `backup`, `update`, `live`, `geoip`, `audit`. Language: `--lang it|en`.
 
-> Honest limits: sensor protocols are covered end to end with real processes (`tests/test_sensors_e2e.py`) and a 15-minute soak on a 4-core sandbox showed flat file descriptors and a memory plateau, but the following are still open in [docs/ROADMAP.md](docs/ROADMAP.md) (IN-22, VER-01, VER-02): real packet capture and the Suricata binary, a soak of at least 1 hour on the Docker image, image scanning and SBOM signing, manual screen-reader/zoom review, and PostgreSQL as a production store (it is a tested storage contract only, ADR 0002). The release is feature-complete, not declared production-ready.
+> Honest limits: sensor protocols are covered end to end with real processes (`tests/test_sensors_e2e.py`) and a 15-minute soak on a 4-core sandbox showed flat file descriptors and a memory plateau, but the following are still open: real packet capture and the Suricata binary, a soak of at least 1 hour on the Docker image, image scanning and SBOM signing, manual screen-reader/zoom review, and PostgreSQL as a production store (it is a tested storage contract only, ADR 0002). The release is feature-complete, not declared production-ready.
 
 ## ⚙️ Operations
 

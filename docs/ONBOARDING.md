@@ -58,7 +58,7 @@ a redacted report is covered by `tests/test_demo_loader.py`.
 
 ## Italiano
 
-Voce di roadmap **AN-06**. Una console honeypot appena avviata è vuota finché
+Una console honeypot appena avviata è vuota finché
 non arriva un attacco, quindi un nuovo operatore non ha nulla da esplorare. Il
 loader demo popola un collector *di laboratorio* con un'intrusione SSH sintetica
 coerente e valida rispetto allo schema, così che ogni vista — dashboard, Live

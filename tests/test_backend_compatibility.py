@@ -10,7 +10,7 @@ It is written backend-agnostically: the `backend` fixture is parametrized over a
 list of backend factories. Today only the reference SQLite `Store` is listed; a
 future PostgreSQL backend (Cycle H / ADR 0002) is wired in by adding one entry
 to `BACKENDS` — the whole suite then runs against it unchanged, which is exactly
-the "backend compatibility tests" the roadmap calls for.
+the backend compatibility tests.
 """
 
 from __future__ import annotations

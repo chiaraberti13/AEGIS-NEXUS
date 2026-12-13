@@ -150,7 +150,7 @@ event. Still single-digit-millisecond median end to end.
 
 ## Italiano
 
-Voce di roadmap **AN-04**. Baseline misurata, non un obiettivo: registra i costi
+Baseline misurata, non un obiettivo: registra i costi
 reali del collector su fixture sintetiche rappresentative, l'ambiente di misura
 e come riprodurli, così che ogni futuro indice, aggregazione o cambio di storage
 sia giustificato dai numeri.

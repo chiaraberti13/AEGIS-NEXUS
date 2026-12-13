@@ -1,4 +1,4 @@
-// Exhaustive text-contrast audit (Node Playwright, CommonJS) — ROADMAP UX-09.
+// Exhaustive text-contrast audit (Node Playwright, CommonJS).
 // Usage: node contrast_smoke.cjs <baseURL>
 //
 // WCAG 2.2 AA 1.4.3: normal text needs >= 4.5:1, large text (>=24px, or

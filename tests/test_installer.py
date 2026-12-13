@@ -3,7 +3,7 @@
 Real Docker is not used: the shim records every call and simulates the scenarios the
 real Ubuntu 25.10 installation hit (no Docker, no socket permission, a collector that
 crash-loops on AEGIS_OPERATOR_KEYS, busy ports, re-runs). What is NOT proven here is
-the container build/runtime itself; that is covered by the Docker smoke in the roadmap.
+the container build/runtime itself; that is covered by the Docker smoke test on a real host.
 """
 from __future__ import annotations
 

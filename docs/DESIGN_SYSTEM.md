@@ -57,7 +57,7 @@ Italian and English parity for navigation, labels, errors and content; centraliz
 
 ### Implemented tokens (`static/styles.css`, first `:root` rule)
 
-These are the values the running app actually uses (they differ slightly from the banner palette above; aligning them is tracked in the roadmap). **Rule: never write a literal that equals a token value — use `var(--token)`.** `tests/test_design_tokens.py` enforces it and keeps a ratchet on the remaining hex literals.
+These are the values the running app actually uses (they differ slightly from the banner palette above; aligning them is planned). **Rule: never write a literal that equals a token value — use `var(--token)`.** `tests/test_design_tokens.py` enforces it and keeps a ratchet on the remaining hex literals.
 
 | Family | Tokens |
 | --- | --- |
@@ -82,7 +82,7 @@ Reusable components (CSS classes): `.panel`, KPI card + `.kpi-hint`, `.badge` / 
 AEGIS-NEXUS renders its interface from Python/Flask templates and static assets; the shared identity is applied there via its own CSS.
 
 - Palette and identity: **verified** from `assets/banner.svg` (values above).
-- Theme switching, full token set, component parity, WCAG 2.2 AA audit and IT/EN parity in the rendered product: **to verify** with real browser evidence; track in `docs/ROADMAP.md`.
+- Theme switching, full token set, component parity, WCAG 2.2 AA audit and IT/EN parity in the rendered product: **to verify** with real browser evidence.
 - No pixel-perfect parity with the canonical React kit is claimed.
 
 ---
@@ -141,7 +141,7 @@ Parità italiano/inglese per navigazione, etichette, errori e contenuti; catalog
 
 ### Token implementati (`static/styles.css`, prima regola `:root`)
 
-Sono i valori che l'app in esecuzione usa davvero (differiscono leggermente dalla palette del banner sopra; l'allineamento è tracciato in roadmap). **Regola: non scrivere mai un valore letterale uguale a quello di un token — usa `var(--token)`.** `tests/test_design_tokens.py` la fa rispettare e mantiene un tetto (ratchet) sui letterali esadecimali residui.
+Sono i valori che l'app in esecuzione usa davvero (differiscono leggermente dalla palette del banner sopra; l'allineamento è pianificato). **Regola: non scrivere mai un valore letterale uguale a quello di un token — usa `var(--token)`.** `tests/test_design_tokens.py` la fa rispettare e mantiene un tetto (ratchet) sui letterali esadecimali residui.
 
 | Famiglia | Token |
 | --- | --- |
@@ -166,5 +166,5 @@ Componenti riusabili (classi CSS): `.panel`, card KPI + `.kpi-hint`, `.badge` / 
 AEGIS-NEXUS renders its interface from Python/Flask templates and static assets; the shared identity is applied there via its own CSS.
 
 - Palette e identità: **verificate** da `assets/banner.svg` (valori sopra).
-- Cambio tema, set completo di token, parità dei componenti, audit WCAG 2.2 AA e parità IT/EN nel prodotto renderizzato: **da verificare** con evidenze da browser reale; tracciare in `docs/ROADMAP.md`.
+- Cambio tema, set completo di token, parità dei componenti, audit WCAG 2.2 AA e parità IT/EN nel prodotto renderizzato: **da verificare** con evidenze da browser reale.
 - Non si dichiara parità pixel-perfect con il kit React canonico.

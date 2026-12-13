@@ -2,7 +2,7 @@
 
 Proven here: the audit/enable/disable logic, refusal paths, rollback and that .env is only
 changed when every precondition holds. NOT proven: real iptables rules, real Docker port
-publishing and the provider firewall — those need a real host (see ROADMAP deferred checks).
+publishing and the provider firewall — those need a real host (they need a real host).
 """
 from __future__ import annotations
 

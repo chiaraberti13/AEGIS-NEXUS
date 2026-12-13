@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sustained-load soak with resource measurement (ROADMAP IN-22d).
+"""Sustained-load soak with resource measurement.
 
 Two modes, both on throwaway data (nothing under the repository is touched):
 

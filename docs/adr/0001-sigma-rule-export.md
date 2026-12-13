@@ -2,12 +2,12 @@
 
 - Status: **Accepted** (evaluation outcome — defer implementation)
 - Date: 2026-11-24
-- Context: ROADMAP Cycle K, "Evaluate Sigma-compatible rule export _(evaluate)_"
+- Context: planned work item, "Evaluate Sigma-compatible rule export _(evaluate)_"
 
 ## Context
 
 Sigma is a YAML rule format for expressing log-based detections in a
-backend-agnostic way. The roadmap item asks whether AEGIS detection rules
+backend-agnostic way. The work item asks whether AEGIS detection rules
 should be exportable as Sigma so they can be reused in other SIEMs.
 
 AEGIS detection rules are not field-condition expressions: they are
@@ -46,8 +46,7 @@ cycle. Reasons:
 
 ## Consequences
 
-- The ROADMAP item is marked complete as an **evaluation** (this ADR), per the
-  roadmap legend for `_(evaluate)_` spikes.
+- The work item is closed as an **evaluation** (this ADR), not an implementation.
 - If demand appears, a future cycle can add an exporter **scoped to the
   single-event matchers only**, emitting Sigma via a real `sigma`/YAML
   dependency with validation in tests, and explicitly listing the stateful
@@ -58,5 +57,5 @@ cycle. Reasons:
 
 This is the first Architecture Decision Record in the project; ADRs live under
 `docs/adr/NNNN-title.md` and are numbered sequentially. They record engineering
-decisions and are developer-facing (English), like `ROADMAP.md` and
+decisions and are developer-facing (English), like
 `CONTRIBUTING.md`.
