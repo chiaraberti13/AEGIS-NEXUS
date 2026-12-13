@@ -88,7 +88,7 @@ Terminal commands run inside the project folder (`cd ~/AEGIS-NEXUS`). Where it s
 | Where | Command / page | What it does | When to use | Caution |
 |---|---|---|---|---|
 | Terminal | `./install.sh --install-docker --lang it` | **Guided install.** Installs Docker if missing and starts AEGIS-NEXUS. At the end it opens the console already signed in. | First installation. | --docker-group is root-equivalent on the host. |
-| Terminal | `./install.sh --help` | **Installer options.** --install-docker, --docker-group, --yes (no prompts), --check (checks only), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --show-key, --lang it|en, --verbose. | To customise the installation. | --expose-sensors opens the decoys on all IPv4 interfaces: read docs/DEPLOYMENT.md. |
+| Terminal | `./install.sh --help` | **Installer options.** --install-docker, --docker-group, --yes (no prompts), --check (checks only), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --control-agent, --show-key, --lang it|en, --verbose. | To customise the installation. | --expose-sensors opens the decoys on all IPv4 interfaces: read docs/DEPLOYMENT.md. |
 
 ## Development and security (Makefile)
 

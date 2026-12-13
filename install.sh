@@ -15,7 +15,7 @@ export AEGIS_ROOT
 # shellcheck source=scripts/lib/preflight.sh
 . "$AEGIS_ROOT/scripts/lib/preflight.sh"
 
-CHECK_ONLY=0; NO_START=0; LOAD_DEMO=0; GEOIP=auto; SIM=no; NEED_RELOGIN=0; EXPOSE=0; SHOW_KEY=0
+CHECK_ONLY=0; NO_START=0; LOAD_DEMO=0; GEOIP=auto; SIM=no; NEED_RELOGIN=0; EXPOSE=0; SHOW_KEY=0; CONTROL_AGENT=0
 trap 'err "$(T "Errore inatteso alla riga $LINENO. Dettagli in .aegis/install.log" "Unexpected error at line $LINENO. Details in .aegis/install.log")"' ERR
 
 usage() {
@@ -30,6 +30,7 @@ $(T 'Uso' 'Usage'): ./install.sh [options]
       --expose-sensors  $(T 'espone i decoy su tutte le interfacce IPv4 (scelta consapevole)' 'expose the decoys on all IPv4 interfaces (deliberate choice)')
       --sim             $(T 'carica anche la SIMULAZIONE sintetica etichettata (predefinito: NO, la console mostra solo telemetria reale/di test)' 'also load the labelled synthetic SIMULATION (default: NO, the console shows only real/test telemetry)')
       --demo            $(T 'carica lo scenario demo (dati di SIMULAZIONE)' 'load the demo scenario (SIMULATION data)')
+      --control-agent   $(T 'installa anche l’agente sull’host (systemd, root) che permette alla console di avviare/fermare la cattura reale' 'also install the host agent (systemd, root) that lets the console start/stop real capture')
       --show-key        $(T 'mostra la credenziale operatore a fine installazione' 'print the operator credential at the end')
       --lang it|en      $(T 'lingua dei messaggi' 'message language')
   -v, --verbose         $(T 'mostra l’output completo di build e avvio' 'show full build and start output')
@@ -51,6 +52,7 @@ while [ $# -gt 0 ]; do
     --geoip) GEOIP=yes ;;
     --no-geoip) GEOIP=no ;;
     --show-key) SHOW_KEY=1 ;;
+    --control-agent) CONTROL_AGENT=1 ;;
     --lang) shift; LANG_UI="${1:-en}"; case "$LANG_UI" in it|en) ;; *) LANG_UI=en ;; esac ;;
     -v|--verbose) VERBOSE=1 ;;
     -h|--help) usage; exit 0 ;;
@@ -158,6 +160,19 @@ if [ "$SIM" = yes ] && [ "$LOAD_DEMO" != 1 ]; then
     || warn "$(T 'Simulazione non caricata (non bloccante): ./aegisctl sim load' 'Simulation not loaded (non-blocking): ./aegisctl sim load')"
 fi
 if [ "$LOAD_DEMO" = 1 ]; then "$AEGIS_ROOT/aegisctl" demo || warn "$(T 'Caricamento demo non riuscito (non bloccante).' 'Demo load failed (non-blocking).')"; fi
+
+# ── Optional host control agent: lets the console start/stop real capture (never silent: opt-in) ──
+if [ "$NO_START" != 1 ] && [ "$CHECK_ONLY" != 1 ] && command -v systemctl >/dev/null 2>&1 \
+   && ! systemctl is-active --quiet aegis-nexus-control.service 2>/dev/null; then
+  if [ "$CONTROL_AGENT" = 1 ] || { [ "$ASSUME_YES" != 1 ] && [ -t 0 ] \
+       && confirm "Vuoi poter avviare/fermare la cattura reale dalla console? Installa un agente sull'host (systemd, root, solo 3 azioni fisse con i controlli di ./aegisctl live; richiede sudo)." "Do you want to start/stop real capture from the console? This installs a host agent (systemd, root, only 3 fixed actions with the ./aegisctl live safeguards; needs sudo)." n; }; then
+    step "$(T 'Agente di controllo sull’host' 'Host control agent')"
+    ASSUME_YES=1 "$AEGIS_ROOT/aegisctl" --lang "$LANG_UI" control-agent install \
+      || warn "$(T 'Agente non installato (non bloccante). Riprova: sudo ./aegisctl control-agent install' 'Agent not installed (non-blocking). Retry: sudo ./aegisctl control-agent install')"
+  else
+    info "$(T 'Cattura reale da console: opzionale, con «sudo ./aegisctl control-agent install» (oppure ./install.sh --control-agent).' 'Real capture from the console: optional, with “sudo ./aegisctl control-agent install” (or ./install.sh --control-agent).')"
+  fi
+fi
 
 # ── Summary ─────────────────────────────────────────────────────────────────────
 BIND="$(env_value AEGIS_SENSOR_BIND)"

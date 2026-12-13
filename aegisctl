@@ -256,8 +256,11 @@ case "$CMD" in
   control-agent)
     UNIT=aegis-nexus-control.service; UNIT_FILE="/etc/systemd/system/$UNIT"
     command -v systemctl >/dev/null 2>&1 || die "$(T 'systemd non disponibile: usa ./aegisctl live da terminale.' 'systemd not available: use ./aegisctl live from the terminal.')"
+    need_docker
+    agent_image_ok() { dc exec -T collector python -c "import aegis_nexus.control_queue" >/dev/null 2>&1; }
     case "${1:-status}" in
       install)
+        agent_image_ok || warn "$(T 'La console in esecuzione non ha ancora il codice per la cattura reale: dopo l’installazione esegui ./aegisctl update (ricostruisce l’immagine), altrimenti la scheda non compare e l’agente resta senza risposta.' 'The running console does not have the real-capture code yet: after installing run ./aegisctl update (rebuilds the image), otherwise the card will not appear and the agent will get no answer.')"
         say "  $(T 'L’agente gira come root e accetta dalla console SOLO tre azioni fisse (check, enable, disable) che eseguono ./aegisctl live con i suoi controlli (egress guard, console privata, rollback). Non esegue mai testo ricevuto dalla console.' 'The agent runs as root and accepts from the console ONLY three fixed actions (check, enable, disable) that run ./aegisctl live with its safeguards (egress guard, private console, rollback). It never executes text received from the console.')"
         confirm "Installo e avvio l'agente (richiede sudo)?" "Install and start the agent (needs sudo)?" y || die "$(T 'Annullato.' 'Cancelled.')"
         tmpu="$(mktemp)"
@@ -286,7 +289,9 @@ UNITEOF
         run_priv rm -f "$UNIT_FILE" && run_priv systemctl daemon-reload
         ok "$(T 'Agente rimosso: la cattura reale si gestisce solo da terminale.' 'Agent removed: real capture is managed from the terminal only.')" ;;
       status)
-        if systemctl is-active --quiet "$UNIT" 2>/dev/null; then ok "$(T 'Agente attivo' 'Agent active')"; else warn "$(T 'Agente non attivo (sudo ./aegisctl control-agent install)' 'Agent not active (sudo ./aegisctl control-agent install)')"; fi ;;
+        if systemctl is-active --quiet "$UNIT" 2>/dev/null; then ok "$(T 'Agente attivo' 'Agent active')"; else warn "$(T 'Agente non attivo (sudo ./aegisctl control-agent install)' 'Agent not active (sudo ./aegisctl control-agent install)')"; fi
+        agent_image_ok && ok "$(T 'La console ha il codice per la cattura reale' 'The console has the real-capture code')" \
+          || err "$(T 'La console in esecuzione è una versione vecchia: esegui git pull --ff-only && ./aegisctl update' 'The running console is an old version: run git pull --ff-only && ./aegisctl update')" ;;
       *) die "$(T 'Uso: ./aegisctl control-agent install|remove|status' 'Usage: ./aegisctl control-agent install|remove|status')" ;;
     esac ;;
 

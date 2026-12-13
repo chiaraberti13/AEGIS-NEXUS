@@ -767,13 +767,13 @@
   "ui": null,
   "it": [
    "Opzioni dell’installer",
-   "--install-docker, --docker-group, --yes (senza domande), --check (solo controlli), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --show-key, --lang it|en, --verbose.",
+   "--install-docker, --docker-group, --yes (senza domande), --check (solo controlli), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --control-agent, --show-key, --lang it|en, --verbose.",
    "Per personalizzare l’installazione.",
    "--expose-sensors apre i decoy a tutte le interfacce IPv4: leggi docs/DEPLOYMENT.md."
   ],
   "en": [
    "Installer options",
-   "--install-docker, --docker-group, --yes (no prompts), --check (checks only), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --show-key, --lang it|en, --verbose.",
+   "--install-docker, --docker-group, --yes (no prompts), --check (checks only), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --control-agent, --show-key, --lang it|en, --verbose.",
    "To customise the installation.",
    "--expose-sensors opens the decoys on all IPv4 interfaces: read docs/DEPLOYMENT.md."
   ]

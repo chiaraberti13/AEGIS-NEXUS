@@ -88,7 +88,7 @@ I comandi da terminale si eseguono nella cartella del progetto (`cd ~/AEGIS-NEXU
 | Dove | Comando / pagina | Cosa fa | Quando usarlo | Attenzione |
 |---|---|---|---|---|
 | Terminale | `./install.sh --install-docker --lang it` | **Installazione guidata.** Installa Docker se manca e avvia AEGIS-NEXUS. Alla fine apre la console già autenticata. | Prima installazione. | --docker-group equivale a dare privilegi di root sull’host. |
-| Terminale | `./install.sh --help` | **Opzioni dell’installer.** --install-docker, --docker-group, --yes (senza domande), --check (solo controlli), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --show-key, --lang it|en, --verbose. | Per personalizzare l’installazione. | --expose-sensors apre i decoy a tutte le interfacce IPv4: leggi docs/DEPLOYMENT.md. |
+| Terminale | `./install.sh --help` | **Opzioni dell’installer.** --install-docker, --docker-group, --yes (senza domande), --check (solo controlli), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --control-agent, --show-key, --lang it|en, --verbose. | Per personalizzare l’installazione. | --expose-sensors apre i decoy a tutte le interfacce IPv4: leggi docs/DEPLOYMENT.md. |
 
 ## Sviluppo e sicurezza (Makefile)
 
