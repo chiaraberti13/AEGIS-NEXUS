@@ -18,12 +18,11 @@ function message(text, kind = "") {
   syncPanel();
 }
 
-// The inline panel is not a permanent card: it shows only while there is something to say (agent problem, typed
-// confirmation, a result or a message) and disappears again otherwise.
+// The details panel under the strip stays collapsed (one line) so it never pushes the dashboard down; it opens by itself
+// only when the user must act or read something: typed confirmation, a failed request, or a missing host agent.
+function openPanel() { $("live-panel").open = true; }
 function syncPanel() {
-  const needed = !$("live-install").hidden || !$("live-confirm-field").hidden || !$("live-output").hidden
-    || Boolean($("live-msg").textContent.trim()) || !agentOnline;
-  $("live-panel").hidden = !needed;
+  if (!$("live-confirm-field").hidden) openPanel();
 }
 
 function actionName(action) { return t("live.action." + action); }
@@ -32,7 +31,9 @@ function render(status) {
   const agent = status.agent || {};
   const exposure = status.exposure || {};
   const request = status.request;
+  const wasOnline = agentOnline;
   agentOnline = Boolean(agent.online);
+  if (!agentOnline && (firstRender || wasOnline)) openPanel();  // once per change, so closing it by hand sticks
   $("live-install").hidden = agentOnline;
   $("live-agent").textContent = agent.online ? t("live.agent.online") : (agent.seen ? t("live.agent.offline") : t("live.agent.missing"));
   const badge = $("live-badge");
@@ -59,6 +60,7 @@ function render(status) {
     if (key !== lastShownResult) {
       lastShownResult = key;
       message(t(result.ok ? "live.result.ok" : "live.result.fail").replace("{action}", actionName(result.action)), result.ok ? "ok" : "error");
+      if (!result.ok) openPanel();
     }
   } else if (!result) { out.hidden = true; }
   firstRender = false;

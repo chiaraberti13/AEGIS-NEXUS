@@ -31,14 +31,17 @@ const [baseURL, key, beatMarker] = process.argv.slice(2);
     await page.waitForFunction(() => document.getElementById("live-install").hidden === false, null, { timeout: 10000 });
     assert.equal(await page.locator("#live-enable").isDisabled(), true);
     assert.match(await page.locator("#live-install code").textContent(), /control-agent install/);
-    assert.equal(await page.locator("#live-panel").isVisible(), true, "the panel must explain the missing agent");
+    assert.equal(await page.locator("#live-panel").evaluate((n) => n.open), true, "the panel must open to explain the missing agent");
     // 2) agent comes online (the test writes the heartbeat the host agent would send)
     fs.writeFileSync(beatMarker, "127.0.0.1");
     await page.waitForFunction(() => document.getElementById("live-enable").disabled === false, null, { timeout: 30000 });
-    // agent fine and nothing to say: the panel disappears again
-    await page.waitForFunction(() => document.getElementById("live-panel").hidden === true, null, { timeout: 10000 });
+    // the panel is a collapsible details: closing it by hand sticks (the next poll must not reopen it)
+    await page.locator("#live-panel-title").click();
+    assert.equal(await page.locator("#live-panel").evaluate((n) => n.open), false);
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator("#live-install").isVisible(), false, "install hint must be hidden when closed");
     // 3) exposure needs the typed word; Italian UI asks for ESPONI
-    await page.locator("#live-enable").click();
+    await page.locator("#live-enable").click();  // opens the panel by itself so the typed confirmation is visible
     await page.locator("#live-confirm-field").waitFor({ state: "visible" });
     assert.equal(await page.locator("#live-confirm-run").isDisabled(), true);
     await page.fill("#live-confirm", "sbagliato");

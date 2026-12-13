@@ -117,8 +117,8 @@
         <span id="ctl-sim" class="ctl-sim" hidden></span>
         <span id="ctl-msg" class="ctl-msg" role="status" aria-live="polite"></span>
       </div>
-      <section id="live-panel" class="live-panel" aria-labelledby="live-panel-title" hidden>
-        <h3 id="live-panel-title" class="live-panel-title" data-i18n="live.title"></h3>
+      <details id="live-panel" class="live-panel">
+        <summary id="live-panel-title" class="live-panel-title" data-i18n="live.title"></summary>
         <p id="live-agent" class="panel-note" role="status" aria-live="polite"></p>
         <div id="live-install" class="panel-note" hidden>
           <span data-i18n="live.install"></span> <code>sudo ./aegisctl control-agent install</code>
@@ -134,7 +134,7 @@
         <p id="live-msg" class="data-message" role="status" aria-live="polite"></p>
         <pre id="live-output" class="live-output" hidden></pre>
         <details class="live-details"><summary data-i18n="live.how"></summary><p class="panel-note" data-i18n="live.note"></p></details>
-      </section>
+      </details>
       <section id="empty-guide" class="panel empty-guide" hidden>
         <h3 data-i18n="empty.title"></h3>
         <p class="panel-note" data-i18n="empty.body"></p>
