@@ -15,7 +15,7 @@ export AEGIS_ROOT
 # shellcheck source=scripts/lib/preflight.sh
 . "$AEGIS_ROOT/scripts/lib/preflight.sh"
 
-CHECK_ONLY=0; NO_START=0; LOAD_DEMO=0; GEOIP=auto; SIM=no; NEED_RELOGIN=0; EXPOSE=0; SHOW_KEY=0; CONTROL_AGENT=0
+CHECK_ONLY=0; NO_START=0; LOAD_DEMO=0; GEOIP=auto; SIM=no; NEED_RELOGIN=0; EXPOSE=0; SHOW_KEY=0; CONTROL_AGENT=1
 trap 'err "$(T "Errore inatteso alla riga $LINENO. Dettagli in .aegis/install.log" "Unexpected error at line $LINENO. Details in .aegis/install.log")"' ERR
 
 usage() {
@@ -30,7 +30,7 @@ $(T 'Uso' 'Usage'): ./install.sh [options]
       --expose-sensors  $(T 'espone i decoy su tutte le interfacce IPv4 (scelta consapevole)' 'expose the decoys on all IPv4 interfaces (deliberate choice)')
       --sim             $(T 'carica anche la SIMULAZIONE sintetica etichettata (predefinito: NO, la console mostra solo telemetria reale/di test)' 'also load the labelled synthetic SIMULATION (default: NO, the console shows only real/test telemetry)')
       --demo            $(T 'carica lo scenario demo (dati di SIMULAZIONE)' 'load the demo scenario (SIMULATION data)')
-      --control-agent   $(T 'installa anche l’agente sull’host (systemd, root) che permette alla console di avviare/fermare la cattura reale' 'also install the host agent (systemd, root) that lets the console start/stop real capture')
+      --no-control-agent $(T 'non installare l’agente sull’host (systemd, root) che permette alla console di avviare/fermare la cattura reale con un clic (predefinito: lo installa; la cattura NON parte mai da sola)' 'do not install the host agent (systemd, root) that lets the console start/stop real capture with one click (default: installed; capture NEVER starts by itself)')
       --show-key        $(T 'mostra la credenziale operatore a fine installazione' 'print the operator credential at the end')
       --lang it|en      $(T 'lingua dei messaggi' 'message language')
   -v, --verbose         $(T 'mostra l’output completo di build e avvio' 'show full build and start output')
@@ -53,6 +53,7 @@ while [ $# -gt 0 ]; do
     --no-geoip) GEOIP=no ;;
     --show-key) SHOW_KEY=1 ;;
     --control-agent) CONTROL_AGENT=1 ;;
+    --no-control-agent) CONTROL_AGENT=0 ;;
     --lang) shift; LANG_UI="${1:-en}"; case "$LANG_UI" in it|en) ;; *) LANG_UI=en ;; esac ;;
     -v|--verbose) VERBOSE=1 ;;
     -h|--help) usage; exit 0 ;;
@@ -161,17 +162,21 @@ if [ "$SIM" = yes ] && [ "$LOAD_DEMO" != 1 ]; then
 fi
 if [ "$LOAD_DEMO" = 1 ]; then "$AEGIS_ROOT/aegisctl" demo || warn "$(T 'Caricamento demo non riuscito (non bloccante).' 'Demo load failed (non-blocking).')"; fi
 
-# ── Optional host control agent: lets the console start/stop real capture (never silent: opt-in) ──
-if [ "$NO_START" != 1 ] && [ "$CHECK_ONLY" != 1 ] && command -v systemctl >/dev/null 2>&1 \
+# ── Host control agent: lets the console start/stop real capture with ONE click ──
+# Installed by default so the whole feature works out of the box. Nothing is exposed here: real capture starts only
+# when the operator clicks "Start real capture" in the console (or runs `./aegisctl live enable`).
+if [ "$NO_START" != 1 ] && [ "$CHECK_ONLY" != 1 ] && [ "$CONTROL_AGENT" = 1 ] && command -v systemctl >/dev/null 2>&1 \
    && ! systemctl is-active --quiet aegis-nexus-control.service 2>/dev/null; then
-  if [ "$CONTROL_AGENT" = 1 ] || { [ "$ASSUME_YES" != 1 ] && [ -t 0 ] \
-       && confirm "Vuoi poter avviare/fermare la cattura reale dalla console? Installa un agente sull'host (systemd, root, solo 3 azioni fisse con i controlli di ./aegisctl live; richiede sudo)." "Do you want to start/stop real capture from the console? This installs a host agent (systemd, root, only 3 fixed actions with the ./aegisctl live safeguards; needs sudo)." n; }; then
-    step "$(T 'Agente di controllo sull’host' 'Host control agent')"
-    ASSUME_YES=1 "$AEGIS_ROOT/aegisctl" --lang "$LANG_UI" control-agent install \
-      || warn "$(T 'Agente non installato (non bloccante). Riprova: sudo ./aegisctl control-agent install' 'Agent not installed (non-blocking). Retry: sudo ./aegisctl control-agent install')"
-  else
-    info "$(T 'Cattura reale da console: opzionale, con «sudo ./aegisctl control-agent install» (oppure ./install.sh --control-agent).' 'Real capture from the console: optional, with “sudo ./aegisctl control-agent install” (or ./install.sh --control-agent).')"
+  step "$(T 'Agente di controllo sull’host (cattura reale con un clic)' 'Host control agent (one-click real capture)')"
+  info "$(T 'Installo un agente systemd (root, solo 3 azioni fisse con i controlli di ./aegisctl live). La cattura reale NON parte da sola: la avvii tu dalla console.' 'Installing a systemd agent (root, only 3 fixed actions with the ./aegisctl live safeguards). Real capture does NOT start by itself: you start it from the console.')"
+  # The egress guard that `live enable` installs needs iptables, which recent Ubuntu images may not ship.
+  if ! command -v iptables >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
+    run_priv apt-get install -y iptables >/dev/null 2>&1 \
+      && ok "$(T 'iptables installato (serve all’egress guard)' 'iptables installed (needed by the egress guard)')" \
+      || warn "$(T 'iptables non installato (non bloccante): sudo apt install iptables, altrimenti la cattura reale si rifiuta di partire.' 'iptables not installed (non-blocking): sudo apt install iptables, otherwise real capture refuses to start.')"
   fi
+  ASSUME_YES=1 "$AEGIS_ROOT/aegisctl" --lang "$LANG_UI" control-agent install \
+    || warn "$(T 'Agente non installato (non bloccante). Riprova: ./aegisctl control-agent install' 'Agent not installed (non-blocking). Retry: ./aegisctl control-agent install')"
 fi
 
 # ── Summary ─────────────────────────────────────────────────────────────────────
@@ -194,7 +199,8 @@ if [ "$BIND" = "" ] || [ "$BIND" = 127.0.0.1 ]; then
 else
   warn "$(T "I decoy sono esposti ($BIND). Verifica firewall ed egress guard prima di collegarli a Internet." "Decoys are exposed ($BIND). Check firewall and egress guard before connecting them to the Internet.")"
 fi
-say "  ${C_DIM}$(T 'Studio con attacchi reali: ./aegisctl live check, poi ./aegisctl live enable — guida: docs/STUDY_GUIDE.md' 'Study with real attacks: ./aegisctl live check, then ./aegisctl live enable — guide: docs/STUDY_GUIDE.md')${C_OFF}"
+say "  ${C_BLD}4. $(T 'Cattura reale (quando vuoi tu)' 'Real capture (when YOU decide)')${C_OFF}   $(T 'console → Panoramica → «Avvia cattura reale»: un clic, i decoy passano sulle porte standard (22/80/21…) con egress guard. Non parte mai da sola.' 'console → Overview → “Start real capture”: one click, the decoys move to the standard ports (22/80/21…) with the egress guard. It never starts by itself.')"
+say "  ${C_DIM}$(T 'Da terminale: ./aegisctl live check, poi ./aegisctl live enable — guida: docs/STUDY_GUIDE.md' 'From a terminal: ./aegisctl live check, then ./aegisctl live enable — guide: docs/STUDY_GUIDE.md')${C_OFF}"
 say "  ${C_DIM}$(T 'Gestione: ./aegisctl status | logs | restart | stop | update | backup | doctor' 'Management: ./aegisctl status | logs | restart | stop | update | backup | doctor')${C_OFF}"
 [ "$NEED_RELOGIN" = 1 ] && warn "$(T 'Hai aggiunto l’utente al gruppo docker: esci e rientra (o riavvia la sessione) perché abbia effetto.' 'You were added to the docker group: log out and back in for it to take effect.')"
 if [ "$SHOW_KEY" = 1 ] && [ -t 1 ]; then say ""; say "  AEGIS_OPERATOR_API_KEY = $(env_tool show-key)"; fi

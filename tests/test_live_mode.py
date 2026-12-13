@@ -119,7 +119,10 @@ def test_enable_installs_guard_exposes_decoys_and_keeps_console_private(live):
     assert env_val(live, "AEGIS_SENSOR_BIND") == "0.0.0.0"
     assert compose_ups(live)
     assert "Decoys exposed, console private" in out.stdout
-    assert "2222/tcp" in out.stdout and "Never open the console port (18600)" in out.stdout
+    # real attackers scan the standard ports: free ones are adopted automatically on go-live
+    assert "22/tcp" in out.stdout and "80/tcp" in out.stdout and "Never open the console port (18600)" in out.stdout
+    assert [env_val(live, v) for v in ("AEGIS_PUBLIC_SSH_PORT", "AEGIS_PUBLIC_WEB_PORT", "AEGIS_PUBLIC_FTP_PORT",
+                                       "AEGIS_PUBLIC_TELNET_PORT", "AEGIS_PUBLIC_SMTP_PORT")] == ["22", "80", "21", "23", "25"]
     assert "-L 8600:127.0.0.1:18600" in out.stdout
     state = (live["repo"] / ".aegis" / "live.state").read_text()
     assert "prev_bind=127.0.0.1" in state
@@ -164,3 +167,25 @@ def test_status_lists_listeners(live):
     mark_stack_running(live)
     out = run_live(live, "status")
     assert out.returncode == 0 and "AEGIS_SENSOR_BIND = 127.0.0.1" in out.stdout and "console" in out.stdout
+
+
+def test_enable_keeps_a_lab_port_when_the_standard_one_is_taken_and_disable_restores_all(live):
+    # the host's real sshd holds 22: the SSH decoy must stay on 2222 and say how to receive real SSH attempts
+    out = run_live(live, "enable", "--yes", state={"extra": ["0.0.0.0:22"]})
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert env_val(live, "AEGIS_PUBLIC_SSH_PORT") == "2222" and env_val(live, "AEGIS_PUBLIC_WEB_PORT") == "80"
+    assert "SSH decoy" in out.stdout or "ssh stays on 2222" in out.stdout
+    assert "forward external 22 to 2222" in out.stdout
+    off = run_live(live, "disable", state={"extra": ["0.0.0.0:22"]})
+    assert off.returncode == 0, off.stdout + off.stderr
+    assert env_val(live, "AEGIS_SENSOR_BIND") == "127.0.0.1"
+    assert [env_val(live, v) for v in ("AEGIS_PUBLIC_SSH_PORT", "AEGIS_PUBLIC_WEB_PORT", "AEGIS_PUBLIC_FTP_PORT",
+                                       "AEGIS_PUBLIC_TELNET_PORT", "AEGIS_PUBLIC_SMTP_PORT")] == ["2222", "8080", "2121", "2323", "2525"]
+
+
+def test_enable_respects_an_operator_chosen_port(live):
+    env = live["repo"] / ".env"
+    env.write_text(re.sub(r"^AEGIS_PUBLIC_WEB_PORT=.*$", "AEGIS_PUBLIC_WEB_PORT=8081", env.read_text(), flags=re.M))
+    out = run_live(live, "enable", "--yes")
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert env_val(live, "AEGIS_PUBLIC_WEB_PORT") == "8081"

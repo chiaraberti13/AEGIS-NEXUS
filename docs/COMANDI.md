@@ -64,7 +64,7 @@ I comandi da terminale si eseguono nella cartella del progetto (`cd ~/AEGIS-NEXU
 | Entrambi | `./aegisctl live enable`<br>Pagina «Dashboard» | **Attivare LIVE (attacchi reali).** Espone i decoy e installa l’egress guard. Con --yes senza conferme, con --ssh-22 usa la porta 22. | Solo su una macchina isolata e protetta. | Con --ssh-22 sposta prima il vero SSH di amministrazione e verifica l’accesso. |
 | Terminale | `./aegisctl live status` | **Stato LIVE.** Mostra porte, indirizzi di ascolto e stato dell’egress guard. | Per sapere cosa è esposto. |  |
 | Entrambi | `./aegisctl live disable`<br>Pagina «Dashboard» | **Disattivare LIVE.** Chiude l’esposizione pubblica dei sensori. | Quando finisci lo studio. | Non rimuovere l’egress guard mentre i sensori sono esposti. |
-| Terminale | `sudo ./aegisctl control-agent install` | **Abilitare «Avvia cattura reale» dalla console.** Installa un piccolo agente sull’host (systemd) che esegue solo tre azioni fisse — verifica, avvio, ritorno a locale — richieste dalla console. Rimozione: control-agent remove; stato: control-agent status. | Una volta, se vuoi avviare/fermare la cattura reale dal browser. | L’agente gira come root: la console non può eseguire altro che quelle tre azioni, con gli stessi controlli di ./aegisctl live. |
+| Terminale | `sudo ./aegisctl control-agent install` | **Abilitare «Avvia cattura reale» dalla console.** Installa un piccolo agente sull’host (systemd) che esegue solo tre azioni fisse — verifica, avvio, ritorno a locale — richieste dalla console. Rimozione: control-agent remove; stato: control-agent status. | Lo installa già install.sh (salvo --no-control-agent): serve solo per reinstallarlo. | L’agente gira come root: la console non può eseguire altro che quelle tre azioni, con gli stessi controlli di ./aegisctl live. |
 
 ## GeoIP, ASN e mappa
 
@@ -88,7 +88,7 @@ I comandi da terminale si eseguono nella cartella del progetto (`cd ~/AEGIS-NEXU
 | Dove | Comando / pagina | Cosa fa | Quando usarlo | Attenzione |
 |---|---|---|---|---|
 | Terminale | `./install.sh --install-docker --lang it` | **Installazione guidata.** Installa Docker se manca e avvia AEGIS-NEXUS. Alla fine apre la console già autenticata. | Prima installazione. | --docker-group equivale a dare privilegi di root sull’host. |
-| Terminale | `./install.sh --help` | **Opzioni dell’installer.** --install-docker, --docker-group, --yes (senza domande), --check (solo controlli), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --control-agent, --show-key, --lang it|en, --verbose. | Per personalizzare l’installazione. | --expose-sensors apre i decoy a tutte le interfacce IPv4: leggi docs/DEPLOYMENT.md. |
+| Terminale | `./install.sh --help` | **Opzioni dell’installer.** --install-docker, --docker-group, --yes (senza domande), --check (solo controlli), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --no-control-agent, --show-key, --lang it|en, --verbose. | Per personalizzare l’installazione. | --expose-sensors apre i decoy a tutte le interfacce IPv4: leggi docs/DEPLOYMENT.md. |
 
 ## Sviluppo e sicurezza (Makefile)
 

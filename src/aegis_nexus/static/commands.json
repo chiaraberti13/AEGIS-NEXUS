@@ -597,13 +597,13 @@
   "it": [
    "Abilitare «Avvia cattura reale» dalla console",
    "Installa un piccolo agente sull’host (systemd) che esegue solo tre azioni fisse — verifica, avvio, ritorno a locale — richieste dalla console. Rimozione: control-agent remove; stato: control-agent status.",
-   "Una volta, se vuoi avviare/fermare la cattura reale dal browser.",
+   "Lo installa già install.sh (salvo --no-control-agent): serve solo per reinstallarlo.",
    "L’agente gira come root: la console non può eseguire altro che quelle tre azioni, con gli stessi controlli di ./aegisctl live."
   ],
   "en": [
    "Enable “Start real capture” in the console",
    "Installs a small host agent (systemd) that runs only three fixed actions — check, start, back to local — requested by the console. Remove: control-agent remove; status: control-agent status.",
-   "Once, if you want to start/stop real capture from the browser.",
+   "install.sh already installs it (unless --no-control-agent): only needed to reinstall.",
    "The agent runs as root: the console can trigger nothing but those three actions, with the same safeguards as ./aegisctl live."
   ]
  },
@@ -767,13 +767,13 @@
   "ui": null,
   "it": [
    "Opzioni dell’installer",
-   "--install-docker, --docker-group, --yes (senza domande), --check (solo controlli), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --control-agent, --show-key, --lang it|en, --verbose.",
+   "--install-docker, --docker-group, --yes (senza domande), --check (solo controlli), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --no-control-agent, --show-key, --lang it|en, --verbose.",
    "Per personalizzare l’installazione.",
    "--expose-sensors apre i decoy a tutte le interfacce IPv4: leggi docs/DEPLOYMENT.md."
   ],
   "en": [
    "Installer options",
-   "--install-docker, --docker-group, --yes (no prompts), --check (checks only), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --control-agent, --show-key, --lang it|en, --verbose.",
+   "--install-docker, --docker-group, --yes (no prompts), --check (checks only), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --no-control-agent, --show-key, --lang it|en, --verbose.",
    "To customise the installation.",
    "--expose-sensors opens the decoys on all IPv4 interfaces: read docs/DEPLOYMENT.md."
   ]

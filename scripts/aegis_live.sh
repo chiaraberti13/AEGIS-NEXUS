@@ -120,6 +120,30 @@ port_table() {
   say "  $(T 'Da aprire SOLO dal tuo IP: la porta del tuo vero SSH. Mai aprire la porta della console ('"$(console_port)"').' 'Open ONLY from your own IP: your real SSH port. Never open the console port ('"$(console_port)"').')"
 }
 
+# Real attackers scan the standard ports, so when going live the decoys move from the high lab ports (2222, 8080, 2121,
+# 2323, 2525) to 22/80/21/23/25 -- but only for ports still at their lab default (an explicit operator choice is kept)
+# and only when the standard port is free on the host (typically your real sshd holds 22: the SSH decoy then stays on
+# 2222 and the provider firewall / router forwards 22 -> 2222). `disable` puts every port back.
+adopt_standard_ports() {
+  local spec name var old std cur
+  for spec in "ssh|AEGIS_PUBLIC_SSH_PORT|2222|22" "web|AEGIS_PUBLIC_WEB_PORT|8080|80" "ftp|AEGIS_PUBLIC_FTP_PORT|2121|21" \
+              "telnet|AEGIS_PUBLIC_TELNET_PORT|2323|23" "smtp|AEGIS_PUBLIC_SMTP_PORT|2525|25"; do
+    IFS='|' read -r name var old std <<<"$spec"
+    cur="$(decoy_port "$name" "$var" "$old")"
+    [ "$cur" = "$old" ] || continue
+    if [ -z "$(listeners "$std")" ]; then
+      [ "$var" = AEGIS_PUBLIC_SSH_PORT ] || printf 'prev_%s=%s\n' "$var" "$cur" >>"$LIVE_STATE"
+      set_env_var "$var" "$std"
+      c_ok "$name → $std/tcp ($(T 'porta standard' 'standard port'))"
+    else
+      info "$(T "$name resta sulla $old: la porta standard $std è già occupata su questo host." "$name stays on $old: the standard port $std is already used on this host.")"
+      if [ "$std" = 22 ]; then
+        hint "$(T 'Per ricevere i tentativi SSH reali inoltra la 22 esterna alla 2222 (router/firewall del provider), oppure sposta il tuo vero sshd e usa ./aegisctl live enable --ssh-22.' 'To receive real SSH attempts forward external 22 to 2222 (router/provider firewall), or move your real sshd and use ./aegisctl live enable --ssh-22.')"
+      fi
+    fi
+  done
+}
+
 verify_exposure() { # returns 0 when decoys are reachable and the console is not
   local spec name var def port bad=0 seen=0
   for spec in "${DECOYS[@]}"; do
@@ -168,11 +192,20 @@ case "$SUB" in
       [ "$rc" = 0 ] || [ "$rc" = 2 ] || die "$(T 'Egress guard non verificato: non espongo.' 'Egress guard not verified: not exposing.')"
     fi
     c_ok "$(T 'Egress guard installato' 'Egress guard installed')"
-    printf '%s\nprev_bind=%s\nprev_ssh=%s\n' "$(date -u +%FT%TZ)" "$(env_value AEGIS_SENSOR_BIND)" "$(env_value AEGIS_PUBLIC_SSH_PORT)" >"$LIVE_STATE"; chmod 600 "$LIVE_STATE"
+    # Re-running `enable` while already exposed must not forget what `disable` has to restore.
+    cur_bind="$(env_value AEGIS_SENSOR_BIND)"
+    if [ ! -f "$LIVE_STATE" ] || [ -z "$cur_bind" ] || [ "$cur_bind" = "127.0.0.1" ]; then
+      printf '%s\nprev_bind=%s\nprev_ssh=%s\n' "$(date -u +%FT%TZ)" "$(env_value AEGIS_SENSOR_BIND)" "$(env_value AEGIS_PUBLIC_SSH_PORT)" >"$LIVE_STATE"
+    fi
+    chmod 600 "$LIVE_STATE"
+    adopt_standard_ports
     set_env_var AEGIS_SENSOR_BIND 0.0.0.0
     if [ "$SSH22" = 1 ]; then set_env_var AEGIS_PUBLIC_SSH_PORT 22; fi
-    dc up -d --remove-orphans >/dev/null
-    wait_stack 150 || { diagnose_stack; exit 1; }
+    if ! { dc up -d --remove-orphans >/dev/null && wait_stack 150; }; then
+      diagnose_stack
+      err "$(T 'Avvio con le nuove porte non riuscito: ripristino la configurazione precedente.' 'Start with the new ports failed: restoring the previous configuration.')"
+      "$0" disable --yes >/dev/null 2>&1 || true; exit 1
+    fi
     if verify_exposure; then
       ok "$(T 'Decoy esposti, console riservata.' 'Decoys exposed, console private.')"
     else
@@ -187,7 +220,12 @@ case "$SUB" in
   disable)
     docker_access || die "$(T 'Docker non accessibile.' 'Docker not accessible.')"
     set_env_var AEGIS_SENSOR_BIND 127.0.0.1
-    if [ -f "$LIVE_STATE" ]; then prev="$(awk -F= '$1=="prev_ssh"{print $2}' "$LIVE_STATE")"; set_env_var AEGIS_PUBLIC_SSH_PORT "${prev:-2222}"; fi
+    if [ -f "$LIVE_STATE" ]; then
+      prev="$(awk -F= '$1=="prev_ssh"{print $2}' "$LIVE_STATE")"; set_env_var AEGIS_PUBLIC_SSH_PORT "${prev:-2222}"
+      while IFS='=' read -r key val; do  # ports moved to the standard ones by `enable` go back to the lab defaults
+        case "$key" in prev_AEGIS_PUBLIC_*_PORT) set_env_var "${key#prev_}" "$val" ;; esac
+      done <"$LIVE_STATE"
+    fi
     dc up -d --remove-orphans >/dev/null; wait_stack 150 || { diagnose_stack; exit 1; }
     ok "$(T 'Decoy di nuovo solo su 127.0.0.1.' 'Decoys back on 127.0.0.1 only.')"
     info "$(T 'L’egress guard resta attivo (innocuo). Rimozione: sudo make egress-remove' 'The egress guard stays active (harmless). Remove with: sudo make egress-remove')" ;;

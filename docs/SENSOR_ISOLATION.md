@@ -52,7 +52,7 @@ The web and collector Gunicorn processes also limit request line/header sizes, k
 
 For Internet-facing research, place the Docker host in a dedicated VLAN/VM, deny routes to production subnets, restrict egress at the host/network firewall, monitor the host itself and rotate ingest credentials regularly. Do not mount Docker sockets, host directories or sensitive credentials into sensor containers.
 
-The default public ports are intentionally high ports (2222, 8080, 2121, 2323). If you map them to 22/80/21/23 with host firewall/NAT rules, document that change and do not grant extra container capabilities merely to bind privileged ports.
+The lab default public ports are intentionally high ports (2222, 8080, 2121, 2323, 2525); going live moves the free ones to 22/80/21/23/25 through Docker's published ports (the Docker daemon binds them; no container gets extra capabilities). If you map them with host firewall/NAT rules instead, document that change and do not grant extra container capabilities merely to bind privileged ports.
 
 ---
 
@@ -108,4 +108,4 @@ I processi Gunicorn del sensore web e del collector limitano inoltre dimensione 
 
 Per esposizioni Internet utilizza una VLAN/VM dedicata, nega le rotte verso le subnet di produzione, limita l'egress tramite firewall host/rete, monitora anche l'host e ruota periodicamente le credenziali di ingestione. Non montare Docker socket, directory dell'host o credenziali sensibili nei container dei sensori.
 
-Le porte pubbliche predefinite sono volutamente alte (2222, 8080, 2121, 2323). Se le rimappi a 22/80/21/23 tramite firewall/NAT dell'host, documenta la modifica e non aggiungere capability ai container solo per usare porte privilegiate.
+Le porte pubbliche di laboratorio sono volutamente alte (2222, 8080, 2121, 2323, 2525); andando live quelle libere passano a 22/80/21/23/25 tramite le porte pubblicate da Docker (le apre il demone Docker; nessun container riceve capability extra). Se le rimappi a 22/80/21/23 tramite firewall/NAT dell'host, documenta la modifica e non aggiungere capability ai container solo per usare porte privilegiate.

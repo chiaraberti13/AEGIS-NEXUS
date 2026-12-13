@@ -2,28 +2,23 @@
 
 // Real capture, folded into the dashboard ingestion strip: asks the host agent to expose / hide the decoys. The console never touches
 // Docker or the firewall itself; it only files a request for one of three fixed actions (see control_queue.py).
-import { $, t, state, getJSON, requestJSON } from "./core.js";
+import { $, t, getJSON, requestJSON } from "./core.js";
 
 let timer = null;
 let agentOnline = false;
 let lastShownResult = null;
 let firstRender = true;
 const SERVER_WORD = "EXPOSE";
-const localWord = () => (state.lang === "it" ? "ESPONI" : "EXPOSE");
 
 function message(text, kind = "") {
   const node = $("live-msg");
   node.textContent = text;
   node.className = "data-message" + (kind ? " is-" + kind : "");
-  syncPanel();
 }
 
 // The details panel under the strip stays collapsed (one line) so it never pushes the dashboard down; it opens by itself
-// only when the user must act or read something: typed confirmation, a failed request, or a missing host agent.
+// only when the user must read something: a failed request or a missing host agent.
 function openPanel() { $("live-panel").open = true; }
-function syncPanel() {
-  if (!$("live-confirm-field").hidden) openPanel();
-}
 
 function actionName(action) { return t("live.action." + action); }
 
@@ -64,7 +59,6 @@ function render(status) {
     }
   } else if (!result) { out.hidden = true; }
   firstRender = false;
-  syncPanel();
   clearTimeout(timer);
   timer = (busy || !document.hidden) ? setTimeout(loadLive, busy ? 3000 : 15000) : null;
 }
@@ -90,22 +84,12 @@ async function request(action, confirm) {
   }
 }
 
-function showConfirm(show) {
-  $("live-confirm-field").hidden = !show;
-  $("live-confirm-actions").hidden = !show;
-  syncPanel();
-  $("live-confirm").value = "";
-  $("live-confirm-run").disabled = true;
-  if (show) { $("live-confirm-label").textContent = t("live.confirm").replace("{word}", localWord()); $("live-confirm").focus(); }
-}
-
 export function initLive() {
   window.addEventListener("aegis:unlocked", loadLive);
   document.querySelector('.nav-item[data-view-target="dashboard"]')?.addEventListener("click", () => setTimeout(loadLive, 0));
   $("live-check").addEventListener("click", () => request("check"));
   $("live-disable").addEventListener("click", () => request("disable"));
-  $("live-enable").addEventListener("click", () => showConfirm(true));
-  $("live-confirm-cancel").addEventListener("click", () => showConfirm(false));
-  $("live-confirm").addEventListener("input", () => { $("live-confirm-run").disabled = $("live-confirm").value.trim().toUpperCase() !== localWord(); });
-  $("live-confirm-run").addEventListener("click", () => { showConfirm(false); request("enable", SERVER_WORD); });
+  // One click starts it (owner request 2026-12-13). The agent still runs every check of `./aegisctl live` first and
+  // rolls back on failure; the fixed word below only keeps other callers of the API from exposing by accident.
+  $("live-enable").addEventListener("click", () => request("enable", SERVER_WORD));
 }

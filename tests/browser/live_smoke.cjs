@@ -1,5 +1,4 @@
-// Real capture inside the Dashboard ingestion strip (no separate card): no agent → install hint; agent online → typed
-// confirmation → request queued; exposed → the strip offers "Stop real capture".
+// Real capture inside the Dashboard ingestion strip (no separate card): no agent → install hint; agent online → one click → request queued; exposed → the strip offers "Stop real capture".
 // Usage: node live_smoke.cjs <baseURL> <operatorKey> <markAgentOnlineFile>
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
@@ -22,9 +21,9 @@ const [baseURL, key, beatMarker] = process.argv.slice(2);
     assert.equal(await page.locator(".live-card").count(), 0, "the separate real-capture card is back");
     assert.equal(await page.locator("#sim-banner #live-badge").count(), 1);
     assert.equal(await page.locator("#live-disable").isVisible(), false, "stop must be hidden while local");
-    // 0) the confirmation form and the result box must really be hidden until needed: `.data-field`/`.data-actions` set
+    // 0) the result box must really be hidden until needed: `.data-actions` etc. set
     //    `display`, which silently overrides the `hidden` attribute unless a global [hidden] rule exists (owner photo, 2026-12-13)
-    for (const id of ["live-confirm-field", "live-confirm-actions", "live-output"]) {
+    for (const id of ["live-output"]) {
       assert.equal(await page.locator("#" + id).isVisible(), false, id + " is visible before it was asked for");
     }
     // 1) no agent: actions disabled, install command visible
@@ -40,18 +39,9 @@ const [baseURL, key, beatMarker] = process.argv.slice(2);
     assert.equal(await page.locator("#live-panel").evaluate((n) => n.open), false);
     await page.waitForTimeout(500);
     assert.equal(await page.locator("#live-install").isVisible(), false, "install hint must be hidden when closed");
-    // 3) exposure needs the typed word; Italian UI asks for ESPONI
-    await page.locator("#live-enable").click();  // opens the panel by itself so the typed confirmation is visible
-    await page.locator("#live-confirm-field").waitFor({ state: "visible" });
-    assert.equal(await page.locator("#live-confirm-run").isDisabled(), true);
-    await page.fill("#live-confirm", "sbagliato");
-    assert.equal(await page.locator("#live-confirm-run").isDisabled(), true);
-    await page.fill("#live-confirm", "esponi");
-    assert.equal(await page.locator("#live-confirm-run").isDisabled(), false);
-    await page.locator("#live-confirm-run").click();
-    for (const id of ["live-confirm-field", "live-confirm-actions"]) {
-      assert.equal(await page.locator("#" + id).isVisible(), false, id + " still visible after confirming");
-    }
+    // 3) ONE click starts it: no typed word, no second confirmation step (owner request 2026-12-13)
+    assert.equal(await page.locator("#live-confirm-field").count(), 0, "the typed confirmation is back");
+    await page.locator("#live-enable").click();
     await page.waitForFunction(() => /Richiesta inviata|Request sent|In corso|In progress/.test(document.getElementById("live-msg").textContent), null, { timeout: 15000 });
     // 4) once the decoys are exposed the strip offers the stop button instead of the start button
     fs.writeFileSync(beatMarker, "0.0.0.0");
