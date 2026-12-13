@@ -487,12 +487,12 @@ _DIAG_STUBS = (
 
 def test_console_path_diagnosis_blocked_bridge_prints_firewall_fix():
     out = _run_bash(_DIAG_STUBS + 'http_code(){ echo 000; }; console_path_diagnosis').stdout
-    assert "ufw allow out to 172.31.109.0/24" in out and "ufw allow in from 172.31.109.0/24" in out
+    assert "ufw insert 1 allow out to 172.31.109.0/24" in out and "ufw insert 1 allow in from 172.31.109.0/24" in out
 
 
 def test_console_path_diagnosis_direct_ok_points_to_docker_proxy():
     out = _run_bash(_DIAG_STUBS + 'http_code(){ echo 200; }; console_path_diagnosis').stdout
-    assert "restart docker" in out and "ufw allow" not in out
+    assert "restart docker" in out and "ufw insert" not in out
 
 
 def test_http_code_prints_single_000_when_curl_fails():
