@@ -46,18 +46,18 @@ cd AEGIS-NEXUS
 ./install.sh
 ```
 
-The installer checks your system (Linux amd64/arm64, macOS with Docker), Docker + Compose V2 + buildx, daemon and permissions, free ports and disk, **generates all eight security keys for you**, creates a private `.env`, validates it *before* starting anything, builds, starts, waits until every container is healthy and stable, and prints the console address. It is safe to re-run: your `.env`, keys and data are kept.
+The installer checks your system (Linux amd64/arm64, macOS with Docker), Docker + Compose V2 + buildx, daemon and permissions, free ports and disk, **generates all eight security keys for you** (plus a random seed for the bait files and honeytoken), creates a private `.env`, validates it *before* starting anything, builds, starts, waits until every container is healthy and stable, and prints the console address. It is safe to re-run: your `.env`, keys and data are kept.
 
 1. Open **http://127.0.0.1:8600**.
 2. In **“Operator access”** paste the value of **`AEGIS_OPERATOR_API_KEY`**. Show it safely with `./aegisctl key`. It is *not* your Ubuntu password, *not* a sensor key and *not* `AEGIS_OPERATOR_KEYS`.
 3. Generate first telemetry: `./aegisctl test` (**real** event through the web decoy) or `./aegisctl demo` (**simulation** scenario; tick “Simulation data” in the console).
 
-Installer options: `--yes` (non-interactive), `--check` (read-only preflight), `--install-docker` (let it install Docker/Compose via apt+sudo on Debian/Ubuntu), `--docker-group`, `--expose-sensors`, `--demo`, `--lang it|en`, `--verbose`. Nothing privileged happens without your consent: by default Docker is used through `sudo` per command, and adding your user to the `docker` group (which is root-equivalent on the host) is opt-in.
+Installer options: `--yes` (non-interactive), `--check` (read-only preflight), `--no-start`, `--install-docker` (let it install Docker/Compose via apt+sudo on Debian/Ubuntu), `--docker-group`, `--expose-sensors`, `--sim` / `--no-sim`, `--demo`, `--geoip` / `--no-geoip`, `--no-control-agent`, `--show-key`, `--lang it|en`, `--verbose`. Unless you pass `--no-control-agent`, the installer also sets up the small host agent (systemd) that powers the console's one-click *Start real capture* button, installing `iptables` if it is missing; **nothing is exposed until you click** (or run `./aegisctl live enable`). Nothing privileged happens without your consent: by default Docker is used through `sudo` per command, and adding your user to the `docker` group (which is root-equivalent on the host) is opt-in.
 
-Day-to-day: `./aegisctl status | logs | restart | stop | update | backup | doctor | key | test | demo`.
+Day-to-day: `./aegisctl status | logs | restart | stop | update | backup | doctor | login | key | test | demo`.
 Where to run it and what to watch out for (separate machine, VPS such as OVH): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-**Study with real attacks:** `./aegisctl live check` → `./aegisctl live enable` (egress guard, private console, automatic rollback), then follow the [Study guide](docs/STUDY_GUIDE.md) (exercises included) and the *empty VPS runbook* in DEPLOYMENT.md.
+**Study with real attacks:** click **Start real capture** in the console Dashboard (or run `./aegisctl live check` → `./aegisctl live enable`): egress guard, private console, decoys moved to the standard ports (22/80/21/23/25 when free) and automatic rollback. Then follow the [Study guide](docs/STUDY_GUIDE.md) (exercises included) and the *empty VPS runbook* in DEPLOYMENT.md.
 
 > Stuck? Run `./aegisctl doctor`, or see [Common problems](#-common-problems-troubleshooting).
 
@@ -67,7 +67,8 @@ Where to run it and what to watch out for (separate machine, VPS such as OVH): [
 
 | Term | What it means here |
 |---|---|
-| **Decoy / honeypot sensor** | A fake service (SSH, web, FTP, Telnet) that exists only to be attacked and record the attempt. |
+| **Decoy / honeypot sensor** | A fake service (SSH, web, FTP, Telnet, SMTP, Redis, MySQL, SMB) that exists only to be attacked and record the attempt. |
+| **Bait (honeytoken / honeyfile)** | A fake credential and fake files (`passwords.txt`, `.env`, …) planted in the decoys. Nobody legitimate ever touches them, so reading one raises an alert. |
 | **Collector** | The central service that receives what the decoys record, checks it and stores it. |
 | **SOC console** | The web dashboard you open in the browser to look at and investigate the activity. ("SOC" = Security Operations Centre.) |
 | **Telemetry** | The data the decoys capture about a connection (who connected, what they tried). |
@@ -80,16 +81,18 @@ Where to run it and what to watch out for (separate machine, VPS such as OVH): [
 
 ## 📖 What AEGIS-NEXUS is (the longer version)
 
-AEGIS-NEXUS is a **Honeypot + SOC Analysis + Threat Research + Cybersecurity Learning Lab**. It exposes deliberately limited SSH, web, FTP and Telnet decoys, collects hostile telemetry through authenticated sensor channels and turns it into an investigation workflow without executing attacker-supplied commands or payloads.
+AEGIS-NEXUS is a **Honeypot + SOC Analysis + Threat Research + Cybersecurity Learning Lab**. It exposes deliberately limited SSH, web, FTP, Telnet, SMTP, Redis, MySQL and SMB decoys, collects hostile telemetry through authenticated sensor channels and turns it into an investigation workflow without executing attacker-supplied commands or payloads.
 
 The central design rule is provenance: **observed data, external enrichment, derived analysis and hypotheses remain separate**, while collector-controlled normalization metadata explicitly discloses truncation, redaction and other transformations. GeoIP, ASN, local threat-context matches, IOC extraction, MITRE ATT&CK mappings and CVE references are never presented as facts unless the stored evidence supports them.
 
 ## ✨ Key capabilities
 
-- Isolated SSH, web, FTP and Telnet decoys with per-sensor secrets, signed telemetry and single-use request nonces.
+- Isolated SSH, web, FTP, Telnet, SMTP, Redis, MySQL and SMB decoys with per-sensor secrets, signed telemetry and single-use request nonces.
 - Flask/Gunicorn collector with bounded JSON ingestion, rate limits, hostile-input validation and SQLite persistence. A standalone PostgreSQL adapter is available for storage integration and contract testing. See [storage](docs/STORAGE.md).
 - Session correlation using explicit decoy connection IDs or Suricata flow identity when available, with temporal fallback.
 - SOC dashboard with global search and filters, Live Feed, attacks over time, unique IPs, countries, ASN, ports, protocols, services, honeypots, credentials, commands, payloads, IDS alerts, IOC, MITRE/CVE and temporal heatmaps.
+- Bait on by default: a deployment-specific honeytoken credential plus honeyfiles (`~/passwords.txt`, `~/.aws/credentials`, `/.env`, …). Reading a bait file raises `honeyfile_access`, reusing the token raises `honeytoken_reuse` (see [docs/SENSORS.md](docs/SENSORS.md)).
+- One-click real capture from the console (host agent, egress guard, standard ports, rollback).
 - Interactive Attack Map based only on stored geolocation enrichment.
 - Event → IP → session → timeline → evidence → enrichment → relations → case → report investigation flow.
 - Evidence-preserving SOC case management with analyst notes, tags, audit trail and JSON/CSV/Markdown reports.
@@ -121,18 +124,21 @@ flowchart LR
         sx["ssh_exposure"]
         wx["web_exposure"]
         lx["legacy_exposure"]
+        mx["smtp / redis / mysql / smb exposure"]
     end
 
     subgraph traps["Published decoys"]
         ssh["🔐 SSH Decoy<br/>container :2222"]
         web["🌐 Web Decoy<br/>container :8080"]
         legacy["📟 Legacy Decoy<br/>FTP :2121 · Telnet :2323"]
+        more["📨 SMTP :2525 · Redis :6379<br/>MySQL :3306 · SMB :445 decoys"]
     end
 
     subgraph mgmt["Per-sensor management networks · internal:true"]
         sm["ssh_mgmt"]
         wm["web_mgmt"]
         lm["legacy_mgmt"]
+        mm["smtp / redis / mysql / smb mgmt"]
     end
 
     collector["📥 Collector + SOC Console<br/>Gunicorn / Flask · container :8600<br/>auth · signatures · normalization · rate limits"]
@@ -151,10 +157,12 @@ flowchart LR
     traffic --> sx --> ssh
     traffic --> wx --> web
     traffic --> lx --> legacy
+    traffic --> mx --> more
 
     ssh -->|"signed JSON"| sm --> collector
     web -->|"signed JSON"| wm --> collector
     legacy -->|"signed JSON"| lm --> collector
+    more -->|"signed JSON"| mm --> collector
 
     suricata -->|"signed POST /api/v1/integrations/suricata/eve"| collector
     operator -->|"127.0.0.1:8600 + operator key"| collector
@@ -169,12 +177,12 @@ flowchart LR
     classDef trap fill:#302527,stroke:#b98282,color:#f4f7f8;
     classDef core fill:#23313a,stroke:#7193a7,color:#f4f7f8;
     classDef storage fill:#2b3035,stroke:#8b959e,color:#f4f7f8;
-    class ssh,web,legacy trap;
+    class ssh,web,legacy,more trap;
     class collector,dashboard,investigation,analysis,cases core;
     class data,geo,threat,backup storage;
 ```
 
-The diagram reflects the default Compose topology. The three decoys do **not** share a lateral management network: each sensor has its own exposure network and its own `internal: true` management network connected to the collector. The exposure networks are ordinary Docker bridge networks, so they are **not an egress-control boundary**; Internet-facing deployments must restrict outbound traffic with the host/VLAN firewall.
+The diagram reflects the default Compose topology. The decoys do **not** share a lateral management network (SMTP, Redis, MySQL and SMB are drawn as one box to keep the picture readable; in Compose each has its own pair): each sensor has its own exposure network and its own `internal: true` management network connected to the collector. The exposure networks are ordinary Docker bridge networks, so they are **not an egress-control boundary**; Internet-facing deployments must restrict outbound traffic with the host/VLAN firewall.
 
 The SOC console is published only on `127.0.0.1:8600` by default. Decoys are bound to `127.0.0.1` by default; if you expose them (`AEGIS_SENSOR_BIND=0.0.0.0`) real Internet reachability also depends on the Docker host, firewall and NAT (Docker bypasses ufw: see docs/DEPLOYMENT.md). The optional Suricata helper targets the collector ingestion endpoint; remote forwarding should go through an authorized TLS-protected path rather than exposing the operator console directly.
 
@@ -257,13 +265,17 @@ Alternatively, open **http://127.0.0.1:8600** and paste the value of `AEGIS_OPER
 
 | Component | Host endpoint | Purpose |
 |---|---:|---|
-| SSH decoy | `host:2222` | Emulated SSH interaction and command telemetry |
-| Web decoy | `http://host:8080` | Login, request and payload telemetry |
-| FTP decoy | `host:2121` | Legacy credential telemetry |
-| Telnet decoy | `host:2323` | Legacy credential telemetry |
+| SSH decoy | `host:2222` (live: 22) | Emulated SSH interaction and command telemetry |
+| Web decoy | `http://host:8080` (live: 80) | Login, request and payload telemetry |
+| FTP decoy | `host:2121` (live: 21) · data `2122` | Legacy credential telemetry |
+| Telnet decoy | `host:2323` (live: 23) | Legacy credential telemetry |
+| SMTP decoy | `host:2525` (live: 25) | Mail-session telemetry |
+| Redis decoy | `host:6379` | Redis command telemetry |
+| MySQL decoy | `host:3306` | MySQL handshake/credential telemetry |
+| SMB decoy | `host:445` | SMB negotiation telemetry |
 | SOC console | `http://127.0.0.1:8600` | Operator-only dashboard and API |
 
-The sensor ports can be changed with `AEGIS_PUBLIC_*_PORT` variables. **Secure default:** decoys are bound to `127.0.0.1` (`AEGIS_SENSOR_BIND`), so a fresh install is reachable only from the machine itself. Exposing them to a LAN/Internet is an explicit choice (`./install.sh --expose-sensors` or `AEGIS_SENSOR_BIND=0.0.0.0`) — read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) first. *Upgrading from an older version:* decoys used to listen on all interfaces; to keep that, set `AEGIS_SENSOR_BIND=0.0.0.0` in `.env`. Keep the operator console private; for remote access use an SSH tunnel or TLS and perimeter controls such as `deploy/nginx.conf.example`.
+The ports in the table are the lab defaults (loopback). When you start real capture, `./aegisctl live enable` moves SSH, web, FTP, Telnet and SMTP to the *live* standard ports in brackets — only those still at their defaults and only if the standard port is free (a real `sshd` on 22 keeps the SSH decoy on 2222: forward external 22 → 2222) — and *Stop* restores them. The ports can be changed with `AEGIS_PUBLIC_*_PORT` variables; an explicit choice is never overridden. **Secure default:** decoys are bound to `127.0.0.1` (`AEGIS_SENSOR_BIND`), so a fresh install is reachable only from the machine itself. Exposing them to a LAN/Internet is an explicit choice (`./install.sh --expose-sensors` or `AEGIS_SENSOR_BIND=0.0.0.0`) — read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) first. *Upgrading from an older version:* decoys used to listen on all interfaces; to keep that, set `AEGIS_SENSOR_BIND=0.0.0.0` in `.env`. Keep the operator console private; for remote access use an SSH tunnel or TLS and perimeter controls such as `deploy/nginx.conf.example`.
 
 ## 🧪 Simulation and QA audit
 
@@ -312,6 +324,8 @@ FTP/Telnet with `nc`:
 printf "USER demo\r\nPASS demo\r\nQUIT\r\n" | nc 127.0.0.1 2121
 printf "demo\r\ndemo\r\n" | nc 127.0.0.1 2323
 ```
+
+Bait (installer default): `curl http://127.0.0.1:8080/.env`, or `cat passwords.txt` inside the SSH shell, raises a `honeyfile_access` alert.
 
 The resulting events appear in the Live Feed and become available to search, session correlation, the relationship graph, cases and reports.
 
@@ -403,7 +417,7 @@ Suricata alerts are stored as observed IDS telemetry. AEGIS does not invent MITR
 
 - **Test & demo** — three tabs: a real local test (`POST /api/v1/lab/test` sends 8 real requests to the web decoy set in `AEGIS_LAB_TEST_URL`), simulation, and a one-click demo scenario.
 - **Credentials & configuration** — shows how access is configured (never the keys themselves) and lets you set the lab map positions live (`PUT /api/v1/settings/lab-geo`); keys are read/rotated from the terminal.
-- **Command guide** — searchable list of every UI and terminal command (EN/IT): [docs/COMMANDS.md](docs/COMMANDS.md) · [docs/COMANDI.md](docs/COMANDI.md). Start/stop/restart, live enable, update, audit and install stay terminal-only.
+- **Command guide** — searchable list of every UI and terminal command (EN/IT): [docs/COMMANDS.md](docs/COMMANDS.md) · [docs/COMANDI.md](docs/COMANDI.md). Start/stop/restart, update, audit and install stay terminal-only; real capture is started from the Dashboard (see below).
 
 ## 🎛️ Data & control (web console)
 
@@ -411,7 +425,7 @@ The **Data & control** view (left menu) lets an operator manage the dataset with
 
 | Control | What it does |
 |---|---|
-| **Dashboard control bar** (Start ingestion · Pause · Reset all) | Always visible on the dashboard. *Pause* stops acceptance of sensor events (`503 ingest_paused`; heartbeats still accepted) and the synthetic stream; *Start ingestion* resumes. *Reset all* (always visible) removes any loaded simulation **and resets all data and counters** after a confirmation, with an automatic safety backup. Decoy containers keep running — stop them with `./aegisctl stop`; the console never touches `docker.sock`. |
+| **Dashboard control bar** (Pause · Start ingestion · real-capture state and button · data scope · filters) | Always visible on the dashboard. *Pause* stops acceptance of sensor events (`503 ingest_paused`; heartbeats still accepted) and the synthetic stream; *Start ingestion* resumes. The badge and button next to them show whether the decoys are exposed and start/stop real capture (below). Wiping data is done in this view (*Reset*, below), after a confirmation and with an automatic safety backup. Decoy containers keep running — stop them with `./aegisctl stop`; the console never touches `docker.sock`. |
 | **Export** | Downloads a consistent SQLite snapshot (`.sqlite`) with its SHA-256. Treat it as sensitive: it contains captured attacker data. |
 | **Import** | Validates an archive first (**Check only** = dry run: format, schema, integrity, hash chain), then restores it after you type `RESTORE`. A safety copy of the current database is saved in `pre-restore` (backup directory) before replacing anything. |
 | **Reset** | Deletes events, sessions, alerts and cases. Type `RESET` to confirm; an automatic backup is saved in `pre-reset` unless you untick it. The operator audit log, detection suppressions and the sensor replay ledger are kept. |
@@ -426,15 +440,15 @@ After pulling a new version run `./aegisctl update` so the image is rebuilt with
 
 1. **Install**: `git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git && cd AEGIS-NEXUS && ./install.sh` (add `--install-docker` if Docker is missing). The installer generates all keys; show the operator key with `./aegisctl key`.
 2. **Keep the console private**: it listens on `127.0.0.1:8600`. From your PC use an SSH tunnel: `ssh -L 8600:127.0.0.1:8600 user@server`, then open `http://127.0.0.1:8600`. For a public console put TLS in front (`deploy/nginx.conf.example`).
-3. **Expose the decoys only when ready**: `./aegisctl live check` verifies the safeguards (egress guard, private console), then `./aegisctl live enable`. Open the firewall (OVH network firewall / `ufw`) only for the decoy ports you want, never for 8600.
+3. **Expose the decoys only when ready**: click **Start real capture** in the Dashboard, or run `./aegisctl live check` (verifies the safeguards: egress guard, private console) then `./aegisctl live enable`. Open the firewall (OVH network firewall / `ufw`) only for the decoy ports you want, never for 8600.
 4. **Real geolocation**: `./aegisctl geoip install-dbip` (or `geoip use PATH...` with your own MaxMind/DB-IP files). Public attackers then appear on the map; `AEGIS_LAB_GEO` is only for private test IPs.
 5. **Verify**: `./aegisctl doctor`, `./aegisctl test` (real telemetry from the local web decoy), `./aegisctl ips` (real source IPs seen).
 6. **Back up and update**: `./aegisctl backup`; `./aegisctl update` (if it complains about local changes: `git checkout -- src/aegis_nexus.egg-info`); `./aegisctl restart` applies `.env` changes.
 7. **Audit**: `./aegisctl audit --bootstrap` (add `--bootstrap-browser` to install Playwright for the browser stage). From a Mac: `scripts/aegis_remote_audit_macos.sh`. Evidence goes to `--evidence-dir`; see [docs/QA.md](docs/QA.md).
 
-Command cheat-sheet: `start|stop|restart [svc]`, `status`, `logs [svc]`, `doctor`, `key`, `rotate-keys`, `env-check|env-fix`, `ports --remap`, `test [--watch s]`, `ips`, `sim load|remove|status`, `backup`, `update`, `live`, `geoip`, `audit`. Language: `--lang it|en`.
+Command cheat-sheet: `start|stop|restart [svc]`, `status`, `logs [svc]`, `doctor`, `key`, `rotate-keys`, `env-check|env-fix`, `ports --remap`, `test [--watch s]`, `ips`, `login`, `sim load|remove|status`, `backup`, `update`, `live`, `control-agent`, `geoip`, `audit`. Language: `--lang it|en`.
 
-> Honest limits: sensor protocols are covered end to end with real processes (`tests/test_sensors_e2e.py`) and a 15-minute soak on a 4-core sandbox showed flat file descriptors and a memory plateau, but the following are still open: real packet capture and the Suricata binary, a soak of at least 1 hour on the Docker image, image scanning and SBOM signing, manual screen-reader/zoom review, and PostgreSQL as a production store (it is a tested storage contract only, ADR 0002). The release is feature-complete, not declared production-ready.
+> Honest limits: sensor protocols are covered end to end with real processes (`tests/test_sensors_e2e.py`) and a 15-minute soak on a 4-core sandbox showed flat file descriptors and a memory plateau, but the following are still open: real packet capture and the Suricata binary, a soak of at least 1 hour on the Docker image, signing of the image and SBOM (CI already scans the image with Trivy and builds a CycloneDX SBOM), real-host verification of the one-click real capture and of the bait, manual screen-reader/zoom review, and PostgreSQL as a production store (it is a tested storage contract only, ADR 0002). The release is feature-complete, not declared production-ready.
 
 ## ⚙️ Operations
 
@@ -493,8 +507,9 @@ AEGIS-NEXUS/
 ├── docker-compose.threat-context.yml   optional local threat-feed mount
 ├── docker-compose.pcap.yml             optional dedicated PCAP capture sidecars
 ├── deploy/                             reverse-proxy example
+├── install.sh · aegisctl               installer and day-to-day command line
 ├── docs/                               security, privacy, operations and investigation docs
-├── scripts/                            backup, Suricata forwarding and utilities
+├── scripts/                            live mode, control agent, backup, Suricata forwarding, utilities
 ├── src/aegis_nexus/
 │   ├── app.py                          collector API and SOC console
 │   ├── store.py                        SQLite persistence, analytics and cases
@@ -504,7 +519,9 @@ AEGIS-NEXUS/
 │   ├── enrichment.py                   local GeoIP/ASN
 │   ├── threat_context.py               local exact-match threat context
 │   ├── reporting.py                    safe investigation reports
-│   ├── sensors/                        SSH, web, FTP/Telnet decoys
+│   ├── sensors/                        SSH, web, FTP/Telnet, SMTP, Redis, MySQL, SMB decoys
+│   ├── honeytokens.py · honeyfiles.py  bait credential and bait files
+│   ├── api_live.py · control_queue.py  one-click real capture (console side)
 │   ├── static/                         dashboard JS, i18n and CSS
 │   └── templates/                      SOC console template
 └── tests/                              regression and security tests
