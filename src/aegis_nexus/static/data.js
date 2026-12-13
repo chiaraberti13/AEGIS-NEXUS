@@ -36,10 +36,10 @@ async function guarded(action) {
   if (busy) return;
   busy = true;
   message(t("data.busy"));
-  document.querySelectorAll('[data-view="data"] button').forEach((b) => { b.disabled = true; });
+  document.querySelectorAll('[data-view="data"] button:not([data-live])').forEach((b) => { b.disabled = true; });
   try { await action(); } catch (error) { message(errorText(error), "error"); } finally {
     busy = false;
-    document.querySelectorAll('[data-view="data"] button').forEach((b) => { b.disabled = false; });
+    document.querySelectorAll('[data-view="data"] button:not([data-live])').forEach((b) => { b.disabled = false; });
     syncConfirm();
   }
 }

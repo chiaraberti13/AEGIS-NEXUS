@@ -857,3 +857,6 @@ td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--
 .data-field{grid-template-columns:minmax(0,1fr)}
 .data-field input[type=file],.data-field input[type=text]{width:100%;min-width:0;box-sizing:border-box}
 .table-scroll{overflow-x:auto;max-width:100%}
+
+.live-output{margin:var(--sp-8) 0 0;padding:var(--sp-10);border:1px solid var(--line-hover);border-radius:var(--radius-sm);background:var(--surface-sunken);color:var(--text-strong);font:var(--fs-sm) ui-monospace,monospace;white-space:pre-wrap;max-height:260px;overflow:auto}
+.badge.live-exposed{color:var(--warn-text);border-color:var(--warn-border)}

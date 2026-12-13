@@ -417,6 +417,9 @@ The **Data & control** view (left menu) lets an operator manage the dataset with
 | **Reset** | Deletes events, sessions, alerts and cases. Type `RESET` to confirm; an automatic backup is saved in `pre-reset` unless you untick it. The operator audit log, detection suppressions and the sensor replay ledger are kept. |
 
 The same operations are available over the API (`/api/v1/data/status|ingest|export|import|reset`, operator key required).
+
+**Real capture from the console.** *Data & control → Real capture* can expose the decoys to real attacks (and take them back to local-only) without a terminal, but only through a small **host agent** that you install once: `sudo ./aegisctl control-agent install`. The console itself stays unprivileged (no Docker socket, no firewall access): it only files a request for one of three fixed actions — *check*, *enable*, *disable* — which the agent runs through the same guarded workflow as `./aegisctl live` (egress guard first, console kept on `127.0.0.1`, automatic rollback if verification fails). Exposure needs a typed confirmation (`EXPOSE` / `ESPONI`), every request is audited, and `--ssh-22` (moving your real SSH) stays terminal-only. Remove the agent with `sudo ./aegisctl control-agent remove`. Remember to open the decoy ports (never the console port) on your provider firewall. Not yet verified on a real VM.
+
 After pulling a new version run `./aegisctl update` so the image is rebuilt with the new code.
 
 ## 🚀 Production guide (VPS / OVH / Ubuntu 22.04–26.04)

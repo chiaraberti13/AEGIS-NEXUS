@@ -50,6 +50,7 @@ from .security import SlidingWindowLimiter, verify_signed_payload
 from .sensor_sequence import SensorSequenceError, validate_heartbeat_sequence
 from .api_data import make_data_blueprint
 from .api_lab import make_lab_blueprint
+from .api_live import make_live_blueprint
 from .api_settings import make_settings_blueprint
 from . import settings_store
 from . import setup_token
@@ -1030,6 +1031,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         )
     )
     app.register_blueprint(make_lab_blueprint(record_audit=record_audit))
+    app.register_blueprint(make_live_blueprint(record_audit=record_audit))
     app.register_blueprint(make_settings_blueprint(get_enricher=lambda: enricher, record_audit=record_audit))
     app.register_blueprint(
         make_simulation_blueprint(

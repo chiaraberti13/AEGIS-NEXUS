@@ -21,6 +21,7 @@ import {
 } from "./alerts.js";
 import { loadAudit, renderAuditList } from "./audit.js";
 import { initData, loadData, setDataChanged } from "./data.js";
+import { initLive, loadLive } from "./live.js";
 import { initLab, loadLab } from "./lab.js";
 import { initSettings, loadSettings } from "./settings.js";
 import { initGuide, loadGuide } from "./guide.js";
@@ -144,7 +145,7 @@ setCaseSeeder((payload) => {
     renderOperationsStatus();
     renderEventPagination();
     rerenderMapText();
-    if (document.querySelector('[data-view="data"].active')) loadData();
+    if (document.querySelector('[data-view="data"].active')) { loadData(); loadLive(); }
     if (document.querySelector('[data-view="lab"].active')) loadLab();
     if (document.querySelector('[data-view="settings"].active')) loadSettings();
     if (document.querySelector('[data-view="guide"].active')) loadGuide();
@@ -1890,7 +1891,7 @@ setCaseSeeder((payload) => {
       if (button.dataset.viewTarget === "iocs") loadIocs();
       if (button.dataset.viewTarget === "audit") loadAudit();
       if (button.dataset.viewTarget === "health") loadHealth();
-      if (button.dataset.viewTarget === "data") loadData();
+      if (button.dataset.viewTarget === "data") { loadData(); loadLive(); }
       if (button.dataset.viewTarget === "lab") { simStatus(); loadLab(); }
       if (button.dataset.viewTarget === "settings") loadSettings();
       if (button.dataset.viewTarget === "guide") loadGuide();
@@ -2203,6 +2204,7 @@ setCaseSeeder((payload) => {
     i18n();
     initMap();
     initData();
+    initLive();
     initLab();
     initSettings();
     initGuide();

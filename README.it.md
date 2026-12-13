@@ -416,6 +416,9 @@ La vista **Dati e controllo** (menu a sinistra) permette di gestire i dati senza
 | **Azzera** | Cancella eventi, sessioni, alert e casi. Conferma digitando `AZZERA`; un backup automatico finisce in `pre-reset` salvo deselezione. Log di audit operatore, soppressioni di detection e registro anti-replay dei sensori vengono conservati. |
 
 Le stesse operazioni sono disponibili via API (`/api/v1/data/status|ingest|export|import|reset`, serve la chiave operatore).
+
+**Cattura reale dalla console.** *Dati e controllo → Cattura reale* può esporre i decoy ad attacchi reali (e riportarli a solo locale) senza terminale, ma solo tramite un piccolo **agente sull'host** da installare una volta: `sudo ./aegisctl control-agent install`. La console resta senza privilegi (niente socket Docker, niente accesso al firewall): deposita solo una richiesta per una di tre azioni fisse — *verifica*, *avvio*, *ritorno a locale* — che l'agente esegue con lo stesso flusso protetto di `./aegisctl live` (prima l'egress guard, console mantenuta su `127.0.0.1`, rollback automatico se la verifica fallisce). L'esposizione richiede una conferma digitata (`ESPONI` / `EXPOSE`), ogni richiesta è registrata nell'audit e `--ssh-22` (spostare il tuo vero SSH) resta solo da terminale. Rimozione: `sudo ./aegisctl control-agent remove`. Ricorda di aprire sul firewall del provider le porte dei decoy (mai quella della console). Non ancora verificato su una VM reale.
+
 Dopo aver scaricato una nuova versione esegui `./aegisctl update` per ricostruire l'immagine con il codice nuovo.
 
 ## 🚀 Guida alla produzione (VPS / OVH / Ubuntu 22.04–26.04)

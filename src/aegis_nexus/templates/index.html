@@ -871,6 +871,28 @@
           <p class="panel-note" data-i18n="data.note"></p>
           <p id="data-message" class="data-message" role="status" aria-live="polite"></p>
         </article>
+        <article class="panel data-wide live-card">
+          <div class="panel-head"><div><span class="eyebrow" data-i18n="live.eyebrow"></span><h3 data-i18n="live.title"></h3></div><span id="live-badge" class="badge"></span></div>
+          <p class="panel-note" data-i18n="live.note"></p>
+          <p id="live-agent" class="panel-note" role="status" aria-live="polite"></p>
+          <div id="live-install" class="panel-note" hidden>
+            <span data-i18n="live.install"></span> <code>sudo ./aegisctl control-agent install</code>
+            <button class="compact" type="button" data-copy="sudo ./aegisctl control-agent install" data-i18n="guide.copy"></button>
+          </div>
+          <div class="data-actions">
+            <button id="live-check" class="compact" type="button" data-live data-i18n="live.check"></button>
+            <button id="live-enable" class="compact warn" type="button" data-live data-i18n="live.enable"></button>
+            <button id="live-disable" class="compact" type="button" data-live data-i18n="live.disable"></button>
+          </div>
+          <label class="data-field" id="live-confirm-field" hidden><span id="live-confirm-label"></span>
+            <input id="live-confirm" type="text" autocomplete="off" spellcheck="false"></label>
+          <div class="data-actions" id="live-confirm-actions" hidden>
+            <button id="live-confirm-run" class="warn" type="button" data-live data-i18n="live.confirmRun" disabled></button>
+            <button id="live-confirm-cancel" class="compact" type="button" data-live data-i18n="live.cancel"></button>
+          </div>
+          <p id="live-msg" class="data-message" role="status" aria-live="polite"></p>
+          <pre id="live-output" class="live-output" hidden></pre>
+        </article>
         <article class="panel">
           <div class="panel-head"><h3 data-i18n="data.db.title"></h3></div>
           <div id="data-db" class="fact-grid"></div>

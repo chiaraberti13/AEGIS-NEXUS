@@ -32,6 +32,7 @@ aegisctl $(T 'comando' 'command')
   backup             $(T 'backup del database (volume dati)' 'database backup (data volume)')
   update             $(T 'aggiorna il codice (git pull --ff-only) e ricostruisce, conservando dati' 'update code (git pull --ff-only) and rebuild, keeping data')
   live [check|enable|disable|status]   $(T 'espone i decoy ad attacchi REALI con controlli (egress guard, console privata)' 'expose the decoys to REAL attacks with safeguards (egress guard, private console)')
+  control-agent install|remove|status   $(T 'agente sull’host (systemd, root) che permette alla console di avviare/fermare la cattura reale' 'host agent (systemd, root) that lets the console start/stop real capture')
   geoip [status|install-dbip|use PATH...]   $(T 'configura GeoIP/ASN per la mappa' 'configure GeoIP/ASN for the map')
 Opzioni / Options: --lang it|en
 USAGE
@@ -251,6 +252,43 @@ case "$CMD" in
 
   live)
     exec "$AEGIS_ROOT/scripts/aegis_live.sh" --lang "$LANG_UI" "$@" ;;
+
+  control-agent)
+    UNIT=aegis-nexus-control.service; UNIT_FILE="/etc/systemd/system/$UNIT"
+    command -v systemctl >/dev/null 2>&1 || die "$(T 'systemd non disponibile: usa ./aegisctl live da terminale.' 'systemd not available: use ./aegisctl live from the terminal.')"
+    case "${1:-status}" in
+      install)
+        say "  $(T 'L’agente gira come root e accetta dalla console SOLO tre azioni fisse (check, enable, disable) che eseguono ./aegisctl live con i suoi controlli (egress guard, console privata, rollback). Non esegue mai testo ricevuto dalla console.' 'The agent runs as root and accepts from the console ONLY three fixed actions (check, enable, disable) that run ./aegisctl live with its safeguards (egress guard, private console, rollback). It never executes text received from the console.')"
+        confirm "Installo e avvio l'agente (richiede sudo)?" "Install and start the agent (needs sudo)?" y || die "$(T 'Annullato.' 'Cancelled.')"
+        tmpu="$(mktemp)"
+        cat >"$tmpu" <<UNITEOF
+[Unit]
+Description=AEGIS-NEXUS host control agent (console real-capture requests)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+Environment=AEGIS_ROOT=$AEGIS_ROOT
+Environment=LANG_UI=$LANG_UI
+ExecStart=/bin/bash $AEGIS_ROOT/scripts/aegis_control_agent.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNITEOF
+        run_priv install -m 0644 "$tmpu" "$UNIT_FILE"; rm -f "$tmpu"
+        run_priv systemctl daemon-reload && run_priv systemctl enable --now "$UNIT" || die "$(T 'Installazione dell’agente non riuscita.' 'Agent installation failed.')"
+        ok "$(T 'Agente attivo. In console: Dati e controllo → Cattura reale.' 'Agent running. In the console: Data & control → Real capture.')" ;;
+      remove)
+        run_priv systemctl disable --now "$UNIT" 2>/dev/null || true
+        run_priv rm -f "$UNIT_FILE" && run_priv systemctl daemon-reload
+        ok "$(T 'Agente rimosso: la cattura reale si gestisce solo da terminale.' 'Agent removed: real capture is managed from the terminal only.')" ;;
+      status)
+        if systemctl is-active --quiet "$UNIT" 2>/dev/null; then ok "$(T 'Agente attivo' 'Agent active')"; else warn "$(T 'Agente non attivo (sudo ./aegisctl control-agent install)' 'Agent not active (sudo ./aegisctl control-agent install)')"; fi ;;
+      *) die "$(T 'Uso: ./aegisctl control-agent install|remove|status' 'Usage: ./aegisctl control-agent install|remove|status')" ;;
+    esac ;;
 
   geoip)
     exec "$AEGIS_ROOT/scripts/aegis_geoip.sh" "$@" ;;
