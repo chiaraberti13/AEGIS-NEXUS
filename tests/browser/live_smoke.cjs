@@ -1,4 +1,4 @@
-// "Real capture" card in Data & control: no agent → install hint; agent online → typed confirmation → request queued.
+// "Real capture" card in Dashboard: no agent → install hint; agent online → typed confirmation → request queued.
 // Usage: node live_smoke.cjs <baseURL> <operatorKey> <markAgentOnlineFile>
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
@@ -16,8 +16,8 @@ const [baseURL, key, beatMarker] = process.argv.slice(2);
     await page.fill("#operator-key", key);
     await page.press("#operator-key", "Enter");
     await page.waitForSelector('section[data-view="dashboard"].active', { timeout: 20000 });
-    await page.locator('.nav-item[data-view-target="data"]').click();
-    await page.locator('[data-view="data"].active').waitFor();
+    // the card lives on the dashboard, next to the ingestion controls (no navigation needed)
+    await page.locator('[data-view="dashboard"].active #live-enable').waitFor();
     // 1) no agent: actions disabled, install command visible
     await page.waitForFunction(() => document.getElementById("live-install").hidden === false, null, { timeout: 10000 });
     assert.equal(await page.locator("#live-enable").isDisabled(), true);

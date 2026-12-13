@@ -283,7 +283,7 @@ WantedBy=multi-user.target
 UNITEOF
         run_priv install -m 0644 "$tmpu" "$UNIT_FILE"; rm -f "$tmpu"
         run_priv systemctl daemon-reload && run_priv systemctl enable --now "$UNIT" || die "$(T 'Installazione dell’agente non riuscita.' 'Agent installation failed.')"
-        ok "$(T 'Agente attivo. In console: Dati e controllo → Cattura reale.' 'Agent running. In the console: Data & control → Real capture.')" ;;
+        ok "$(T 'Agente attivo. In console: Dashboard → scheda Cattura reale.' 'Agent running. In the console: Dashboard → Real capture card.')" ;;
       remove)
         run_priv systemctl disable --now "$UNIT" 2>/dev/null || true
         run_priv rm -f "$UNIT_FILE" && run_priv systemctl daemon-reload

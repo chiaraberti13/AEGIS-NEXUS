@@ -48,7 +48,7 @@ function render(status) {
 
 export async function loadLive() {
   clearTimeout(timer);
-  if (!document.querySelector('[data-view="data"].active')) { timer = null; return; }
+  if (!document.querySelector('[data-view="dashboard"].active')) { timer = null; return; }
   try { render(await getJSON("/api/v1/live")); } catch { /* console restarting while the stack is recreated: retry */ timer = setTimeout(loadLive, 4000); }
 }
 
@@ -76,6 +76,8 @@ function showConfirm(show) {
 }
 
 export function initLive() {
+  window.addEventListener("aegis:unlocked", loadLive);
+  document.querySelector('.nav-item[data-view-target="dashboard"]')?.addEventListener("click", () => setTimeout(loadLive, 0));
   $("live-check").addEventListener("click", () => request("check"));
   $("live-disable").addEventListener("click", () => request("disable"));
   $("live-enable").addEventListener("click", () => showConfirm(true));
