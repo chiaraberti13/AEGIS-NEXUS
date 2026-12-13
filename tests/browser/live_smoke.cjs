@@ -18,6 +18,11 @@ const [baseURL, key, beatMarker] = process.argv.slice(2);
     await page.waitForSelector('section[data-view="dashboard"].active', { timeout: 20000 });
     // the card lives on the dashboard, next to the ingestion controls (no navigation needed)
     await page.locator('[data-view="dashboard"].active #live-enable').waitFor();
+    // 0) the confirmation form and the result box must really be hidden until needed: `.data-field`/`.data-actions` set
+    //    `display`, which silently overrides the `hidden` attribute unless a global [hidden] rule exists (owner photo, 2026-12-13)
+    for (const id of ["live-confirm-field", "live-confirm-actions", "live-output"]) {
+      assert.equal(await page.locator("#" + id).isVisible(), false, id + " is visible before it was asked for");
+    }
     // 1) no agent: actions disabled, install command visible
     await page.waitForFunction(() => document.getElementById("live-install").hidden === false, null, { timeout: 10000 });
     assert.equal(await page.locator("#live-enable").isDisabled(), true);
@@ -34,6 +39,9 @@ const [baseURL, key, beatMarker] = process.argv.slice(2);
     await page.fill("#live-confirm", "esponi");
     assert.equal(await page.locator("#live-confirm-run").isDisabled(), false);
     await page.locator("#live-confirm-run").click();
+    for (const id of ["live-confirm-field", "live-confirm-actions"]) {
+      assert.equal(await page.locator("#" + id).isVisible(), false, id + " still visible after confirming");
+    }
     await page.waitForFunction(() => /Richiesta inviata|Request sent|In corso|In progress/.test(document.getElementById("live-msg").textContent), null, { timeout: 15000 });
     assert.deepEqual(jsErrors, [], "page errors: " + jsErrors.join(" | "));
     console.log("live smoke ok");

@@ -35,8 +35,9 @@ function render(status) {
   const out = $("live-output");
   if (result && !busy) {
     const key = result.id;
-    out.hidden = !result.output;
-    out.textContent = result.output || "";
+    const text = (result.output || "").replace(/^\s*\n/, "");  // the script prints a leading blank line
+    out.hidden = !text;
+    out.textContent = text;
     if (key !== lastShownResult) {
       lastShownResult = key;
       message(t(result.ok ? "live.result.ok" : "live.result.fail").replace("{action}", actionName(result.action)), result.ok ? "ok" : "error");
