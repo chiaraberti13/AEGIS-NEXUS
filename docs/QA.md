@@ -14,7 +14,7 @@ The console also has a **Simulation** button (load / regenerate / remove) and a 
 API (operator-only, audit-logged): `GET|POST|DELETE /api/v1/simulation`.
 
 What it generates (deterministic per `seed`+`state`): 24 sources across all continents with country/city/coordinates/ASN,
-all 9 sensors, 10 of the 11 detection rules (`honeytoken_reuse` needs `AEGIS_HONEYTOKEN_SEED`), all five severities,
+all 9 sensors, all 12 detection rules (`honeytoken_reuse` and `honeyfile_access` use public simulation fixtures, no seed needed), all five severities,
 sessions, alerts, 4 cases with evidence and notes, IOC (derived), synthetic threat-intel context, MITRE mappings, IDS alerts.
 Sources are RFC 5737 documentation addresses; credentials are fake (`sim-…`); commands/payloads are inert strings with
 `.invalid` hosts and are never executed or fetched.
@@ -80,8 +80,8 @@ compose isolation, a Docker-based browser mode, manual WCAG 2.2 AA review, PCAP/
 
 **Simulazione**: `./aegisctl sim load [--state quiet|normal|busy|incident]`, `sim status`, `sim remove` (rimuove SOLO la
 simulazione). Nella console: pulsante **Simulazione** e casella **Dati di simulazione**. API operatore:
-`GET|POST|DELETE /api/v1/simulation`. Genera 24 sorgenti mondiali con paese/città/coordinate/ASN, 9 sensori, 10 regole su 11
-(`honeytoken_reuse` richiede `AEGIS_HONEYTOKEN_SEED`), tutte le severità, sessioni, alert, 4 casi, IOC, TI sintetica, MITRE.
+`GET|POST|DELETE /api/v1/simulation`. Genera 24 sorgenti mondiali con paese/città/coordinate/ASN, 9 sensori, tutte le 12 regole
+(`honeytoken_reuse` e `honeyfile_access` usano fixture pubbliche di simulazione, senza seed), tutte le severità, sessioni, alert, 4 casi, IOC, TI sintetica, MITRE.
 IP RFC 5737, credenziali finte, comandi inerti con host `.invalid`. Le righe sono etichettate (`data_mode=simulation`, id
 `sim_…`/`case_sim_…`), nascoste per impostazione predefinita, fuori dalla catena di hash: la rimozione non altera le evidenze
 reali. Geo/ASN della simulazione sono dati di scenario, non osservazioni GeoIP.

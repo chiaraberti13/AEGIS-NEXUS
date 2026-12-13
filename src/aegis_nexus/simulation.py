@@ -264,6 +264,12 @@ def build_events(seed: int = DEFAULT_SEED, state: str = "normal", now: datetime 
           observed={"source_port": 47000, "destination_port": 22, "service": "ssh", "protocol": "tcp",
                     "credential": {"username": SIMULATION_HONEYTOKEN_USERNAME,
                                    "password": SIMULATION_HONEYTOKEN_PASSWORD}})
+    # Honeyfile access: a shell session reads a (simulation-fixture) bait file; the rule never needs a real seed here.
+    b.add(sensor="ssh-decoy-01", event_type="command", severity="medium", ip=_actor_ip(rng, used),
+          loc=LOCATIONS[4 % len(LOCATIONS)], when=b.ts(start(), 0), scenario="honeyfile-access", mitre="creds",
+          rationale="synthetic shell reads the simulation bait file (passwords.txt)",
+          observed={"source_port": 47100, "destination_port": 22, "service": "ssh", "protocol": "tcp",
+                    "command": "cat passwords.txt"})
     # An isolated informational event for every severity so filters have data.
     for sev, loc in zip(("info", "low", "medium", "high", "critical"), LOCATIONS[::5], strict=False):
         b.add(sensor="web-decoy-01", event_type="web.request", severity=sev, ip=_actor_ip(rng, used), loc=loc,

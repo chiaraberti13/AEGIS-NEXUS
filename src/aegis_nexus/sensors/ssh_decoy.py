@@ -274,6 +274,37 @@ class AegisSSHServer(paramiko.ServerInterface):
         return True
 
 
+def _home_path(path: str) -> str:
+    """Resolve what an attacker types (`readme.txt`, `./x`, `~/x`) against the decoy user's home directory."""
+    home = f"/home/{PERSONA.username}"
+    if path.startswith("~/"):
+        return home + path[1:]
+    if path.startswith("./"):
+        return f"{home}/{path[2:]}"
+    return path if path.startswith("/") else f"{home}/{path}"
+
+
+def _fake_listing(command: str) -> str:
+    """`ls` of the home directory, including the planted bait files (only present when honeytokens are enabled)."""
+    user = PERSONA.username
+    home = f"/home/{user}"
+    entries = [(".", "drwxr-xr-x", 4096), ("..", "drwxr-xr-x", 4096), ("readme.txt", "-rw-r--r--", 48)]
+    for path, content in FAKE_FILES.items():
+        relative = path[len(home) + 1:] if path.startswith(home + "/") else ""
+        if relative in {".backup-service.env", "passwords.txt"}:
+            entries.append((relative, "-rw-------", len(content)))
+        elif relative == ".aws/credentials" and (".aws", "drwx------", 4096) not in entries:
+            entries.append((".aws", "drwx------", 4096))
+    flags = command.split()[1] if " " in command else ""
+    show_hidden = "a" in flags
+    long_format = "l" in flags
+    visible = sorted((e for e in entries if show_hidden or not e[0].startswith(".")), key=lambda e: e[0])
+    if not long_format:
+        return "  ".join(name for name, _, _ in visible if name not in {".", ".."} or show_hidden) + "\n"
+    owner = f"{user} {user}"
+    return "".join(f"{mode} 1 {owner} {size:>5} Sep 21 17:44 {name}\n" for name, mode, size in visible)
+
+
 def _fake_command(command: str) -> str:
     clean = command.strip()
     if not clean:
@@ -286,14 +317,13 @@ def _fake_command(command: str) -> str:
         return f"{PERSONA.username}\n"
     if clean == "id":
         return f"uid=1001({PERSONA.username}) gid=1001({PERSONA.username}) groups=1001({PERSONA.username}),27(sudo)\n"
-    if clean in {"ls", "ls -la", "ls -l"}:
-        return f"drwxr-xr-x 2 {PERSONA.username} {PERSONA.username} 4096 Sep 22 10:14 .\ndrwxr-xr-x 4 root root 4096 Sep 20 08:02 ..\n-rw-r--r-- 1 {PERSONA.username} {PERSONA.username} 48 Sep 21 17:44 readme.txt\n"
+    if clean in {"ls", "ls -la", "ls -l", "ls -a", "ls -al"}:
+        return _fake_listing(clean)
     if clean == "uname -a":
         return f"Linux {PERSONA.hostname} 5.15.0-119-generic #129-{PERSONA.os_name} SMP x86_64 GNU/Linux\n"
     if clean.startswith("cat "):
         path = clean[4:].strip()
-        normalized = f"/home/{PERSONA.username}/readme.txt" if path in {"readme.txt", "./readme.txt"} else path
-        return FAKE_FILES.get(normalized, f"cat: {path}: No such file or directory\n")
+        return FAKE_FILES.get(_home_path(path), f"cat: {path}: No such file or directory\n")
     return f"bash: {clean.split()[0][:64]}: command not found\n"
 
 

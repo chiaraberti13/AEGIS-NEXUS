@@ -43,6 +43,19 @@ Honeytokens are disabled unless `AEGIS_HONEYTOKEN_SEED` is configured. When enab
 
 Use a random deployment-specific seed and treat it as configuration secret material. Honeytokens must never reuse a real username/password or production secret.
 
+The installer (`aegis_env.py init`, run by `./aegisctl start`/`update`) generates a random `AEGIS_HONEYTOKEN_SEED` in `.env` when none is set, so the bait below is on by default; empty the variable to turn it off.
+
+### Honeyfiles (bait files)
+
+With the seed set, the decoys also plant synthetic bait files whose content embeds the honeytoken credential (and a fake `AKIA…` key that matches no real AWS identity):
+
+| Channel | Bait |
+|---|---|
+| SSH shell (listed by `ls`/`ls -la`, readable with `cat`) | `~/passwords.txt`, `~/.backup-service.env`, `~/.aws/credentials` |
+| Web decoy (plain text) | `/.env`, `/backup/backup.sql` |
+
+The collector raises `honeyfile_access` when a shell command names a bait path (severity **high**, confidence 95: the actor is inside an authenticated session) or an HTTP request asks for a bait URL (severity **medium**, confidence 70: blind scanners probe `/.env` too). Matching is literal and best-effort, the finding never stores the file content, and it claims access, not attribution. Using what was read against a decoy login additionally raises `honeytoken_reuse`. MITRE: T1005. Without a seed nothing is planted and the rule never fires on real events; the simulation exercises it with a public fixture.
+
 ### Hostile artifact uploads
 
 Web uploads and FTP `STOR` are forwarded to the collector quarantine instead of being written inside exposed sensor containers. FTP uses EPSV passive transfer only; active `PORT` mode is disabled. The current SSH decoy does not emulate SCP/SFTP. Size/count limits, SHA-256 handling and the no-inline-serving rule are defined in `docs/QUARANTINE.md`.
@@ -89,6 +102,19 @@ Il plugin `generic-tcp` è una superficie banner-only e opt-in per porte che non
 Gli honeytoken sono disabilitati finché non viene configurato `AEGIS_HONEYTOKEN_SEED`. Quando attivi, AEGIS deriva una credenziale sintetica di backup specifica del deployment e la inserisce nel fake filesystem SSH. Il collector deriva dallo stesso seed username e fingerprint attesi. Se la telemetria credential normalizzata contiene successivamente entrambi i valori, il Detection Engine genera `honeytoken_reuse` con severity high e confidence 100. L'alert contiene riferimenti alle evidenze, non la password piantata né il suo fingerprint, e non formula attribuzioni sull'attore.
 
 Usa un seed casuale specifico del deployment e trattalo come materiale di configurazione segreto. Gli honeytoken non devono mai riutilizzare username/password reali o secret di produzione.
+
+L'installer (`aegis_env.py init`, eseguito da `./aegisctl start`/`update`) genera in `.env` un `AEGIS_HONEYTOKEN_SEED` casuale se manca, quindi le esche qui sotto sono attive di default; svuota la variabile per spegnerle.
+
+### Honeyfile (file esca)
+
+Con il seed impostato i decoy piantano anche file esca sintetici, il cui contenuto include la credenziale honeytoken (e una finta chiave `AKIA…` che non corrisponde ad alcuna identità AWS reale):
+
+| Canale | Esca |
+|---|---|
+| Shell SSH (visibili con `ls`/`ls -la`, leggibili con `cat`) | `~/passwords.txt`, `~/.backup-service.env`, `~/.aws/credentials` |
+| Decoy web (testo semplice) | `/.env`, `/backup/backup.sql` |
+
+Il collector genera `honeyfile_access` quando un comando di shell nomina un percorso esca (severità **high**, confidence 95: l'attore è dentro una sessione autenticata) o una richiesta HTTP chiede un URL esca (severità **medium**, confidence 70: anche gli scanner alla cieca provano `/.env`). Il match è letterale e best-effort, il finding non salva mai il contenuto del file e afferma un accesso, non un'attribuzione. Usare quanto letto su un login decoy genera in più `honeytoken_reuse`. MITRE: T1005. Senza seed non viene piantato nulla e la regola non scatta mai su eventi reali; la simulazione la esercita con una fixture pubblica.
 
 ### Upload di artefatti ostili
 

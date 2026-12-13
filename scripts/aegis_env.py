@@ -87,6 +87,8 @@ CIDR_SUFFIXES = ("_EXPOSURE_SUBNET", "_MGMT_SUBNET", "_EXPOSURE_SUBNET_V6")
 OPERATOR_IDENTITY_RE = re.compile(r"^[A-Za-z0-9._@-]{1,64}$")
 
 MESSAGES = {
+    "seed_generated": ("Esche attivate: generato AEGIS_HONEYTOKEN_SEED (credenziale esca + file esca nei decoy).",
+                       "Bait enabled: generated AEGIS_HONEYTOKEN_SEED (bait credential + bait files in the decoys)."),
     "created": ("Creato .env con {n} chiavi casuali indipendenti (permessi 600).",
                 "Created .env with {n} independent random keys (mode 600)."),
     "kept": ("Chiavi valide già presenti: conservate ({n}).", "Valid keys already present: kept ({n})."),
@@ -207,6 +209,16 @@ def is_secret_name(name: str) -> bool:
     return bool(SECRET_NAME_RE.search(name)) and not NOT_SECRET.search(name)
 
 
+def ensure_honeytoken_seed(text: str, msg: "Msg") -> str:
+    """Bait (honeytoken + honeyfiles) is on by default: give the deployment its own random seed unless one is set."""
+    values, _, _ = parse_env(text)
+    current = values.get("AEGIS_HONEYTOKEN_SEED", "")
+    if current and not is_placeholder(current):
+        return text
+    print(msg("seed_generated"))
+    return set_var(text, "AEGIS_HONEYTOKEN_SEED", new_key())
+
+
 def generated_vars(required: list[str]) -> list[str]:
     return [name for name in required if name.endswith("_API_KEY")]
 
@@ -252,6 +264,7 @@ def cmd_init(root: Path, lang: str, repair_perms: bool = True) -> int:
         text = example.read_text(encoding="utf-8")
         for name in keys:
             text = set_var(text, name, new_key())
+        text = ensure_honeytoken_seed(text, msg)
         write_atomic(env, text)
         print(msg("created", n=len(keys)))
         return 0
@@ -281,6 +294,7 @@ def cmd_init(root: Path, lang: str, repair_perms: bool = True) -> int:
         seen[values[name]] = name
     if kept:
         print(msg("kept", n=kept))
+    text = ensure_honeytoken_seed(text, msg)
     if text != env.read_text(encoding="utf-8"):
         write_atomic(env, text)
     return 0

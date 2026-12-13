@@ -282,3 +282,11 @@ def test_describe_lists_required_optional_json_and_empty(root):
     assert "AEGIS_OPERATOR_API_KEY" in out and "auto-generated" in out
     assert "EMPTY by default" in out and "JSON object" in out and "OPTIONAL" in out
     assert json.loads('{"ok": true}')  # sanity
+
+
+def test_init_enables_the_bait_seed_once_and_keeps_it(root):
+    run(root, "init")
+    first = env_tool.parse_env((root / ".env").read_text())[0]["AEGIS_HONEYTOKEN_SEED"]
+    assert len(first) >= 32 and not env_tool.is_placeholder(first)
+    run(root, "init")
+    assert env_tool.parse_env((root / ".env").read_text())[0]["AEGIS_HONEYTOKEN_SEED"] == first

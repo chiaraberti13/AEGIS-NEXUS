@@ -57,6 +57,14 @@ _RULE_TECHNIQUES: dict[str, tuple[dict[str, str], ...]] = {
             "rationale": "The rule fires when a planted honeytoken credential is reused, i.e. use of a known valid account.",
         },
     ),
+    "honeyfile_access": (
+        {
+            "technique": "T1005",
+            "name": "Data from Local System",
+            "tactic": "Collection",
+            "rationale": "The rule fires when a planted bait file is read or requested, i.e. an actor collecting local data.",
+        },
+    ),
     "multiple_auth_failures": (
         {
             "technique": "T1110",

@@ -10,6 +10,7 @@ RULE_DEFAULTS: dict[str, dict[str, Any]] = {
     "command_staging_detected": {"enabled": True, "thresholds": {}},
     "suricata_high_severity": {"enabled": True, "thresholds": {}},
     "honeytoken_reuse": {"enabled": True, "thresholds": {}},
+    "honeyfile_access": {"enabled": True, "thresholds": {}},
     "multiple_auth_failures": {"enabled": True, "thresholds": {"attempts": 5, "window_seconds": 300}},
     "credential_bruteforce": {"enabled": True, "thresholds": {"attempts": 10, "usernames": 5, "window_seconds": 600}},
     "credential_reuse": {"enabled": True, "thresholds": {"events": 2, "sources": 2, "window_seconds": 86400}},

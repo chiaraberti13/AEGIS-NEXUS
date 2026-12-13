@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..honeytokens import honeytoken_credential
+from ..honeyfiles import ssh_honeyfiles
 
 MAX_PERSONA_BYTES = 65536
 MAX_FAKE_FILES = 64
@@ -166,15 +166,12 @@ def default_fingerprint_markers(persona: DecoyPersona) -> tuple[str, ...]:
     )
 
 def _with_honeytoken(persona: DecoyPersona) -> DecoyPersona:
-    token = honeytoken_credential()
-    if token is None:
+    planted = ssh_honeyfiles(persona.username)  # empty unless AEGIS_HONEYTOKEN_SEED is set
+    if not planted:
         return persona
     fake_files = dict(persona.fake_files)
-    path = f"/home/{persona.username}/.backup-service.env"
-    fake_files.setdefault(
-        path,
-        f"BACKUP_USER={token.username}\nBACKUP_PASSWORD={token.password}\n",
-    )
+    for path, content in planted.items():
+        fake_files.setdefault(path, content)
     return DecoyPersona(
         name=persona.name,
         hostname=persona.hostname,

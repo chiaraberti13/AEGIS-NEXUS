@@ -11,6 +11,7 @@ from .capture import attach_capture_metadata, bounded_text
 from .client import SensorClient
 from .registry import register_sensor
 from .persona import load_persona
+from ..honeyfiles import web_honeyfiles
 from ..network_evidence import make_network_evidence
 
 app = Flask(__name__)
@@ -142,6 +143,21 @@ def index():
 <body><h1>{escape(PERSONA.web_heading)}</h1><form method="post" action="/login">
 <label>User <input name="username" maxlength="128"></label><label>Password <input type="password" name="password" maxlength="256"></label>
 <button type="submit">Sign in</button></form></body></html>"""
+
+
+def _register_honeyfiles(target: Flask) -> None:
+    """Serve the bait URLs (e.g. /.env). Empty unless AEGIS_HONEYTOKEN_SEED is set; the collector raises the alert."""
+    for bait_path, body in web_honeyfiles().items():
+        def serve(body: str = body):
+            audit: dict = {}
+            observed = attach_capture_metadata(_base_observed(audit), audit)
+            sensor.emit("web.request", observed, "medium")
+            return body, 200, {"Content-Type": "text/plain; charset=utf-8"}
+        target.add_url_rule(bait_path, endpoint="honeyfile_" + bait_path.strip("/").replace("/", "_").replace(".", "_"),
+                         view_func=serve, methods=["GET"])
+
+
+_register_honeyfiles(app)
 
 
 @app.post("/login")

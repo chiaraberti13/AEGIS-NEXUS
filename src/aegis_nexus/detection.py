@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable
 
+from .honeyfiles import match_honeyfile
 from .honeytokens import honeytoken_descriptor, simulation_honeytoken_descriptor
 from .detection_config import DetectionConfig
 
@@ -242,6 +243,9 @@ class DetectionEngine:
         honeytoken_finding = self._honeytoken_finding(event) if self.config.enabled("honeytoken_reuse") else None
         if honeytoken_finding:
             findings.append(honeytoken_finding)
+        honeyfile_finding = self._honeyfile_finding(event) if self.config.enabled("honeyfile_access") else None
+        if honeyfile_finding:
+            findings.append(honeyfile_finding)
         for rule in self.rules:
             if not self.config.enabled(rule.id):
                 continue
@@ -250,6 +254,27 @@ class DetectionEngine:
                 findings.append(finding)
         findings.extend(self._contextual_findings(event, history))
         return findings
+
+    def _honeyfile_finding(self, event: dict[str, Any]) -> dict[str, Any] | None:
+        simulated = (event.get("derived") or {}).get("data_mode") == "simulation"
+        hit = match_honeyfile(event, simulation=simulated)
+        if not hit:
+            return None
+        shell = hit["channel"] == "ssh"  # inside an authenticated shell = deliberate; a web probe may be a blind scanner
+        return _finding(
+            event,
+            rule_id="honeyfile_access",
+            rule_version="1.0.0",
+            title="Planted honeyfile accessed",
+            severity="high" if shell else "medium",
+            confidence=95 if shell else 70,
+            description=(
+                "A bait file planted in decoy content was reached (a shell command naming it, or an HTTP request for "
+                "its URL). The file has no legitimate use, so any access is notable; it is evidence of access, "
+                "not actor attribution. The file contents are never stored in the finding."
+            ),
+            evidence=[event],
+        )
 
     def _honeytoken_finding(self, event: dict[str, Any]) -> dict[str, Any] | None:
         token = self.honeytoken
