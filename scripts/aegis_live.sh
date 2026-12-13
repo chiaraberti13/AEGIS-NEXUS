@@ -111,7 +111,7 @@ stack_running_port() {
 
 port_table() {
   local spec name var def
-  say "  $(T 'Porte dei decoy da aprire sul firewall del provider (TCP, da qualsiasi origine):' 'Decoy ports to open on the provider firewall (TCP, from anywhere):')"
+  say "  $(T 'Porte dei decoy da aprire sul firewall del provider o, a casa, con il port forwarding del router (TCP, da qualsiasi origine):' 'Decoy ports to open on the provider firewall or, at home, via router port forwarding (TCP, from anywhere):')"
   for spec in "${DECOYS[@]}"; do IFS='|' read -r name var def <<<"$spec"; say "    $(printf '%-9s' "$name") $(decoy_port "$name" "$var" "$def")/tcp"; done
   say "  $(T 'Da aprire SOLO dal tuo IP: la porta del tuo vero SSH. Mai aprire la porta della console ('"$(console_port)"').' 'Open ONLY from your own IP: your real SSH port. Never open the console port ('"$(console_port)"').')"
 }
