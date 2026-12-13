@@ -101,6 +101,8 @@ def test_check_blocks_when_console_is_reachable_from_outside(live):
 def test_check_blocks_on_foreign_service_using_a_decoy_port(live):
     out = run_live(live, "check", state={"extra": ["0.0.0.0:8080"]})
     assert out.returncode == 1 and "Port 8080 (web) is already used" in out.stderr
+    # The failure must say how to find the owner and how to move to a free port (owner report, 2026-12-13).
+    assert "ss -ltnp" in out.stdout and "./aegisctl ports --remap" in out.stdout
 
 
 def test_check_rejects_invalid_env(live):

@@ -92,7 +92,11 @@ audit() {
     IFS='|' read -r name var def <<<"$spec"; port="$(decoy_port "$name" "$var" "$def")"
     if [ -n "$(listeners "$port")" ] && ! stack_running_port "$port"; then
       c_fail "$(T "La porta $port ($name) è già usata da un altro servizio sull'host" "Port $port ($name) is already used by another service on this host")"
-      [ "$port" = 22 ] && hint "$(T 'Sposta prima il vero sshd su un’altra porta (docs/DEPLOYMENT.md, passo 4).' 'Move your real sshd to another port first (docs/DEPLOYMENT.md, step 4).')"
+      if [ "$port" = 22 ]; then
+        hint "$(T 'Sposta prima il vero sshd su un’altra porta (docs/DEPLOYMENT.md, passo 4).' 'Move your real sshd to another port first (docs/DEPLOYMENT.md, step 4).')"
+      else
+        hint "$(T "Chi la usa: sudo ss -ltnp 'sport = :$port'. Per usare un'altra porta libera: ./aegisctl ports --remap, poi riprova." "Who holds it: sudo ss -ltnp 'sport = :$port'. To use another free port: ./aegisctl ports --remap, then retry.")"
+      fi
       blocked=1
     fi
   done
