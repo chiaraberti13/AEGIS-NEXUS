@@ -131,6 +131,8 @@ console_path_diagnosis() {
   info "$(T "Anche l’IP del container ($ip) non è raggiungibile dall’host: il traffico verso il bridge Docker è bloccato da un firewall dell’host." "The container IP ($ip) is not reachable from the host either: host firewall traffic to the Docker bridge is blocked.")"
   if [ -n "$policy" ]; then info "ufw: $policy"; elif command -v ufw >/dev/null 2>&1; then info "$(T 'ufw è installato (esegui «sudo ufw status verbose» per vedere le policy).' 'ufw is installed (run “sudo ufw status verbose” to see the policies).')"; fi
   hint "$(T "Consenti il solo traffico dell’host verso la rete della console (nessun accesso da Internet). Le regole ufw valgono in ordine: se esiste un «DENY OUT» su 172.16.0.0/12 (es. di un altro honeypot) la regola va INSERITA in cima, non aggiunta in fondo:" "Allow only host traffic to the console network (no Internet exposure). ufw rules apply in order: if a “DENY OUT” on 172.16.0.0/12 exists (e.g. from another honeypot) the rule must be INSERTED at the top, not appended:")"
+  hint "$(T 'Se la regola esiste già in fondo, ufw risponde «Omesso l’inserimento di regola esistente»: cancellala prima.' 'If the rule already exists at the bottom, ufw answers “Skipping inserting existing rule”: delete it first.')"
+  hint "  sudo ufw delete allow out to $subnet"
   hint "  sudo ufw insert 1 allow out to $subnet"
   hint "  sudo ufw insert 1 allow in from $subnet"
   hint "$(T 'Se usi un altro honeypot/firewall (iptables/nftables, DOCKER-USER), aggiungi regole equivalenti per' 'If another honeypot/firewall (iptables/nftables, DOCKER-USER) is in place, add equivalent rules for') $subnet."
