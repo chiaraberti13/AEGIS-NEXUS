@@ -44,12 +44,12 @@ def honeytoken_descriptor() -> dict[str, str] | None:
 # It is never planted in a decoy and never matches real telemetry (the engine applies it to
 # ``derived.data_mode == "simulation"`` events only).
 SIMULATION_HONEYTOKEN_USERNAME = "svc_backup_simulation"
-SIMULATION_HONEYTOKEN_PASSWORD = "SIMULATION-ONLY-not-a-secret"
+SIMULATION_HONEYTOKEN_PASSWORD = "SIMULATION-ONLY-not-a-secret"  # nosec B105 - public, labelled decoy value, not a credential
 
 
 def simulation_honeytoken_descriptor() -> dict[str, str]:
     return {
-        "token_id": "ht_simulation",
+        "token_id": "ht_simulation",  # nosec B105 - identifier of the labelled simulation fixture, not a secret
         "username": SIMULATION_HONEYTOKEN_USERNAME,
         "password_sha256": hashlib.sha256(SIMULATION_HONEYTOKEN_PASSWORD.encode("utf-8")).hexdigest(),
     }

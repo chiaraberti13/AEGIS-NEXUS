@@ -244,17 +244,17 @@ class CorrelationWorkspace:
             anchor = parse_ts(str(target_rows[-1]["timestamp"]))
             since = (anchor - timedelta(hours=bounded_hours)).isoformat()
             until = (anchor + timedelta(hours=bounded_hours)).isoformat()
-            # nosec B608: the only concatenated fragment is event_scope_sql(), built from the fixed
-            # real|sim|all scope enum and constant column names; every value is a bound parameter.
-            candidate_rows = conn.execute(  # nosec B608
-                """
-                SELECT id,timestamp,source_ip,session_id,honeypot,service,destination_port,asn,observed,derived
-                FROM events
-                WHERE session_id!=? AND timestamp>=? AND timestamp<=?
-                """ + (" AND " + event_scope_sql() if event_scope_sql() else "") + """
-                ORDER BY timestamp DESC,id DESC
-                LIMIT ?
-                """,
+            # The only concatenated fragment is event_scope_sql(), built from the fixed real|sim|all
+            # scope enum and constant column names; every value is a bound parameter.
+            scope_sql = event_scope_sql()
+            candidate_sql = (
+                "SELECT id,timestamp,source_ip,session_id,honeypot,service,destination_port,asn,observed,derived "  # nosec B608
+                "FROM events WHERE session_id!=? AND timestamp>=? AND timestamp<=?"
+                + (" AND " + scope_sql if scope_sql else "")
+                + " ORDER BY timestamp DESC,id DESC LIMIT ?"
+            )
+            candidate_rows = conn.execute(
+                candidate_sql,
                 (clean_session_id, since, until, self.max_events + 1),
             ).fetchall()
 
