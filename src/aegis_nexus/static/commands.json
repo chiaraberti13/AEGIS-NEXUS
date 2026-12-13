@@ -517,7 +517,7 @@
   "group": "live",
   "where": "both",
   "cmd": "./aegisctl live check",
-  "ui": "data",
+  "ui": "dashboard",
   "it": [
    "Controllo prima dell’esposizione",
    "Verifica egress guard, console privata e requisiti.",
@@ -536,7 +536,7 @@
   "group": "live",
   "where": "both",
   "cmd": "./aegisctl live enable",
-  "ui": "data",
+  "ui": "dashboard",
   "it": [
    "Attivare LIVE (attacchi reali)",
    "Espone i decoy e installa l’egress guard. Con --yes senza conferme, con --ssh-22 usa la porta 22.",
@@ -574,7 +574,7 @@
   "group": "live",
   "where": "both",
   "cmd": "./aegisctl live disable",
-  "ui": "data",
+  "ui": "dashboard",
   "it": [
    "Disattivare LIVE",
    "Chiude l’esposizione pubblica dei sensori.",
@@ -595,13 +595,13 @@
   "cmd": "sudo ./aegisctl control-agent install",
   "ui": null,
   "it": [
-   "Abilitare «Cattura reale» dalla console",
+   "Abilitare «Avvia cattura reale» dalla console",
    "Installa un piccolo agente sull’host (systemd) che esegue solo tre azioni fisse — verifica, avvio, ritorno a locale — richieste dalla console. Rimozione: control-agent remove; stato: control-agent status.",
    "Una volta, se vuoi avviare/fermare la cattura reale dal browser.",
    "L’agente gira come root: la console non può eseguire altro che quelle tre azioni, con gli stessi controlli di ./aegisctl live."
   ],
   "en": [
-   "Enable “Real capture” from the console",
+   "Enable “Start real capture” in the console",
    "Installs a small host agent (systemd) that runs only three fixed actions — check, start, back to local — requested by the console. Remove: control-agent remove; status: control-agent status.",
    "Once, if you want to start/stop real capture from the browser.",
    "The agent runs as root: the console can trigger nothing but those three actions, with the same safeguards as ./aegisctl live."

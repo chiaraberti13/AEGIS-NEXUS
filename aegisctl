@@ -260,7 +260,7 @@ case "$CMD" in
     agent_image_ok() { dc exec -T collector python -c "import aegis_nexus.control_queue" >/dev/null 2>&1; }
     case "${1:-status}" in
       install)
-        agent_image_ok || warn "$(T 'La console in esecuzione non ha ancora il codice per la cattura reale: dopo l’installazione esegui ./aegisctl update (ricostruisce l’immagine), altrimenti la scheda non compare e l’agente resta senza risposta.' 'The running console does not have the real-capture code yet: after installing run ./aegisctl update (rebuilds the image), otherwise the card will not appear and the agent will get no answer.')"
+        agent_image_ok || warn "$(T 'La console in esecuzione non ha ancora il codice per la cattura reale: dopo l’installazione esegui ./aegisctl update (ricostruisce l’immagine), altrimenti il pulsante non compare e l’agente resta senza risposta.' 'The running console does not have the real-capture code yet: after installing run ./aegisctl update (rebuilds the image), otherwise the button will not appear and the agent will get no answer.')"
         say "  $(T 'L’agente gira come root e accetta dalla console SOLO tre azioni fisse (check, enable, disable) che eseguono ./aegisctl live con i suoi controlli (egress guard, console privata, rollback). Non esegue mai testo ricevuto dalla console.' 'The agent runs as root and accepts from the console ONLY three fixed actions (check, enable, disable) that run ./aegisctl live with its safeguards (egress guard, private console, rollback). It never executes text received from the console.')"
         confirm "Installo e avvio l'agente (richiede sudo)?" "Install and start the agent (needs sudo)?" y || die "$(T 'Annullato.' 'Cancelled.')"
         tmpu="$(mktemp)"
@@ -283,7 +283,7 @@ WantedBy=multi-user.target
 UNITEOF
         run_priv install -m 0644 "$tmpu" "$UNIT_FILE"; rm -f "$tmpu"
         run_priv systemctl daemon-reload && run_priv systemctl enable --now "$UNIT" || die "$(T 'Installazione dell’agente non riuscita.' 'Agent installation failed.')"
-        ok "$(T 'Agente attivo. In console: Dashboard → scheda Cattura reale.' 'Agent running. In the console: Dashboard → Real capture card.')" ;;
+        ok "$(T 'Agente attivo. In console: Dashboard → barra di acquisizione → Avvia cattura reale.' 'Agent running. In the console: Dashboard → ingestion strip → Start real capture.')" ;;
       remove)
         run_priv systemctl disable --now "$UNIT" 2>/dev/null || true
         run_priv rm -f "$UNIT_FILE" && run_priv systemctl daemon-reload

@@ -864,3 +864,8 @@ td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--
 /* The HTML `hidden` attribute must always win: component rules such as .data-field{display:grid} and
    .data-actions{display:flex} would otherwise keep "hidden" forms and buttons on screen. */
 [hidden]{display:none!important}
+
+/* Real capture lives in the ingestion strip; this inline panel only appears when there is something to say or confirm */
+.live-panel{margin:0 0 var(--sp-12);padding:var(--sp-10) var(--sp-12);border:1px solid var(--line);border-left-width:var(--sp-4);border-left-color:var(--warn-border);border-radius:var(--radius-sm);background:var(--surface-sunken)}
+.live-panel-title{margin:0;font-size:var(--fs-md);color:var(--text-strong)}
+.live-panel .panel-note:first-of-type{margin-top:var(--sp-6)}

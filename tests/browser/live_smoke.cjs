@@ -1,4 +1,5 @@
-// "Real capture" card in Dashboard: no agent → install hint; agent online → typed confirmation → request queued.
+// Real capture inside the Dashboard ingestion strip (no separate card): no agent → install hint; agent online → typed
+// confirmation → request queued; exposed → the strip offers "Stop real capture".
 // Usage: node live_smoke.cjs <baseURL> <operatorKey> <markAgentOnlineFile>
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
@@ -16,8 +17,11 @@ const [baseURL, key, beatMarker] = process.argv.slice(2);
     await page.fill("#operator-key", key);
     await page.press("#operator-key", "Enter");
     await page.waitForSelector('section[data-view="dashboard"].active', { timeout: 20000 });
-    // the card lives on the dashboard, next to the ingestion controls (no navigation needed)
-    await page.locator('[data-view="dashboard"].active #live-enable').waitFor();
+    // real capture is part of the ingestion strip (owner request 2026-12-13): no separate card, same row as Pause/Start
+    await page.locator('[data-view="dashboard"].active #sim-banner #live-enable').waitFor();
+    assert.equal(await page.locator(".live-card").count(), 0, "the separate real-capture card is back");
+    assert.equal(await page.locator("#sim-banner #live-badge").count(), 1);
+    assert.equal(await page.locator("#live-disable").isVisible(), false, "stop must be hidden while local");
     // 0) the confirmation form and the result box must really be hidden until needed: `.data-field`/`.data-actions` set
     //    `display`, which silently overrides the `hidden` attribute unless a global [hidden] rule exists (owner photo, 2026-12-13)
     for (const id of ["live-confirm-field", "live-confirm-actions", "live-output"]) {
@@ -27,9 +31,12 @@ const [baseURL, key, beatMarker] = process.argv.slice(2);
     await page.waitForFunction(() => document.getElementById("live-install").hidden === false, null, { timeout: 10000 });
     assert.equal(await page.locator("#live-enable").isDisabled(), true);
     assert.match(await page.locator("#live-install code").textContent(), /control-agent install/);
+    assert.equal(await page.locator("#live-panel").isVisible(), true, "the panel must explain the missing agent");
     // 2) agent comes online (the test writes the heartbeat the host agent would send)
-    fs.writeFileSync(beatMarker, "go");
+    fs.writeFileSync(beatMarker, "127.0.0.1");
     await page.waitForFunction(() => document.getElementById("live-enable").disabled === false, null, { timeout: 30000 });
+    // agent fine and nothing to say: the panel disappears again
+    await page.waitForFunction(() => document.getElementById("live-panel").hidden === true, null, { timeout: 10000 });
     // 3) exposure needs the typed word; Italian UI asks for ESPONI
     await page.locator("#live-enable").click();
     await page.locator("#live-confirm-field").waitFor({ state: "visible" });
@@ -43,6 +50,11 @@ const [baseURL, key, beatMarker] = process.argv.slice(2);
       assert.equal(await page.locator("#" + id).isVisible(), false, id + " still visible after confirming");
     }
     await page.waitForFunction(() => /Richiesta inviata|Request sent|In corso|In progress/.test(document.getElementById("live-msg").textContent), null, { timeout: 15000 });
+    // 4) once the decoys are exposed the strip offers the stop button instead of the start button
+    fs.writeFileSync(beatMarker, "0.0.0.0");
+    await page.waitForFunction(() => document.getElementById("live-disable").hidden === false, null, { timeout: 30000 });
+    assert.equal(await page.locator("#sim-banner #live-disable").isVisible(), true);
+    assert.equal(await page.locator("#live-enable").isVisible(), false, "start must be hidden while exposed");
     assert.deepEqual(jsErrors, [], "page errors: " + jsErrors.join(" | "));
     console.log("live smoke ok");
   } finally {

@@ -1,11 +1,13 @@
 "use strict";
 
-// "Real capture" card (Data & control): asks the host agent to expose / hide the decoys. The console never touches
+// Real capture, folded into the dashboard ingestion strip: asks the host agent to expose / hide the decoys. The console never touches
 // Docker or the firewall itself; it only files a request for one of three fixed actions (see control_queue.py).
 import { $, t, state, getJSON, requestJSON } from "./core.js";
 
 let timer = null;
+let agentOnline = false;
 let lastShownResult = null;
+let firstRender = true;
 const SERVER_WORD = "EXPOSE";
 const localWord = () => (state.lang === "it" ? "ESPONI" : "EXPOSE");
 
@@ -13,6 +15,15 @@ function message(text, kind = "") {
   const node = $("live-msg");
   node.textContent = text;
   node.className = "data-message" + (kind ? " is-" + kind : "");
+  syncPanel();
+}
+
+// The inline panel is not a permanent card: it shows only while there is something to say (agent problem, typed
+// confirmation, a result or a message) and disappears again otherwise.
+function syncPanel() {
+  const needed = !$("live-install").hidden || !$("live-confirm-field").hidden || !$("live-output").hidden
+    || Boolean($("live-msg").textContent.trim()) || !agentOnline;
+  $("live-panel").hidden = !needed;
 }
 
 function actionName(action) { return t("live.action." + action); }
@@ -21,19 +32,26 @@ function render(status) {
   const agent = status.agent || {};
   const exposure = status.exposure || {};
   const request = status.request;
-  $("live-install").hidden = Boolean(agent.online);
+  agentOnline = Boolean(agent.online);
+  $("live-install").hidden = agentOnline;
   $("live-agent").textContent = agent.online ? t("live.agent.online") : (agent.seen ? t("live.agent.offline") : t("live.agent.missing"));
   const badge = $("live-badge");
   if (exposure.exposed === true) { badge.textContent = t("live.state.exposed"); badge.className = "badge live-exposed"; }
   else if (exposure.exposed === false) { badge.textContent = t("live.state.local"); badge.className = "badge"; }
   else { badge.textContent = t("live.state.unknown"); badge.className = "badge"; }
+  // One control at a time in the strip: "Start real capture" while local, "Stop real capture" while exposed.
+  $("live-enable").hidden = exposure.exposed === true;
+  $("live-disable").hidden = exposure.exposed !== true;
   const busy = Boolean(request);
-  const usable = Boolean(agent.online) && !busy;
+  const usable = agentOnline && !busy;
   ["live-check", "live-enable", "live-disable"].forEach((id) => { $(id).disabled = !usable; });
   if (busy) message(t("live.running").replace("{action}", actionName(request.action)), "");
   const result = status.last_result;
   const out = $("live-output");
-  if (result && !busy) {
+  if (result && !busy && firstRender && result.ok) {
+    lastShownResult = result.id;  // an old successful outcome from an earlier visit is not news: keep the panel closed
+    out.hidden = true;
+  } else if (result && !busy) {
     const key = result.id;
     const text = (result.output || "").replace(/^\s*\n/, "");  // the script prints a leading blank line
     out.hidden = !text;
@@ -43,6 +61,8 @@ function render(status) {
       message(t(result.ok ? "live.result.ok" : "live.result.fail").replace("{action}", actionName(result.action)), result.ok ? "ok" : "error");
     }
   } else if (!result) { out.hidden = true; }
+  firstRender = false;
+  syncPanel();
   clearTimeout(timer);
   timer = (busy || !document.hidden) ? setTimeout(loadLive, busy ? 3000 : 15000) : null;
 }
@@ -71,6 +91,7 @@ async function request(action, confirm) {
 function showConfirm(show) {
   $("live-confirm-field").hidden = !show;
   $("live-confirm-actions").hidden = !show;
+  syncPanel();
   $("live-confirm").value = "";
   $("live-confirm-run").disabled = true;
   if (show) { $("live-confirm-label").textContent = t("live.confirm").replace("{word}", localWord()); $("live-confirm").focus(); }

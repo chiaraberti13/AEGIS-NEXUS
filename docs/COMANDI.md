@@ -60,11 +60,11 @@ I comandi da terminale si eseguono nella cartella del progetto (`cd ~/AEGIS-NEXU
 
 | Dove | Comando / pagina | Cosa fa | Quando usarlo | Attenzione |
 |---|---|---|---|---|
-| Entrambi | `./aegisctl live check`<br>Pagina «Dati e controllo» | **Controllo prima dell’esposizione.** Verifica egress guard, console privata e requisiti. | Sempre prima di live enable. |  |
-| Entrambi | `./aegisctl live enable`<br>Pagina «Dati e controllo» | **Attivare LIVE (attacchi reali).** Espone i decoy e installa l’egress guard. Con --yes senza conferme, con --ssh-22 usa la porta 22. | Solo su una macchina isolata e protetta. | Con --ssh-22 sposta prima il vero SSH di amministrazione e verifica l’accesso. |
+| Entrambi | `./aegisctl live check`<br>Pagina «Dashboard» | **Controllo prima dell’esposizione.** Verifica egress guard, console privata e requisiti. | Sempre prima di live enable. |  |
+| Entrambi | `./aegisctl live enable`<br>Pagina «Dashboard» | **Attivare LIVE (attacchi reali).** Espone i decoy e installa l’egress guard. Con --yes senza conferme, con --ssh-22 usa la porta 22. | Solo su una macchina isolata e protetta. | Con --ssh-22 sposta prima il vero SSH di amministrazione e verifica l’accesso. |
 | Terminale | `./aegisctl live status` | **Stato LIVE.** Mostra porte, indirizzi di ascolto e stato dell’egress guard. | Per sapere cosa è esposto. |  |
-| Entrambi | `./aegisctl live disable`<br>Pagina «Dati e controllo» | **Disattivare LIVE.** Chiude l’esposizione pubblica dei sensori. | Quando finisci lo studio. | Non rimuovere l’egress guard mentre i sensori sono esposti. |
-| Terminale | `sudo ./aegisctl control-agent install` | **Abilitare «Cattura reale» dalla console.** Installa un piccolo agente sull’host (systemd) che esegue solo tre azioni fisse — verifica, avvio, ritorno a locale — richieste dalla console. Rimozione: control-agent remove; stato: control-agent status. | Una volta, se vuoi avviare/fermare la cattura reale dal browser. | L’agente gira come root: la console non può eseguire altro che quelle tre azioni, con gli stessi controlli di ./aegisctl live. |
+| Entrambi | `./aegisctl live disable`<br>Pagina «Dashboard» | **Disattivare LIVE.** Chiude l’esposizione pubblica dei sensori. | Quando finisci lo studio. | Non rimuovere l’egress guard mentre i sensori sono esposti. |
+| Terminale | `sudo ./aegisctl control-agent install` | **Abilitare «Avvia cattura reale» dalla console.** Installa un piccolo agente sull’host (systemd) che esegue solo tre azioni fisse — verifica, avvio, ritorno a locale — richieste dalla console. Rimozione: control-agent remove; stato: control-agent status. | Una volta, se vuoi avviare/fermare la cattura reale dal browser. | L’agente gira come root: la console non può eseguire altro che quelle tre azioni, con gli stessi controlli di ./aegisctl live. |
 
 ## GeoIP, ASN e mappa
 
