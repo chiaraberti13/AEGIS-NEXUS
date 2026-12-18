@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import stat
+import shutil
 import subprocess
 
 import pytest
@@ -28,7 +29,7 @@ if up:
     defaults = {"SSH": 2222, "WEB": 8080, "FTP": 2121, "FTP_DATA": 2122, "TELNET": 2323, "SMTP": 2525, "REDIS": 6379, "MYSQL": 3306, "SMB": 445}
     for k, d in defaults.items():
         rows.append(f"{bind}:{env.get('AEGIS_PUBLIC_' + k + '_PORT', d)}")
-    rows.append(("0.0.0.0" if state.get("console_exposed_after_up") else "127.0.0.1") + ":" + env.get("AEGIS_CONSOLE_PORT", "8600"))
+    rows.append(("0.0.0.0" if state.get("console_exposed_after_up") and bind != "127.0.0.1" else "127.0.0.1") + ":" + env.get("AEGIS_CONSOLE_PORT", "8600"))
 for r in rows:
     print(f"LISTEN 0 4096 {r} 0.0.0.0:*")
 '''
@@ -43,6 +44,7 @@ exec "$@"
 GUARD_STUB = '''#!/usr/bin/env bash
 [ -n "${FAKE_GUARD_FAIL:-}" ] && { echo "iptables unavailable" >&2; exit 1; }
 if [ "$1" = install ]; then : > "$FAKE_GUARD"; fi
+if [ "$1" = verify ]; then [ -f "$FAKE_GUARD" ] && [ -z "${FAKE_VERIFY_FAIL:-}" ]; exit $?; fi
 exit 0
 '''
 
@@ -56,10 +58,45 @@ def _exe(path, text):
 def live(request):
     box = request.getfixturevalue("box")
     seed_env(box, 18600)
-    for name, text in (("ss", FAKE_SS), ("iptables", FAKE_IPTABLES), ("sudo", FAKE_SUDO)):
+    for name, text in (("ss", FAKE_SS), ("iptables", FAKE_IPTABLES), ("ip6tables", FAKE_IPTABLES), ("sudo", FAKE_SUDO)):
         _exe(box["bin"] / name, text)
     _exe(box["repo"] / "scripts" / "egress_guard.sh", GUARD_STUB)
     box["guard"] = box["tmp"] / "guard.installed"
+    (box["bin"] / "flock").symlink_to(shutil.which("flock"))
+    if not (box["bin"] / "true").exists():
+        (box["bin"] / "true").symlink_to(shutil.which("true"))
+    docker = box["bin"] / "docker"
+    content = docker.read_text()
+    content = content.replace('host_ip = "0.0.0.0" if mode == "exposed-config" else "127.0.0.1"\n            print(json.dumps({"services": {s: {"ports": [{"host_ip": host_ip}]} for s in services}}))', """import re
+            env = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", open(os.environ["FAKE_REPO"] + "/.env").read(), re.M))
+            bind = env["AEGIS_SENSOR_BIND"]
+            config = {"services": {"collector": {"ports": [{"host_ip": "127.0.0.1"}]}}, "networks": {}}
+            for service in services[1:]:
+                network = service.split("-")[0]
+                config["services"][service] = {"ports": [{"host_ip": bind}], "restart": env.get("AEGIS_SENSOR_RESTART_POLICY", "unless-stopped"), "networks": {network + "_mgmt": {}, network + "_exposure": {}}}
+                config["networks"][network + "_mgmt"] = {"internal": True}
+                config["networks"][network + "_exposure"] = {"enable_ipv6": True, "ipam": {"config": [{"subnet": env["AEGIS_" + network.upper() + "_EXPOSURE_SUBNET" + suffix]} for suffix in ("", "_V6")]}}
+            if state.get("unsafe_live_config") and bind != "127.0.0.1":
+                config["services"]["collector"]["ports"] = [{"host_ip": "0.0.0.0"}]
+            print(json.dumps(config))""")
+    content = content.replace('rows = ps_rows()', '''if "{{.Ports}}" in rest:
+            import re
+            env = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", open(os.environ["FAKE_REPO"] + "/.env").read(), re.M))
+            for name in ("SSH", "WEB", "FTP", "FTP_DATA", "TELNET", "SMTP", "REDIS", "MYSQL", "SMB"):
+                print("127.0.0.1:" + env["AEGIS_PUBLIC_" + name + "_PORT"] + "->123/tcp")
+            sys.exit(0)
+        rows = ps_rows()''')
+    docker.write_text(content)
+    # Live workflow must only run against a ready local stack. Simulate collector responses.
+    (box["bin"] / "curl").unlink()
+    _exe(box["bin"] / "curl", """#!/usr/bin/env bash
+case "$*" in
+  */sensors/health) printf '{"sensors":[]}' ;;
+  */health) printf 200 ;;
+  */operator/status) printf '{"authenticated":true}' ;;
+esac
+""")
+    mark_stack_running(box)
     return box
 
 
@@ -83,7 +120,7 @@ def env_val(box, name):
 
 
 def compose_ups(box):
-    return [l for l in box["calls"].read_text().splitlines() if l.startswith("compose") and " up" in l]
+    return [l for l in box["calls"].read_text().splitlines() if l.startswith("compose") and " up" in l and "--remove-orphans" in l]
 
 
 def test_check_passes_on_fresh_install_with_guard_warning(live):
@@ -99,7 +136,8 @@ def test_check_blocks_when_console_is_reachable_from_outside(live):
 
 
 def test_check_blocks_on_foreign_service_using_a_decoy_port(live):
-    out = run_live(live, "check", state={"extra": ["0.0.0.0:8080"]})
+    live["calls"].write_text("")  # no project-owned published ports
+    out = run_live(live, "check", state={"extra": ["0.0.0.0:8080", "127.0.0.1:18600"]})
     assert out.returncode == 1 and "Port 8080 (web) is already used" in out.stderr
     # The failure must say how to find the owner and how to move to a free port (owner report, 2026-12-13).
     assert "ss -ltnp" in out.stdout and "./aegisctl ports --remap" in out.stdout
@@ -189,3 +227,23 @@ def test_enable_respects_an_operator_chosen_port(live):
     out = run_live(live, "enable", "--yes")
     assert out.returncode == 0, out.stdout + out.stderr
     assert env_val(live, "AEGIS_PUBLIC_WEB_PORT") == "8081"
+
+
+def test_enable_refuses_when_installed_guard_cannot_be_verified(live):
+    out = run_live(live, "enable", "--yes", env_extra={"FAKE_VERIFY_FAIL": "1"})
+    assert out.returncode != 0 and "Egress guard not verified" in out.stderr
+    assert env_val(live, "AEGIS_SENSOR_BIND") == "127.0.0.1" and not compose_ups(live)
+
+
+def test_enable_refuses_when_listener_inspection_unavailable(live):
+    (live["bin"] / "ss").unlink()
+    out = run_live(live, "enable", "--yes")
+    assert out.returncode != 0 and "Cannot inspect host ports" in out.stderr
+    assert not compose_ups(live)
+
+
+def test_enable_refuses_unsafe_resolved_live_config(live):
+    out = run_live(live, "enable", "--yes", state={"unsafe_live_config": True})
+    assert out.returncode != 0 and "Unsafe resolved Compose configuration" in out.stderr
+    assert env_val(live, "AEGIS_SENSOR_BIND") == "127.0.0.1"
+    assert env_val(live, "AEGIS_SENSOR_RESTART_POLICY") == "unless-stopped"

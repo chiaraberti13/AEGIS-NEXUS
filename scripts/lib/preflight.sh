@@ -66,6 +66,7 @@ pkg_install() { # apt packages
 # Privileged package/service changes need an explicit decision: the --install-docker flag,
 # or an interactive "yes". `--yes` alone never installs system packages.
 allow_privileged_install() {
+  [ "${CHECK_ONLY:-0}" = 1 ] && return 1
   [ "$ALLOW_INSTALL_DOCKER" = 1 ] && return 0
   [ "$ASSUME_YES" = 1 ] && return 1
   confirm "$1" "$2" y

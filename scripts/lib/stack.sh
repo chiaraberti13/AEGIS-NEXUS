@@ -25,6 +25,28 @@ dc() { # docker compose in the project directory
   "${DOCKER[@]}" compose --project-directory "$AEGIS_ROOT" ${COMPOSE_FILES[@]+"${COMPOSE_FILES[@]}"} "$@"
 }
 
+# Inspect the resolved configuration rather than trusting .env alone: shell
+# variables or Compose overrides may otherwise silently publish external ports.
+# Never write the resolved JSON to disk or logs; it contains credentials.
+private_compose() {
+  dc config --format json 2>/dev/null | python3 -c '
+import ipaddress, json, sys
+try:
+    services = json.load(sys.stdin)["services"]
+    if not services or "collector" not in services:
+        raise ValueError
+    for service in services.values():
+        if service.get("network_mode") == "host":
+            raise ValueError
+        for port in service.get("ports", []):
+            host = ipaddress.ip_address(str(port.get("host_ip", "")).strip("[]"))
+            if not host.is_loopback:
+                raise ValueError
+except (AttributeError, KeyError, TypeError, ValueError):
+    sys.exit(1)
+'
+}
+
 stack_running() { [ -n "$(dc ps -q collector 2>/dev/null)" ]; }
 
 stack_status() { # prints table; returns 0 ok / 3 problems
@@ -90,17 +112,17 @@ diagnose_stack() {
 
 console_url() { printf 'http://127.0.0.1:%s' "$(env_value AEGIS_CONSOLE_PORT | sed 's/^$/8600/')"; }
 
-http_code() { local c; c="$(curl -s -o /dev/null -m 6 -w '%{http_code}' "$1" 2>/dev/null)" || true; printf '%s' "${c:-000}"; }
+http_code() { local c; c="$(curl --noproxy '*' -s -o /dev/null -m 6 -w '%{http_code}' "$1" 2>/dev/null)" || true; printf '%s' "${c:-000}"; }
 
 # Authenticated GET; the key is passed through a curl config on stdin (not argv).
 operator_call() { # method path [json-body]
   local key; key="$(env_tool show-key AEGIS_OPERATOR_API_KEY)" || return 1
   { printf 'header = "X-Aegis-Operator-Key: %s"\n' "$key"; printf 'header = "Content-Type: application/json"\n'; } \
-    | curl -s -m 60 -K - -X "$1" ${3:+--data "$3"} "$(console_url)$2"
+    | curl --noproxy '*' -s -m 60 -K - -X "$1" ${3:+--data "$3"} "$(console_url)$2"
 }
 operator_get() { # path
   local key; key="$(env_tool show-key AEGIS_OPERATOR_API_KEY)" || return 1
-  printf 'header = "X-Aegis-Operator-Key: %s"\n' "$key" | curl -s -m 8 -K - "$(console_url)$1"
+  printf 'header = "X-Aegis-Operator-Key: %s"\n' "$key" | curl --noproxy '*' -s -m 8 -K - "$(console_url)$1"
 }
 
 # The console is healthy inside its container but the host cannot reach it: almost always a host

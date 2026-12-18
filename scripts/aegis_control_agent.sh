@@ -18,6 +18,7 @@ LANG_UI="${LANG_UI:-en}"
 INTERVAL="${AEGIS_AGENT_INTERVAL:-6}"
 ONCE="${AEGIS_AGENT_ONCE:-0}"
 STATUS_TEXT=""
+RUNTIME_BIND="unknown"
 
 qexec() { dc exec -T collector python -m aegis_nexus.control_queue "$@"; }
 
@@ -25,28 +26,41 @@ strip_ansi() { sed -e 's/\x1b\[[0-9;?]*[A-Za-z]//g'; }
 
 refresh_status() {
   STATUS_TEXT="$("$AEGIS_ROOT/scripts/aegis_live.sh" --lang "$LANG_UI" status 2>&1 | strip_ansi | tail -n 30)"
+  RUNTIME_BIND="$(printf '%s\n' "$STATUS_TEXT" | awk '$1 == "AEGIS_RUNTIME_BIND" {print $3}')"
+  case "$RUNTIME_BIND" in 127.0.0.1|0.0.0.0) ;; *) RUNTIME_BIND=unknown ;; esac
 }
 
 beat() {
-  local bind; bind="$(env_value AEGIS_SENSOR_BIND)"
-  printf '%s' "$STATUS_TEXT" | qexec beat "${bind:-127.0.0.1}" >/dev/null 2>&1 || true
+  printf '%s' "$STATUS_TEXT" | qexec beat "$RUNTIME_BIND" >/dev/null 2>&1 || true
 }
 
 # The agent runs as root: give files it may have created back to the checkout's owner.
 fix_owner() {
   local ref="$AEGIS_ROOT/docker-compose.yml"
   [ -e "$ref" ] || return 0
-  chown --reference="$ref" "$AEGIS_ROOT/.env" 2>/dev/null || true
-  [ -d "$AEGIS_ROOT/.aegis" ] && chown -R --reference="$ref" "$AEGIS_ROOT/.aegis" 2>/dev/null || true
+  # Only known files, never a recursive chown of user-writable or symlinked paths.
+  local file
+  for file in "$AEGIS_ROOT/.env" "$AEGIS_ROOT/.aegis" "$AEGIS_ROOT/.aegis/live.lock" "$AEGIS_ROOT/.aegis/live.state" "$AEGIS_ROOT/.aegis/install.log"; do
+    [ ! -L "$file" ] && [ -e "$file" ] && chown --no-dereference --reference="$ref" "$file" 2>/dev/null || true
+  done
 }
 
 run_request() { # id action
-  local id="$1" action="$2" out rc tmp
+  local id="$1" action="$2" out rc tmp pid
   case "$action" in check|enable|disable) ;; *) return 0 ;; esac
   tmp="$(mktemp)"
-  timeout 900 "$AEGIS_ROOT/scripts/aegis_live.sh" --lang "$LANG_UI" "$action" --yes >"$tmp" 2>&1
-  rc=$?
-  out="$(strip_ansi <"$tmp" | tail -n 60)"; rm -f "$tmp"
+  # Never expose credential values via progress/log output.
+  timeout --kill-after=180 900 "$AEGIS_ROOT/scripts/aegis_live.sh" --lang "$LANG_UI" "$action" --yes >"$tmp" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep "${AEGIS_AGENT_PROGRESS_INTERVAL:-2}"
+    out="$(strip_ansi <"$tmp" | tail -n 60 | python3 "$ENV_TOOL" --root "$AEGIS_ROOT" redact)"
+    printf '%s' "$out" | qexec progress "$id" >/dev/null 2>&1 || true
+    RUNTIME_BIND=unknown
+    beat
+  done
+  wait "$pid"; rc=$?
+  out="$(strip_ansi <"$tmp" | tail -n 60 | python3 "$ENV_TOOL" --root "$AEGIS_ROOT" redact)"; rm -f "$tmp"
   fix_owner
   refresh_status
   local tries=0
@@ -59,8 +73,24 @@ run_request() { # id action
 
 main_loop() {
   until docker_access >/dev/null 2>&1; do sleep 5; [ "$ONCE" = 1 ] && return 1; done
-  refresh_status
+  if [ "$ONCE" != 1 ]; then
+    # Agent restart must not replay old exposure requests. Return a prior live configuration to private mode.
+    bind="$(env_value AEGIS_SENSOR_BIND)"
+    if [ -n "$bind" ] && [ "$bind" != 127.0.0.1 ]; then
+      "$AEGIS_ROOT/scripts/aegis_live.sh" --lang "$LANG_UI" disable --yes || return 1
+      fix_owner
+    fi
+    until qexec reset >/dev/null 2>&1; do sleep 5; done
+  fi
   while :; do
+    refresh_status
+    bind="$(env_value AEGIS_SENSOR_BIND)"
+    if { [ "$RUNTIME_BIND" = 0.0.0.0 ] || { [ -n "$bind" ] && [ "$bind" != 127.0.0.1 ]; }; } \
+      && { [ "$RUNTIME_BIND" != 0.0.0.0 ] || ! bash "$AEGIS_ROOT/scripts/egress_guard.sh" verify >/dev/null 2>&1; }; then
+      "$AEGIS_ROOT/scripts/aegis_live.sh" --lang "$LANG_UI" disable --yes || return 1
+      fix_owner
+      refresh_status
+    fi
     beat
     local claimed id action
     claimed="$(qexec pop 2>/dev/null | tail -n 1)"

@@ -290,3 +290,15 @@ def test_init_enables_the_bait_seed_once_and_keeps_it(root):
     assert len(first) >= 32 and not env_tool.is_placeholder(first)
     run(root, "init")
     assert env_tool.parse_env((root / ".env").read_text())[0]["AEGIS_HONEYTOKEN_SEED"] == first
+
+
+def test_redact_masks_previous_and_individual_rotation_keys(root):
+    run(root, "init")
+    secrets = ["previous-key-secret", "alice-secret-current", "alice-secret-previous", "sensor-rotation-key"]
+    with (root / ".env").open("a") as env:
+        env.write(f"\nAEGIS_OPERATOR_API_KEY_PREVIOUS={secrets[0]}\n")
+        env.write("AEGIS_OPERATOR_KEYS=" + json.dumps({"alice": secrets[1:3]}) + "\n")
+        env.write("AEGIS_SENSOR_KEYS=" + json.dumps({"remote": secrets[3]}) + "\n")
+    result = subprocess.run([sys.executable, str(TOOL), "--root", str(root), "redact"],
+                            input=" ".join(secrets) + "\n", capture_output=True, text=True, check=True)
+    assert result.stdout == "*** *** *** ***\n"

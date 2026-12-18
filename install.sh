@@ -15,7 +15,7 @@ export AEGIS_ROOT
 # shellcheck source=scripts/lib/preflight.sh
 . "$AEGIS_ROOT/scripts/lib/preflight.sh"
 
-CHECK_ONLY=0; NO_START=0; LOAD_DEMO=0; GEOIP=auto; SIM=no; NEED_RELOGIN=0; EXPOSE=0; SHOW_KEY=0; CONTROL_AGENT=1
+CHECK_ONLY=0; NO_START=0; LOAD_DEMO=0; GEOIP=auto; SIM=no; NEED_RELOGIN=0; SHOW_KEY=0; CONTROL_AGENT=1; OPEN_BROWSER=1
 trap 'err "$(T "Errore inatteso alla riga $LINENO. Dettagli in .aegis/install.log" "Unexpected error at line $LINENO. Details in .aegis/install.log")"' ERR
 
 usage() {
@@ -24,10 +24,10 @@ $(T 'Uso' 'Usage'): ./install.sh [options]
   --geoip / --no-geoip  $(T 'scarica (o salta) i database GeoIP/ASN DB-IP Lite (CC BY 4.0) per la mappa; predefinito: li scarica, chiedendo conferma se interattivo (con --yes la licenza è accettata)' 'download (or skip) the DB-IP Lite GeoIP/ASN databases (CC BY 4.0) for the map; default: download, asking first when interactive (with --yes the licence is accepted)')
   -y, --yes             $(T 'non interattivo: accetta i default sicuri' 'non-interactive: accept safe defaults')
       --check           $(T 'solo verifiche, nessuna modifica' 'checks only, no changes')
-      --no-start        $(T 'prepara .env e immagini ma non avvia' 'prepare .env and images but do not start')
+      --no-start        $(T 'prepara .env e valida Compose senza compilare o avviare' 'prepare .env and validate Compose without building or starting')
       --install-docker  $(T 'consente a sudo/apt di installare Docker, Compose, buildx e avviare il servizio (Debian/Ubuntu)' 'allow sudo/apt to install Docker, Compose, buildx and start the service (Debian/Ubuntu)')
       --docker-group    $(T 'aggiunge l’utente al gruppo docker (≈ root sull’host)' 'add the user to the docker group (≈ root on the host)')
-      --expose-sensors  $(T 'espone i decoy su tutte le interfacce IPv4 (scelta consapevole)' 'expose the decoys on all IPv4 interfaces (deliberate choice)')
+      --no-open         $(T 'non aprire automaticamente il browser' 'do not open the browser automatically')
       --sim             $(T 'carica anche la SIMULAZIONE sintetica etichettata (predefinito: NO, la console mostra solo telemetria reale/di test)' 'also load the labelled synthetic SIMULATION (default: NO, the console shows only real/test telemetry)')
       --demo            $(T 'carica lo scenario demo (dati di SIMULAZIONE)' 'load the demo scenario (SIMULATION data)')
       --no-control-agent $(T 'non installare l’agente sull’host (systemd, root) che permette alla console di avviare/fermare la cattura reale con un clic (predefinito: lo installa; la cattura NON parte mai da sola)' 'do not install the host agent (systemd, root) that lets the console start/stop real capture with one click (default: installed; capture NEVER starts by itself)')
@@ -45,7 +45,8 @@ while [ $# -gt 0 ]; do
     --no-start) NO_START=1 ;;
     --install-docker) ALLOW_INSTALL_DOCKER=1 ;;
     --docker-group) WANT_DOCKER_GROUP=1 ;;
-    --expose-sensors) EXPOSE=1 ;;
+    --no-open) OPEN_BROWSER=0 ;;
+    --expose-sensors) DIE_CODE=64; die "$(T 'L’installer non può esporre i decoy. Dopo l’installazione usa «Avvia cattura reale» nella console o ./aegisctl live enable.' 'The installer cannot expose decoys. After installation use “Start real capture” in the console or ./aegisctl live enable.')" ;;
     --demo) LOAD_DEMO=1 ;;
     --no-sim) SIM=no ;;
     --sim) SIM=yes ;;
@@ -70,8 +71,9 @@ say "${C_DIM}$(T 'Laboratorio honeypot/SOC: usalo solo su reti e sistemi che con
 check_platform
 ensure_basic_tools
 check_resources
+DOCKER_READY=0
 if [ "$CHECK_ONLY" = 1 ]; then
-  if command -v docker >/dev/null 2>&1 && docker_access; then ok "Docker $("${DOCKER[@]}" --version | cut -d, -f1 | cut -d' ' -f3)"; else warn "$(T 'Docker non pronto (--check non installa nulla)' 'Docker not ready (--check installs nothing)')"; fi
+  if command -v docker >/dev/null 2>&1 && docker_access; then DOCKER_READY=1; ok "Docker $("${DOCKER[@]}" --version | cut -d, -f1 | cut -d' ' -f3)"; else warn "$(T 'Docker non pronto (--check non installa nulla)' 'Docker not ready (--check installs nothing)')"; fi
 else
   ensure_docker
 fi
@@ -79,23 +81,32 @@ fi
 # ── Configuration ───────────────────────────────────────────────────────────────
 step "$(T 'Configurazione (.env)' 'Configuration (.env)')"
 EXISTED=0; [ -f .env ] && EXISTED=1
+# The installer must never publish a decoy externally, including an old .env
+# left in live mode or a bind override exported by the calling shell.
+require_private_bind() {
+  local bind exported
+  bind="$(env_value AEGIS_SENSOR_BIND)"
+  exported="${AEGIS_SENSOR_BIND:-}"
+  case "$bind" in ""|127.0.0.1|'[::1]') ;; *)
+    DIE_CODE=42; die "$(T 'Configurazione già esposta: prima esegui ./aegisctl live disable. Nessun avvio effettuato.' 'Configuration already exposed: run ./aegisctl live disable first. Nothing was started.')";;
+  esac
+  case "$exported" in ""|127.0.0.1|'[::1]') ;; *)
+    DIE_CODE=42; die "$(T 'AEGIS_SENSOR_BIND esportata non è loopback: rimuovi la variabile prima di installare.' 'Exported AEGIS_SENSOR_BIND is not loopback: unset it before installing.')";;
+  esac
+}
+
 if [ "$CHECK_ONLY" = 1 ]; then
-  if [ "$EXISTED" = 1 ]; then env_tool validate || exit 1; else warn "$(T '.env assente: verrà creato con chiavi casuali all’installazione.' '.env missing: it will be created with random keys at install time.')"; fi
+  require_private_bind
+  if [ "$EXISTED" = 1 ]; then
+    env_tool validate || exit 1
+    if [ "$DOCKER_READY" = 1 ]; then
+      dc config -q && private_compose || { DIE_CODE=41; die "$(T 'Compose non valido o non confinato al loopback.' 'Compose invalid or not confined to loopback.')"; }
+    fi
+  else warn "$(T '.env assente: verrà creato con chiavi casuali all’installazione.' '.env missing: it will be created with random keys at install time.')"; fi
   exit 0
 fi
+require_private_bind
 env_tool init | sed 's/^/  • /'
-if [ "$EXPOSE" = 1 ]; then
-  warn "$(T 'Esposizione dei sensori su tutte le interfacce IPv4 richiesta (--expose-sensors).' 'Sensor exposure on all IPv4 interfaces requested (--expose-sensors).')"
-  python3 - "$AEGIS_ROOT" <<'PY'
-import sys; sys.path.insert(0, sys.argv[1] + "/scripts")
-import aegis_env as e, pathlib
-p = pathlib.Path(sys.argv[1]) / ".env"
-p.write_text(e.set_var(p.read_text(), "AEGIS_SENSOR_BIND", "0.0.0.0")); p.chmod(0o600)
-PY
-fi
-if [ "$EXISTED" = 1 ] && [ -z "$(env_value AEGIS_SENSOR_BIND)" ]; then
-  info "$(T 'Nota: i decoy ora ascoltano solo su 127.0.0.1 per default. Per mantenere l’esposizione precedente imposta AEGIS_SENSOR_BIND=0.0.0.0 in .env.' 'Note: decoys now listen on 127.0.0.1 only by default. To keep a previous exposure set AEGIS_SENSOR_BIND=0.0.0.0 in .env.')"
-fi
 if ! env_tool validate | sed 's/^/  /'; then
   hint "$(T 'Correggi .env a mano oppure esegui ./aegisctl env-fix (backup automatico + riparazione sicura).' 'Fix .env by hand or run ./aegisctl env-fix (automatic backup + safe repair).')"
   DIE_CODE=40; die "$(T 'Configurazione non valida: avvio annullato prima di toccare i container.' 'Invalid configuration: aborted before touching any container.')"
@@ -108,6 +119,7 @@ else
   tail -n 5 "$LOG_FILE" | sed 's/^/      │ /' >&2
   DIE_CODE=41; die "$(T 'Compose rifiuta la configurazione (vedi sopra e .aegis/install.log).' 'Compose rejects the configuration (see above and .aegis/install.log).')"
 fi
+private_compose || { DIE_CODE=42; die "$(T 'La configurazione effettiva di Compose non è confinata al loopback (controlla anche gli override). Nessun container avviato.' 'The resolved Compose configuration is not confined to loopback (check overrides too). No containers started.')"; }
 [ "$NO_START" = 1 ] && { ok "$(T 'Preparazione completata (--no-start).' 'Preparation complete (--no-start).')"; exit 0; }
 
 # ── Build and start ─────────────────────────────────────────────────────────────
@@ -130,11 +142,16 @@ fi
 step "$(T 'Raggiungibilità e sensori' 'Reachability and sensors')"
 URL="$(console_url)"
 [ "$(http_code "$URL/health")" = 200 ] && ok "$(T 'Collector raggiungibile' 'Collector reachable'): $URL/health → 200" || { diagnose_stack; console_path_diagnosis; DIE_CODE=53; die "$(T "La console non risponde su $URL." "The console does not answer on $URL.")"; }
-[ "$(http_code "$URL/")" = 200 ] && ok "$(T 'Console web' 'Web console'): $URL/ → 200"
-if operator_get /api/v1/operator/status 2>/dev/null | grep -q '"authenticated":[ ]*true'; then
+[ "$(http_code "$URL/")" = 200 ] && ok "$(T 'Console web' 'Web console'): $URL/ → 200" || { DIE_CODE=53; die "$(T 'Collector disponibile ma pagina web non raggiungibile: ./aegisctl doctor.' 'Collector available but web page unavailable: ./aegisctl doctor.')"; }
+if operator_get /api/v1/operator/status 2>/dev/null | python3 -c 'import json,sys
+try:
+    state = json.load(sys.stdin)
+    sys.exit(0 if state.get("authenticated") is True and state.get("configured") is True and state.get("required") is True else 1)
+except (ValueError, AttributeError):
+    sys.exit(1)'; then
   ok "$(T 'Credenziale operatore verificata (AEGIS_OPERATOR_API_KEY autentica sulla console)' 'Operator credential verified (AEGIS_OPERATOR_API_KEY authenticates on the console)')"
 else
-  warn "$(T 'Non riesco a verificare la credenziale operatore: controlla ./aegisctl doctor.' 'Could not verify the operator credential: check ./aegisctl doctor.')"
+  DIE_CODE=54; die "$(T 'Autenticazione operatore non verificata: non apro la dashboard automaticamente. Controlla ./aegisctl doctor.' 'Operator authentication not verified: automatic dashboard opening cancelled. Check ./aegisctl doctor.')"
 fi
 SENSORS_JSON="$(operator_get /api/v1/sensors/health 2>/dev/null || true)"
 N_SENSORS="$(printf '%s' "$SENSORS_JSON" | python3 -c 'import json,sys
@@ -165,15 +182,24 @@ if [ "$LOAD_DEMO" = 1 ]; then "$AEGIS_ROOT/aegisctl" demo || warn "$(T 'Caricame
 # ── Host control agent: lets the console start/stop real capture with ONE click ──
 # Installed by default so the whole feature works out of the box. Nothing is exposed here: real capture starts only
 # when the operator clicks "Start real capture" in the console (or runs `./aegisctl live enable`).
-if [ "$NO_START" != 1 ] && [ "$CHECK_ONLY" != 1 ] && [ "$CONTROL_AGENT" = 1 ] && command -v systemctl >/dev/null 2>&1 \
-   && ! systemctl is-active --quiet aegis-nexus-control.service 2>/dev/null; then
+if [ "$CONTROL_AGENT" = 0 ]; then
+  info "$(T 'Agente di controllo non richiesto (--no-control-agent): usa ./aegisctl live da terminale.' 'Host control agent not requested (--no-control-agent): use ./aegisctl live from the terminal.')"
+elif ! command -v systemctl >/dev/null 2>&1 || [ ! -d /run/systemd/system ]; then
+  warn "$(T 'systemd non disponibile: la console non può avviare o fermare la cattura reale; usa ./aegisctl live da terminale su un host supportato.' 'systemd not available: the console cannot start or stop real capture; use ./aegisctl live from the terminal on a supported host.')"
+else
   step "$(T 'Agente di controllo sull’host (cattura reale con un clic)' 'Host control agent (one-click real capture)')"
   info "$(T 'Installo un agente systemd (root, solo 3 azioni fisse con i controlli di ./aegisctl live). La cattura reale NON parte da sola: la avvii tu dalla console.' 'Installing a systemd agent (root, only 3 fixed actions with the ./aegisctl live safeguards). Real capture does NOT start by itself: you start it from the console.')"
-  # The egress guard that `live enable` installs needs iptables, which recent Ubuntu images may not ship.
-  if ! command -v iptables >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
-    run_priv apt-get install -y iptables >/dev/null 2>&1 \
-      && ok "$(T 'iptables installato (serve all’egress guard)' 'iptables installed (needed by the egress guard)')" \
-      || warn "$(T 'iptables non installato (non bloccante): sudo apt install iptables, altrimenti la cattura reale si rifiuta di partire.' 'iptables not installed (non-blocking): sudo apt install iptables, otherwise real capture refuses to start.')"
+  # Minimal installs may lack iptables/ip6tables or ss (required by the live preflight).
+  live_pkgs=()
+  if ! command -v iptables >/dev/null 2>&1 || ! command -v ip6tables >/dev/null 2>&1; then live_pkgs+=(iptables); fi
+  if ! command -v ss >/dev/null 2>&1; then live_pkgs+=(iproute2); fi
+  if [ "${#live_pkgs[@]}" -gt 0 ]; then
+    if command -v apt-get >/dev/null 2>&1; then
+      info "$(T 'Installo prerequisiti per la cattura reale:' 'Installing real-capture prerequisites:') ${live_pkgs[*]}"
+      quiet pkg_install "${live_pkgs[@]}" || warn "$(T 'Prerequisiti non installati: l’attivazione della cattura reale sarà bloccata. Verifica ./aegisctl live check.' 'Prerequisites not installed: real capture activation will be blocked. Run ./aegisctl live check.')"
+    else
+      warn "$(T 'Prerequisiti assenti: installa i pacchetti equivalenti per iptables/ip6tables e ss prima della cattura reale.' 'Missing prerequisites: install the equivalent packages for iptables/ip6tables and ss before real capture.')"
+    fi
   fi
   ASSUME_YES=1 "$AEGIS_ROOT/aegisctl" --lang "$LANG_UI" control-agent install \
     || warn "$(T 'Agente non installato (non bloccante). Riprova: ./aegisctl control-agent install' 'Agent not installed (non-blocking). Retry: ./aegisctl control-agent install')"
@@ -194,8 +220,8 @@ say "     ${C_BLD}./aegisctl test${C_OFF}   $(T 'telemetria REALE di prova: una 
 say "     ${C_DIM}$(T 'Mappa: gli IP privati (LAN/Docker/test locali) non sono geolocalizzabili e restano «non mappati»; i punti compaiono con IP pubblici reali, o per i tuoi test dichiarando la posizione del lab in .env (AEGIS_LAB_GEO=192.168.1.0/24=45.46,9.19,Lab); simulazione opzionale:' 'Map: private IPs (LAN/Docker/local tests) cannot be geolocated and stay “unmapped”; points appear with real public IPs, or for your own tests by declaring your lab position in .env (AEGIS_LAB_GEO=192.168.1.0/24=45.46,9.19,Lab); optional simulation:')${C_OFF}"
 say "     ${C_BLD}./aegisctl sim load${C_OFF}   $(T 'scenario di SIMULAZIONE (attiva «Dati di simulazione» nella console)' 'SIMULATION scenario (turn on “Simulation data” in the console)')"
 say ""
-if [ "$BIND" = "" ] || [ "$BIND" = 127.0.0.1 ]; then
-  say "  ${C_DIM}$(T 'Sicurezza: console e decoy ascoltano solo su 127.0.0.1 (nessuna esposizione esterna). Per esporre i decoy è una scelta esplicita: README → «Esporre i sensori».' 'Security: console and decoys listen on 127.0.0.1 only (no external exposure). Exposing the decoys is an explicit choice: README → “Exposing the sensors”.')${C_OFF}"
+if [ "$BIND" = "" ] || [ "$BIND" = 127.0.0.1 ] || [ "$BIND" = '[::1]' ]; then
+  say "  ${C_DIM}$(T 'Sicurezza: console e decoy ascoltano solo su loopback (nessuna esposizione esterna). La cattura reale resta disattivata fino alla scelta esplicita dell’operatore.' 'Security: console and decoys listen on 127.0.0.1 only by default (no external exposure). Real capture remains inactive until deliberately enabled by the operator.')${C_OFF}"
 else
   warn "$(T "I decoy sono esposti ($BIND). Verifica firewall ed egress guard prima di collegarli a Internet." "Decoys are exposed ($BIND). Check firewall and egress guard before connecting them to the Internet.")"
 fi
@@ -204,8 +230,8 @@ say "  ${C_DIM}$(T 'Da terminale: ./aegisctl live check, poi ./aegisctl live ena
 say "  ${C_DIM}$(T 'Gestione: ./aegisctl status | logs | restart | stop | update | backup | doctor' 'Management: ./aegisctl status | logs | restart | stop | update | backup | doctor')${C_OFF}"
 [ "$NEED_RELOGIN" = 1 ] && warn "$(T 'Hai aggiunto l’utente al gruppo docker: esci e rientra (o riavvia la sessione) perché abbia effetto.' 'You were added to the docker group: log out and back in for it to take effect.')"
 if [ "$SHOW_KEY" = 1 ] && [ -t 1 ]; then say ""; say "  AEGIS_OPERATOR_API_KEY = $(env_tool show-key)"; fi
-if [ "${NO_START:-0}" != 1 ]; then
+if [ "${NO_START:-0}" != 1 ] && [ "$OPEN_BROWSER" = 1 ]; then
   say ""
-  "$AEGIS_ROOT/aegisctl" --lang "$LANG_UI" login || warn "$(T 'Accesso automatico non disponibile (non bloccante): usa ./aegisctl login oppure ./aegisctl key.' 'Automatic sign-in unavailable (non-blocking): use ./aegisctl login or ./aegisctl key.')"
+  "$AEGIS_ROOT/aegisctl" --lang "$LANG_UI" login || warn "$(T 'Accesso automatico non disponibile (non bloccante): esegui ./aegisctl login nel terminale o ./aegisctl login --no-open se remoto.' 'Automatic sign-in unavailable (non-blocking): run ./aegisctl login in a terminal or ./aegisctl login --no-open if remote.')"
 fi
 log "install completed"

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import atexit
 import hashlib
-import hmac
 import ipaddress
 import json
 import os
@@ -46,7 +45,7 @@ from .model import EventValidationError, normalize_event
 from .operator_audit import OperatorAuditLog
 from .pcap import DisabledPcapCaptureProvider, PcapEvidenceStore
 from .quarantine import QuarantineError, QuarantineStore
-from .security import SlidingWindowLimiter, verify_signed_payload
+from .security import SlidingWindowLimiter, secret_matches, verify_signed_payload
 from .sensor_sequence import SensorSequenceError, validate_heartbeat_sequence
 from .api_data import make_data_blueprint
 from .api_lab import make_lab_blueprint
@@ -68,6 +67,7 @@ FILTER_KEYS = ("country", "asn", "destination_port", "protocol", "service", "hon
 
 
 MAX_OVERLAPPING_KEYS = 4
+MAX_SENSOR_IDENTITIES = 128
 
 
 def _load_sensor_keys(raw: str) -> dict[str, str | list[str]]:
@@ -80,8 +80,10 @@ def _load_sensor_keys(raw: str) -> dict[str, str | list[str]]:
     if not isinstance(parsed, dict):
         raise ValueError("AEGIS_SENSOR_KEYS must be a JSON object")
 
+    if len(parsed) > MAX_SENSOR_IDENTITIES:
+        raise ValueError(f"AEGIS_SENSOR_KEYS supports at most {MAX_SENSOR_IDENTITIES} identities")
     result: dict[str, str | list[str]] = {}
-    for sensor, key in list(parsed.items())[:128]:
+    for sensor, key in parsed.items():
         if not isinstance(sensor, str) or not sensor or len(sensor) > 96:
             raise ValueError("invalid sensor id in AEGIS_SENSOR_KEYS")
         if key in (None, ""):
@@ -169,8 +171,10 @@ def _load_sensor_source_cidrs(raw: str) -> dict[str, ipaddress.IPv4Network | ipa
     if not isinstance(parsed, dict):
         raise ValueError("AEGIS_SENSOR_SOURCE_CIDRS must be a JSON object")
 
+    if len(parsed) > MAX_SENSOR_IDENTITIES:
+        raise ValueError(f"AEGIS_SENSOR_SOURCE_CIDRS supports at most {MAX_SENSOR_IDENTITIES} identities")
     result: dict[str, ipaddress.IPv4Network | ipaddress.IPv6Network] = {}
-    for sensor, cidr in list(parsed.items())[:128]:
+    for sensor, cidr in parsed.items():
         if not isinstance(sensor, str) or not sensor or len(sensor) > 96:
             raise ValueError("invalid sensor id in AEGIS_SENSOR_SOURCE_CIDRS")
         if not isinstance(cidr, str) or not cidr:
@@ -463,7 +467,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         # which one matched during an overlapping-key rotation.
         matching = [
             candidate for candidate in sensor_secrets(sensor_id)
-            if hmac.compare_digest(candidate, supplied_key)
+            if secret_matches(candidate, supplied_key)
         ]
         if not matching:
             return "unauthorized"
@@ -560,13 +564,13 @@ def create_app(test_config: dict | None = None) -> Flask:
             return None
         matched: str | None = None
         for name, secret in named.items():
-            if any([hmac.compare_digest(candidate, supplied) for candidate in _secret_candidates(secret)]):
+            if any([secret_matches(candidate, supplied) for candidate in _secret_candidates(secret)]):
                 matched = matched or name
         if matched is not None:
             return matched
         if shared:
             accepted = _secret_candidates([shared, app.config.get("OPERATOR_API_KEY_PREVIOUS", "")])
-            if any([hmac.compare_digest(candidate, supplied) for candidate in accepted]):
+            if any([secret_matches(candidate, supplied) for candidate in accepted]):
                 return _default_operator_identity()
         return None
 

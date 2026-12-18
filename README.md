@@ -36,9 +36,11 @@
 
 **What does the local setup expose?** By default the console binds locally, sensor reachability depends on host firewall and network settings, and containers run with restricted privileges, and the decoys emulate interactions without running captured commands. Treat captured data as sensitive and keep the operator key private.
 
-👉 **Just want to try it?** Jump to the [5-minute quick start](#-quick-start-in-5-minutes). New to the vocabulary? See [Words in plain English](#-words-in-plain-english).
+👉 **Just want to try it?** Jump to the [automated quick start](#-quick-start-automated). New to the vocabulary? See [Words in plain English](#-words-in-plain-english).
 
-## ⏱️ Quick start (automated, ~5 minutes)
+## ⏱️ Quick start (automated)
+
+AEGIS-NEXUS supports two installation methods: **automatic** (recommended, using `install.sh`) or [manual](#-full-installation-manual-alternative) (configure Docker and the stack yourself). Both begin in local-only mode. Installation time depends on the first image builds and optional downloads.
 
 ```bash
 git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git
@@ -46,18 +48,18 @@ cd AEGIS-NEXUS
 ./install.sh
 ```
 
-The installer checks your system (Linux amd64/arm64, macOS with Docker), Docker + Compose V2 + buildx, daemon and permissions, free ports and disk, **generates all eight security keys for you** (plus a random seed for the bait files and honeytoken), creates a private `.env`, validates it *before* starting anything, builds, starts, waits until every container is healthy and stable, and prints the console address. It is safe to re-run: your `.env`, keys and data are kept.
+The installer checks your system (Linux amd64/arm64, macOS with Docker), Docker + Compose V2, daemon and permissions, ports and disk; generates eight security keys (plus a random seed for the bait files and honeytoken); creates a private `.env`; validates it before building and starting; checks service health, web endpoint and authenticated operator API; and prints the console address. If those access checks fail, setup stops instead of opening the browser (services remain local-only). Use `./install.sh --install-docker` on Ubuntu/Debian if Docker is missing. Valid keys and data are preserved on re-run. Stop live exposure first with `./aegisctl live disable` before reinstalling.
 
-1. Open **http://127.0.0.1:8600**.
-2. In **“Operator access”** paste the value of **`AEGIS_OPERATOR_API_KEY`**. Show it safely with `./aegisctl key`. It is *not* your Ubuntu password, *not* a sensor key and *not* `AEGIS_OPERATOR_KEYS`.
-3. Generate first telemetry: `./aegisctl test` (**real** event through the web decoy) or `./aegisctl demo` (**simulation** scenario; tick “Simulation data” in the console).
+1. On a supported graphical desktop, the installer opens the console at **http://127.0.0.1:8600** (or your configured port) and signs you in with a single-use setup code. On a headless server, an interactive terminal displays the private sign-in link; use an SSH tunnel to reach the console. For non-interactive output without a browser, the installer does not print the secret link automatically; run `./aegisctl login --no-open` explicitly in a private terminal when ready. If needed, run `./aegisctl login` again. Never share a setup link.
+2. If automatic sign-in is unavailable, use **Operator access** and paste the value of **`AEGIS_OPERATOR_API_KEY`**, obtained safely with `./aegisctl key`. It is not your OS password, a sensor key or `AEGIS_OPERATOR_KEYS`.
+3. The dashboard starts with live exposure **off**. For a first local test, use `./aegisctl test` (a real event through your local web decoy), or `./aegisctl demo` (a simulation; turn on “Simulation data” in the console).
 
-Installer options: `--yes` (non-interactive), `--check` (read-only preflight), `--no-start`, `--install-docker` (let it install Docker/Compose via apt+sudo on Debian/Ubuntu), `--docker-group`, `--expose-sensors`, `--sim` / `--no-sim`, `--demo`, `--geoip` / `--no-geoip`, `--no-control-agent`, `--show-key`, `--lang it|en`, `--verbose`. Unless you pass `--no-control-agent`, the installer also sets up the small host agent (systemd) that powers the console's one-click *Start real capture* button, installing `iptables` if it is missing; **nothing is exposed until you click** (or run `./aegisctl live enable`). Nothing privileged happens without your consent: by default Docker is used through `sudo` per command, and adding your user to the `docker` group (which is root-equivalent on the host) is opt-in.
+Installer options: `--yes` (non-interactive), `--check` (read-only checks; validates existing configuration and Compose if Docker is available), `--no-start` (prepare and validate configuration without building or starting the stack), `--no-open` (skip automatic browser opening), `--install-docker` (allow installation via apt+sudo on Debian/Ubuntu), `--docker-group`, `--sim` / `--no-sim`, `--demo`, `--geoip` / `--no-geoip`, `--no-control-agent`, `--show-key`, `--lang it|en`, `--verbose`. On supported Linux hosts with systemd, the installer normally sets up the privileged host control agent for the dashboard's *Start real capture* button; `--no-control-agent` skips it. Docker may be used through `sudo`; adding a user to the `docker` group (root-equivalent) is opt-in. The old `--expose-sensors` installer option is no longer accepted: start live capture only after setup.
 
 Day-to-day: `./aegisctl status | logs | restart | stop | update | backup | doctor | login | key | test | demo`.
 Where to run it and what to watch out for (separate machine, VPS such as OVH): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-**Study with real attacks:** click **Start real capture** in the console Dashboard (or run `./aegisctl live check` → `./aegisctl live enable`): egress guard, private console, decoys moved to the standard ports (22/80/21/23/25 when free) and automatic rollback. Then follow the [Study guide](docs/STUDY_GUIDE.md) (exercises included) and the *empty VPS runbook* in DEPLOYMENT.md.
+**Study with real attacks:** on a dedicated, isolated Linux Docker host, click **Start real capture** in the Dashboard. It runs the guarded preflight and starts only if the required checks pass; follow the status and diagnostics in the dashboard. The terminal alternative is `./aegisctl live check` → `./aegisctl live enable`. Read the [Study guide](docs/STUDY_GUIDE.md) and [deployment runbook](docs/DEPLOYMENT.md) first; no preflight can verify a remote provider firewall or grant authorization to monitor a network.
 
 > Stuck? Run `./aegisctl doctor`, or see [Common problems](#-common-problems-troubleshooting).
 
@@ -93,7 +95,7 @@ The central design rule is provenance: **observed data, external enrichment, der
 - SOC dashboard with global search and filters, Live Feed, attacks over time, unique IPs, countries, ASN, ports, protocols, services, honeypots, credentials, commands, payloads, IDS alerts, IOC, MITRE/CVE and temporal heatmaps.
 - Bait on by default: a deployment-specific honeytoken credential plus honeyfiles (`~/passwords.txt`, `~/.aws/credentials`, `/.env`, …). Reading a bait file raises `honeyfile_access`, reusing the token raises `honeytoken_reuse` (see [docs/SENSORS.md](docs/SENSORS.md)).
 - One-click real capture from the console (host agent, egress guard, standard ports, rollback).
-- Interactive Attack Map based only on stored geolocation enrichment.
+- Interactive Attack Map based on stored geolocation enrichment or declared lab mapping, with separate provenance.
 - Event → IP → session → timeline → evidence → enrichment → relations → case → report investigation flow.
 - Evidence-preserving SOC case management with analyst notes, tags, audit trail and JSON/CSV/Markdown reports.
 - Offline GeoIP/ASN enrichment from operator-supplied MaxMind MMDB files.
@@ -207,7 +209,7 @@ See [Investigation workflow](docs/INVESTIGATION.md) for the complete evidence mo
 
 ## 🚀 Full installation (manual alternative)
 
-Use this path only if you cannot run `./install.sh` (for example on an unsupported OS). It performs the same steps by hand.
+Choose this alternative if you prefer to manage each step yourself. Docker must already be installed; administrative access is required if you install its packages or the optional host control agent. Keep `AEGIS_SENSOR_BIND=127.0.0.1` and do not manually expose ports.
 
 ### 1. Prerequisites and compatibility
 
@@ -218,7 +220,7 @@ Use this path only if you cannot run `./install.sh` (for example on an unsupport
 | Resources | ≥ 2 GiB RAM, ≈ 3 GiB free disk for the build |
 | Software | Docker Engine, **Docker Compose v2** (`docker compose version`), Docker Buildx (avoids the “legacy builder is deprecated” warning), python3 |
 
-Ubuntu/Debian: `sudo apt update && sudo apt install -y docker.io docker-compose-v2 docker-buildx` (the `docker.io` package alone has no Compose v2).
+Ubuntu/Debian: `sudo apt update && sudo apt install -y docker.io docker-compose-v2 docker-buildx` (where available; the `docker.io` package alone has no Compose v2). Install `git`, `python3`, `curl` and `iproute2` if missing. The live host agent also requires systemd, iptables and a compatible Linux Docker Engine. If packages are unavailable, install Docker from the appropriate distribution or Docker repository.
 
 ### 2. Clone and create `.env`
 
@@ -228,7 +230,7 @@ python3 scripts/aegis_env.py init        # creates .env (mode 600) with 8 random
 python3 scripts/aegis_env.py validate    # same checks the installer runs
 ```
 
-Prefer fully manual keys? `cp .env.example .env`, then replace every `change-me-...` with an independent value from `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` (the validator rejects placeholders, duplicates and keys shorter than 32 characters).
+Prefer fully manual keys? `cp .env.example .env && chmod 600 .env`, then replace every `change-me-...` with an independent value from `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` (the validator rejects placeholders, duplicates and keys shorter than 32 characters).
 
 ### 3. `.env` reference — what you must, may and must not set
 
@@ -240,22 +242,30 @@ Prefer fully manual keys? `cp .env.example .env`, then replace every `change-me-
 | **Must stay empty** (standard install) | `AEGIS_OPERATOR_KEYS`, `AEGIS_OPERATOR_API_KEY_PREVIOUS`, `AEGIS_INGEST_API_KEY` | `AEGIS_OPERATOR_KEYS` is a JSON map for multi-analyst mode; a non-JSON value stops the collector. Never paste your console key here. |
 | **Optional features** | `AEGIS_GENERIC_SENSOR_API_KEY` (generic TCP profile), `AEGIS_SURICATA_SENSOR_API_KEY`, `AEGIS_GEOIP_*`, `AEGIS_THREAT_CONTEXT_*`, `AEGIS_FORWARD_*`, `AEGIS_PCAP_*` | leave empty/commented unless you enable the feature |
 | **JSON values** | `AEGIS_OPERATOR_KEYS`, `AEGIS_DECOY_PERSONA_JSON`, `AEGIS_DETECTION_RULES_JSON`, `AEGIS_THREAT_CONTEXT_ADAPTER_JSON` | a JSON object, or empty |
-| **Customisable defaults** | `AEGIS_CONSOLE_PORT` (8600), `AEGIS_PUBLIC_*_PORT`, `AEGIS_SENSOR_BIND` (127.0.0.1), `AEGIS_RETENTION_DAYS`, `*_SUBNET`, … | change only if needed |
+| **Customisable defaults** | `AEGIS_CONSOLE_PORT` (8600), `AEGIS_PUBLIC_*_PORT`, `AEGIS_SENSOR_BIND` (127.0.0.1, managed by live mode), `AEGIS_RETENTION_DAYS`, `*_SUBNET`, … | change only if needed |
 
-Multi-operator example (optional): `AEGIS_OPERATOR_KEYS={"alice":"a-long-random-key","bob":"another-long-random-key"}`.
+Multi-operator example (optional): `AEGIS_OPERATOR_KEYS={"alice":"REPLACE_WITH_RANDOM_KEY_1","bob":"REPLACE_WITH_RANDOM_KEY_2"}`. Replace both placeholders with independently generated keys of at least 32 characters.
 
 ### 4. Start
 
 ```bash
-docker compose config -q          # pre-flight: fails early on a bad configuration
-docker compose up -d --build
+python3 scripts/aegis_env.py validate  # only after completing the previous step
+docker compose config -q               # pre-flight: fails early on a bad configuration
+docker compose build
+./aegisctl start                       # validates the resolved local-only configuration before starting
 docker compose ps                 # collector should be "healthy"
 curl -fsS http://127.0.0.1:8600/health
 ```
 
+If your user cannot access Docker, use `sudo docker compose` for the Docker commands rather than granting unrestricted group access. Keep the stack local. On a supported Linux host with systemd, enable dashboard-controlled live mode by installing the agent (this does not activate capture):
+
+```bash
+sudo ./aegisctl control-agent install
+```
+
 ### 5. First access to the console
 
-**No key typing needed:** run `./aegisctl login` (the installer does it for you at the end). It prints/opens a URL with a **one-time code** (valid 15 minutes, single use, stored only as a hash) that signs the browser in; the code is removed from the address bar immediately. On a remote VM (e.g. OVH) open it through an SSH tunnel (`ssh -L 8600:127.0.0.1:8600 user@host`). Not yet verified on a real Docker VM.
+**No key typing needed:** run `./aegisctl login` (the installer does it for you at the end). It opens the browser if possible or provides local sign-in instructions using a **one-time code** (valid 15 minutes, single use, stored only as a hash); the code is removed from the URL fragment before sign-in. Never share that address. On a remote VM (e.g. OVH) open it through an SSH tunnel (`ssh -L 8600:127.0.0.1:8600 user@host`). Not yet verified on a real Docker VM.
 
 Alternatively, open **http://127.0.0.1:8600** and paste the value of `AEGIS_OPERATOR_API_KEY` in **Operator access** (`./aegisctl key` or `python3 scripts/aegis_env.py show-key`). The browser keeps it only in `sessionStorage`. Per-analyst keys, audit log and rotation: [docs/OPERATIONS.md](docs/OPERATIONS.md), [docs/AUDIT_LOG.md](docs/AUDIT_LOG.md).
 
@@ -275,7 +285,7 @@ Alternatively, open **http://127.0.0.1:8600** and paste the value of `AEGIS_OPER
 | SMB decoy | `host:445` | SMB negotiation telemetry |
 | SOC console | `http://127.0.0.1:8600` | Operator-only dashboard and API |
 
-The ports in the table are the lab defaults (loopback). When you start real capture, `./aegisctl live enable` moves SSH, web, FTP, Telnet and SMTP to the *live* standard ports in brackets — only those still at their defaults and only if the standard port is free (a real `sshd` on 22 keeps the SSH decoy on 2222: forward external 22 → 2222) — and *Stop* restores them. The ports can be changed with `AEGIS_PUBLIC_*_PORT` variables; an explicit choice is never overridden. **Secure default:** decoys are bound to `127.0.0.1` (`AEGIS_SENSOR_BIND`), so a fresh install is reachable only from the machine itself. Exposing them to a LAN/Internet is an explicit choice (`./install.sh --expose-sensors` or `AEGIS_SENSOR_BIND=0.0.0.0`) — read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) first. *Upgrading from an older version:* decoys used to listen on all interfaces; to keep that, set `AEGIS_SENSOR_BIND=0.0.0.0` in `.env`. Keep the operator console private; for remote access use an SSH tunnel or TLS and perimeter controls such as `deploy/nginx.conf.example`.
+The ports in the table are the lab defaults (loopback). When you start real capture, `./aegisctl live enable` moves SSH, web, FTP, Telnet and SMTP to the *live* standard ports in brackets — only those still at their defaults and only if the standard port is free (a real `sshd` on 22 keeps the SSH decoy on 2222: forward external 22 → 2222) — and *Stop* restores them. The ports can be changed with `AEGIS_PUBLIC_*_PORT` variables; an explicit choice is never overridden. **Secure default:** decoys are bound to `127.0.0.1` (`AEGIS_SENSOR_BIND`), so a fresh install is reachable only from the machine itself. Exposing them to a LAN/Internet is a deliberate operation through *Start real capture* or `./aegisctl live enable` after reading [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Do not bypass the preflight by editing the bind address manually. If upgrading an exposed deployment, return to local-only mode first. Keep the operator console private; for remote access use an SSH tunnel or TLS and perimeter controls such as `deploy/nginx.conf.example`.
 
 ## 🧪 Simulation and QA audit
 
@@ -360,6 +370,9 @@ Start with `./aegisctl doctor`: it checks Docker, `.env`, ports, every container
 | `permission denied … /var/run/docker.sock` | Your user is not in the `docker` group. The installer uses `sudo docker` automatically. Joining the group (`./install.sh --docker-group`) is root-equivalent on the host and needs a new login. |
 | `Cannot connect to the Docker daemon` | Start it: `sudo systemctl enable --now docker` (the installer offers it). |
 | `port is already allocated` / `address already in use` | `./aegisctl ports --remap` assigns free ports (only changes `AEGIS_*_PORT` in `.env`). |
+| Installer refuses because sensors are exposed | Stop live exposure with `./aegisctl live disable` before reinstalling; review `./aegisctl live status`. |
+| Browser does not open / setup code expires | Run `./aegisctl login` again, or use `./aegisctl key` and enter it manually. On a remote or headless server, use an SSH tunnel. Do not copy setup links into logs or reports. |
+| Capture button unavailable / preflight fails | Check `./aegisctl control-agent status`, inspect `./aegisctl live check` and `./aegisctl doctor`, correct the reported cause; live capture requires a compatible Linux host with systemd and egress guard. |
 | Console rejects the key | The field expects `AEGIS_OPERATOR_API_KEY` (`./aegisctl key`) — not the Ubuntu password, a sensor key or `AEGIS_OPERATOR_KEYS`. |
 | `set AEGIS_..._API_KEY in .env` | A required key is empty. `./aegisctl env-fix` generates the missing ones. |
 | `Pool overlaps with other one on this address space` | A Docker subnet collides with your network: change the `AEGIS_*_SUBNET` values in `.env`. |
@@ -370,7 +383,7 @@ Logs: `./aegisctl logs [service]` (secrets are masked) and `.aegis/install.log`.
 
 ## 🌍 Optional: local GeoIP / ASN enrichment (powers the Attack Map)
 
-The Attack Map always shows a real, offline world map (Natural Earth, public domain). Points appear only when events carry **GeoIP enrichment**, which is local and offline: no IP is sent to any service.
+The Attack Map always shows a real, offline world map (Natural Earth, public domain). Points appear when events carry stored **GeoIP enrichment** or an explicitly configured lab mapping. GeoIP is local and offline: no IP is sent to any service; lab mappings are labeled separately.
 
 ```bash
 ./aegisctl geoip status
@@ -432,23 +445,27 @@ The **Data & control** view (left menu) lets an operator manage the dataset with
 
 The same operations are available over the API (`/api/v1/data/status|ingest|export|import|reset`, operator key required).
 
-**Real capture from the console.** the *Start real capture* / *Stop real capture* button in the **Dashboard** ingestion strip can expose the decoys to real attacks (and take them back to local-only) without a terminal, with **one click** (it never starts by itself), but only through a small **host agent** that `./install.sh` installs by default (`--no-control-agent` to skip; reinstall with `./aegisctl control-agent install`). On start the decoys move from the lab ports to the **standard ports 22/80/21/23/25** when those are free (if your real SSH holds 22 the SSH decoy stays on 2222 and you forward external 22 → 2222); *Stop* puts everything back. The console itself stays unprivileged (no Docker socket, no firewall access): it only files a request for one of three fixed actions — *check*, *enable*, *disable* — which the agent runs through the same guarded workflow as `./aegisctl live` (egress guard first, console kept on `127.0.0.1`, automatic rollback if verification fails). Every request is audited, and `--ssh-22` (moving your real SSH) stays terminal-only. Remove the agent with `sudo ./aegisctl control-agent remove`. Remember to open the decoy ports (never the console port) on your provider firewall. Not yet verified on a real VM.
+**Real capture from the console.** With an authenticated operator session and the host agent online, select *Start real capture* in the Dashboard. The agent runs the same guarded workflow as `./aegisctl live enable`: it checks the `.env` and Compose configuration, Docker services and collector/API, sensor health, console isolation, port conflicts and the egress guard. Notices such as missing early sensor heartbeats are distinguished from blocking errors. Progress, warnings and the final diagnostic result are displayed in the dashboard. No second manual start command is needed after the explicit exposure authorization. A blocking failure prevents activation; if final verification fails, the workflow rolls back (stopping the stack if a safe rollback cannot be completed).
+
+The decoys move from laboratory ports to standard ports 22/80/21/23/25 only where free and still at their defaults; *Stop real capture* restores local-only exposure and previously used ports. Pausing event ingestion is not the same as stopping real exposure. While exposed, `AEGIS_SENSOR_RESTART_POLICY=no` prevents decoy containers from automatically restarting after a crash or Docker/host reboot; disabling live mode restores local binding and `unless-stopped`. The host agent restores local mode when restarted, cancels pending requests instead of replaying them, and checks the IPv4/IPv6 egress guard periodically; loss of this guard triggers a return to local mode. After an interruption or restart, check the runtime status before deliberately reactivating. `start`, `restart`, `update` and key rotation with Docker active require local-only configuration. Do not edit the restart policy to re-enable live exposure. The console remains unprivileged; it sends one of three fixed actions — *check*, *enable*, *disable* — to the host agent, without a Docker socket, shell access or firewall privileges in the web container. Actions are logged in the operator audit. The agent runs as root: the administrator who can modify the installed checkout and its scripts must be trusted at the same privilege level. Do not share write access to this directory. `./install.sh` installs the agent on supported Linux systems with systemd unless `--no-control-agent` is specified; install it manually with `sudo ./aegisctl control-agent install`, check `./aegisctl control-agent status`, or remove it with `sudo ./aegisctl control-agent remove` after stopping real exposure. On unsupported platforms use the console for local tests, not Internet-facing capture.
+
+Preflight verifies safeguards on the host. It cannot certify network isolation or determine whether the provider firewall, router or upstream NAT permits incoming traffic. Keep the console private and separately verify the isolation and network policy described in [Deployment](docs/DEPLOYMENT.md). If a check fails, follow its diagnostic, run `./aegisctl doctor` and `./aegisctl live check` if needed, then retry only after correcting it. Real capture here means decoy telemetry, not a network-wide packet capture or port scanner; optional PCAP is a separate configuration.
 
 After pulling a new version run `./aegisctl update` so the image is rebuilt with the new code.
 
-## 🚀 Production guide (VPS / OVH / Ubuntu 22.04–26.04)
+## 🚀 Deployment guide (VPS / OVH / Ubuntu 22.04–26.04)
 
 1. **Install**: `git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git && cd AEGIS-NEXUS && ./install.sh` (add `--install-docker` if Docker is missing). The installer generates all keys; show the operator key with `./aegisctl key`.
-2. **Keep the console private**: it listens on `127.0.0.1:8600`. From your PC use an SSH tunnel: `ssh -L 8600:127.0.0.1:8600 user@server`, then open `http://127.0.0.1:8600`. For a public console put TLS in front (`deploy/nginx.conf.example`).
-3. **Expose the decoys only when ready**: click **Start real capture** in the Dashboard, or run `./aegisctl live check` (verifies the safeguards: egress guard, private console) then `./aegisctl live enable`. Open the firewall (OVH network firewall / `ufw`) only for the decoy ports you want, never for 8600.
-4. **Real geolocation**: `./aegisctl geoip install-dbip` (or `geoip use PATH...` with your own MaxMind/DB-IP files). Public attackers then appear on the map; `AEGIS_LAB_GEO` is only for private test IPs.
+2. **Keep the console private**: it listens on `127.0.0.1:8600`. From your PC use an SSH tunnel: `ssh -L 8600:127.0.0.1:8600 user@server`, then open `http://127.0.0.1:8600`. For authorized remote access prefer the tunnel; a private restricted TLS proxy is documented in `deploy/nginx.conf.example`.
+3. **Expose the decoys only when ready**: click **Start real capture** in the Dashboard, or run `./aegisctl live check` (verifies the safeguards: egress guard, private console) then `./aegisctl live enable`. Use provider/network firewall restrictions and the isolation runbook; Docker-published ports are not reliably blocked by `ufw` alone. Never expose the console port.
+4. **Real geolocation**: `./aegisctl geoip install-dbip` (or `geoip use PATH...` with your own MaxMind/DB-IP files). Captured public source IPs with stored location enrichment can then appear on the map; `AEGIS_LAB_GEO` is only for private test IPs.
 5. **Verify**: `./aegisctl doctor`, `./aegisctl test` (real telemetry from the local web decoy), `./aegisctl ips` (real source IPs seen).
-6. **Back up and update**: `./aegisctl backup`; `./aegisctl update` (if it complains about local changes: `git checkout -- src/aegis_nexus.egg-info`); `./aegisctl restart` applies `.env` changes.
+6. **Back up and update**: stop live exposure first; `./aegisctl backup`; `./aegisctl update` (if it reports local changes, inspect `git status` and save or deliberately revert them first); `./aegisctl restart` applies `.env` changes.
 7. **Audit**: `./aegisctl audit --bootstrap` (add `--bootstrap-browser` to install Playwright for the browser stage). From a Mac: `scripts/aegis_remote_audit_macos.sh`. Evidence goes to `--evidence-dir`; see [docs/QA.md](docs/QA.md).
 
 Command cheat-sheet: `start|stop|restart [svc]`, `status`, `logs [svc]`, `doctor`, `key`, `rotate-keys`, `env-check|env-fix`, `ports --remap`, `test [--watch s]`, `ips`, `login`, `sim load|remove|status`, `backup`, `update`, `live`, `control-agent`, `geoip`, `audit`. Language: `--lang it|en`.
 
-> Honest limits: sensor protocols are covered end to end with real processes (`tests/test_sensors_e2e.py`) and a 15-minute soak on a 4-core sandbox showed flat file descriptors and a memory plateau, but the following are still open: real packet capture and the Suricata binary, a soak of at least 1 hour on the Docker image, signing of the image and SBOM (CI already scans the image with Trivy and builds a CycloneDX SBOM), real-host verification of the one-click real capture and of the bait, manual screen-reader/zoom review, and PostgreSQL as a production store (it is a tested storage contract only, ADR 0002). The release is feature-complete, not declared production-ready.
+> Honest limits: sensor protocols are covered end to end with real processes (`tests/test_sensors_e2e.py`) and a 15-minute soak on a 4-core sandbox showed flat file descriptors and a memory plateau, but the following are still open: real packet capture and the Suricata binary, a soak of at least 1 hour on the Docker image, signing of the image and SBOM (CI already scans the image with Trivy and builds a CycloneDX SBOM), real-host verification of the one-click real capture and of the bait, manual screen-reader/zoom review, and PostgreSQL as a production store (it is a tested storage contract only, ADR 0002). The release is not declared production-ready; validate it in your isolated environment before exposure.
 
 ## ⚙️ Operations
 
@@ -470,13 +487,15 @@ Create an online SQLite backup:
 docker compose --profile ops run --rm backup
 ```
 
-Stop the stack without deleting the database volume:
+Stop the live exposure from the dashboard or with `./aegisctl live disable` before stopping the stack (keeps the database volume). For permanent uninstall, remove the optional control agent while Docker is still available:
 
 ```bash
+# Only for permanent uninstall on supported Linux, if installed:
+# sudo ./aegisctl control-agent remove
 docker compose down
 ```
 
-Delete containers **and all persistent AEGIS data**:
+Delete containers **and all persistent AEGIS data** (only after disabling live exposure and removing the optional host agent):
 
 ```bash
 docker compose down -v

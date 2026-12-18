@@ -78,3 +78,17 @@ def test_no_active_credential_in_repo_defaults():
     for name in ("docker-compose.yml", ".env.example", "install.sh"):
         text = (ROOT / name).read_text(encoding="utf-8")
         assert not re.search(r"AEGIS_OPERATOR_API_KEY[=:]\s*(admin|password|changeme|operator)\b", text, re.I), name
+
+
+def test_documented_collector_settings_are_forwarded_to_compose():
+    example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    app = (ROOT / "src/aegis_nexus/app.py").read_text(encoding="utf-8")
+    collector = (ROOT / "docker-compose.yml").read_text(encoding="utf-8").split("  ssh-decoy:", 1)[0]
+    overlay = (ROOT / "docker-compose.threat-context.yml").read_text(encoding="utf-8")
+    documented = set(re.findall(r"^(AEGIS_[A-Z0-9_]+)=", example, re.M))
+    app_settings = set(re.findall(r'os.getenv\("(AEGIS_[A-Z0-9_]+)"', app))
+    # Hardened Compose must not enable the development-only unauthenticated mode.
+    expected = (documented & app_settings) - {"AEGIS_ALLOW_UNAUTHENTICATED_OPERATOR"}
+    mapped = set(re.findall(r"^\s+(AEGIS_[A-Z0-9_]+):", collector + "\n" + overlay, re.M))
+    assert expected <= mapped
+    assert "AEGIS_ALLOW_UNAUTHENTICATED_OPERATOR" not in mapped

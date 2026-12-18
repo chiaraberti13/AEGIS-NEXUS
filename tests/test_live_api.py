@@ -53,3 +53,24 @@ def test_disable_and_check_need_no_confirmation_and_are_audited(tmp_path):
     control_queue.heartbeat(tmp_path / "d.db", "0.0.0.0", "")
     assert c.post("/api/v1/live/request", headers=OP, json={"action": "check"}).status_code == 202
     assert "live.request" in c.get("/api/v1/audit", headers=OP).get_data(as_text=True)
+
+
+def test_runtime_unknown_or_active_refuses_enable(tmp_path):
+    c = _app(tmp_path).test_client()
+    db = tmp_path / "d.db"
+    for bind, expected in (("unknown", "state_unknown"), ("0.0.0.0", "already_exposed")):
+        control_queue.heartbeat(db, bind, "status")
+        req = c.post("/api/v1/live/request", headers=OP, json={"action": "enable", "confirm": "EXPOSE"})
+        assert req.status_code == 409 and req.get_json()["error"] == expected
+    control_queue.heartbeat(db, "127.0.0.1", "status", now=0)
+    assert c.get("/api/v1/live", headers=OP).get_json()["exposure"]["exposed"] is None
+
+
+def test_progress_is_visible_in_the_live_state(tmp_path):
+    c = _app(tmp_path).test_client()
+    db = tmp_path / "d.db"
+    control_queue.heartbeat(db, "127.0.0.1", "status")
+    req = c.post("/api/v1/live/request", headers=OP, json={"action": "enable", "confirm": "EXPOSE"}).get_json()
+    control_queue.claim(db)
+    control_queue.progress(db, req["id"], "Compose checked")
+    assert c.get("/api/v1/live", headers=OP).get_json()["request"]["output"] == "Compose checked"

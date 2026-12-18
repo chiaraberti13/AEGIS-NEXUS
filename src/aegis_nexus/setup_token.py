@@ -8,17 +8,22 @@ servers or proxies. Redeeming it returns the operator key to that browser, exact
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sys
+import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 TTL_SECONDS = 15 * 60
 MAX_FAILURES = 5
+TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
 def _file(db_path: str | Path) -> Path:
@@ -29,39 +34,61 @@ def _digest(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+@contextmanager
+def _locked(path: Path):
+    """Use a stable lock inode across atomic replacement and removal of the token file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path.with_suffix(".lock"), os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)  # also releases the process lock
+
+
+def _write(path: Path, payload: dict) -> None:
+    # mkstemp uses a private, unique file; an interrupted write cannot leave a
+    # partially written token or replace another process's temporary file.
+    fd, name = tempfile.mkstemp(prefix=".setup-token-", dir=path.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def create(db_path: str | Path, *, now: float | None = None) -> str:
     """Create (replacing any previous) a fresh single-use token and return it."""
     token = secrets.token_urlsafe(32)
     path = _file(db_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"sha256": _digest(token), "expires": (now if now is not None else time.time()) + TTL_SECONDS, "failures": 0}
-    temporary = path.with_suffix(".tmp")
-    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle)
-    temporary.replace(path)
+    with _locked(path):
+        _write(path, payload)
     return token
 
 
 def redeem(db_path: str | Path, token: str, *, now: float | None = None) -> bool:
-    """True exactly once for a valid, unexpired token; wrong guesses count towards invalidation."""
+    """True exactly once even across workers; wrong guesses invalidate atomically."""
     path = _file(db_path)
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        with _locked(path):
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            current = now if now is not None else time.time()
+            if current >= float(payload["expires"]):
+                path.unlink()
+                return False
+            if TOKEN_PATTERN.fullmatch(token) and hmac.compare_digest(payload["sha256"], _digest(token)):
+                path.unlink()  # a failed unlink must not grant access
+                return True
+            payload["failures"] = int(payload["failures"]) + 1
+            if payload["failures"] >= MAX_FAILURES:
+                path.unlink()
+            else:
+                _write(path, payload)
+    except (OSError, ValueError, TypeError, KeyError):
         return False
-    current = now if now is not None else time.time()
-    if current > float(payload.get("expires", 0)):
-        path.unlink(missing_ok=True)
-        return False
-    if hmac.compare_digest(str(payload.get("sha256", "")), _digest(str(token or ""))):
-        path.unlink(missing_ok=True)
-        return True
-    payload["failures"] = int(payload.get("failures", 0)) + 1
-    if payload["failures"] >= MAX_FAILURES:
-        path.unlink(missing_ok=True)
-    else:
-        path.write_text(json.dumps(payload), encoding="utf-8")
     return False
 
 

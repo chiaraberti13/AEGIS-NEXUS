@@ -1960,6 +1960,7 @@ setCaseSeeder((payload) => {
     state.lang = state.lang === "it" ? "en" : "it";
     localStorage.setItem("aegis-lang", state.lang);
     i18n();
+    window.dispatchEvent(new Event("aegis:language"));
     renderChartTables();
     if (!$("operator-gate").hidden) return;
     renderOperatorIdentity(lastOperatorStatus);

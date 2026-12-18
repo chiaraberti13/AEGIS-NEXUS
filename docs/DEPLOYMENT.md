@@ -13,7 +13,7 @@ that holds nothing else of value.
 git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git && cd AEGIS-NEXUS
 ./install.sh            # keys, .env, build, start, health checks
 ./aegisctl status       # services + console
-./aegisctl key          # console login (AEGIS_OPERATOR_API_KEY)
+./aegisctl login        # open or display a private one-time sign-in link
 ./aegisctl test         # REAL test telemetry through the web decoy
 ```
 
@@ -25,7 +25,7 @@ Out of the box everything listens on `127.0.0.1` only: it works, and nobody else
 |---|---|---|
 | Local lab (laptop/VM) | learning, demos, detections | loopback only (default) |
 | **Separate Ubuntu machine on a separate network** | home/office lab with real network traffic | forward only chosen ports from the router/firewall; VLAN with no route to your LAN |
-| Public VPS / dedicated server (e.g. OVH) | real Internet attack data | explicit `AEGIS_SENSOR_BIND=0.0.0.0` + provider firewall + egress guard |
+| Public VPS / dedicated server (e.g. OVH) | real Internet attack data | guarded live activation + provider firewall + egress guard |
 
 A separate machine on a separate network is the safest choice for a first real exposure.
 
@@ -36,11 +36,11 @@ A separate machine on a separate network is the safest choice for a first real e
 3. **Administration.** Reach the console through an SSH tunnel, never by publishing it:
    `ssh -L 8600:127.0.0.1:8600 user@server` then open `http://127.0.0.1:8600`. Never put port 8600 on the Internet.
 4. **Your real SSH.** The SSH decoy listens on 2222 while you work locally and does not touch your real `sshd` on port 22. When you go live (`./aegisctl live enable` or *Start real capture*) the decoys move to the standard ports 22/80/21/23/25 **only if those are free**: with your real `sshd` on 22 the SSH decoy stays on 2222 (forward external 22 → 2222 on the provider firewall/router). Do **not** remap the decoy to port 22 until your real `sshd` has been moved to another port, uses key-only authentication, and you have confirmed you can log in on the new port in a second session (otherwise you lock yourself out).
-5. **Expose deliberately.** `./aegisctl live check` then `./aegisctl live enable` (guided: installs the egress guard, verifies the console stays private, rolls back on failure; see the study guide) — or manually `./install.sh --expose-sensors` (or `AEGIS_SENSOR_BIND=0.0.0.0` in `.env`, then `./aegisctl restart`). Start with SSH and web only: `docker compose up -d collector ssh-decoy web-decoy`. Database/Redis/SMB decoys attract more noise and are rarely needed first.
+5. **Expose deliberately.** Use the authenticated Dashboard and its *Start real capture* control on a supported Linux host with the agent online, or run `./aegisctl live check` then `./aegisctl live enable`. Both run host preflight and require the egress guard before exposing decoys; failures block activation or trigger rollback. Restrict exposure at the network/provider firewall and never bypass preflight by editing the bind address manually.
 6. **Docker bypasses `ufw`.** Published container ports are opened by Docker in the `DOCKER` iptables chain regardless of `ufw allow/deny`. Enforce what is reachable with the **provider's network firewall** (or `DOCKER-USER` rules) and publish only the ports you want.
 7. **Outbound traffic.** Enable the egress guard on the host so a compromised decoy cannot attack others from your IP: `make egress-validate` then `make egress-guard` (root, explicit; see [SENSOR_ISOLATION.md](SENSOR_ISOLATION.md)).
 8. **Provider rules and law.** Check your provider's acceptable-use policy for honeypots before deploying. Source IPs are personal data: read [PRIVACY.md](PRIVACY.md), set retention (`AEGIS_RETENTION_DAYS`) and do not publish raw data. Never "hack back".
-9. **Maintenance.** `./aegisctl update`, `./aegisctl backup`, keep the OS patched, watch disk space (`./aegisctl doctor`).
+9. **Maintenance.** Return to local-only mode before `./aegisctl update`, `./aegisctl backup`, keep the OS patched, watch disk space (`./aegisctl doctor`).
 10. **Keys.** `.env` holds all secrets (mode 600). Back it up separately; rotate with `./aegisctl rotate-keys`.
 
 ### 4. Is it working?
@@ -74,7 +74,7 @@ AEGIS-NEXUS è un honeypot: i decoy sono fatti per essere attaccati. Installalo 
 git clone https://github.com/chiaraberti13/AEGIS-NEXUS.git && cd AEGIS-NEXUS
 ./install.sh            # chiavi, .env, build, avvio, controlli
 ./aegisctl status       # servizi + console
-./aegisctl key          # credenziale della console (AEGIS_OPERATOR_API_KEY)
+./aegisctl login        # apre o mostra il link monouso riservato
 ./aegisctl test         # telemetria REALE di prova tramite il decoy web
 ```
 
@@ -86,7 +86,7 @@ Di default tutto ascolta solo su `127.0.0.1`: funziona e nessun altro può raggi
 |---|---|---|
 | Laboratorio locale (portatile/VM) | studio, demo, detection | solo loopback (default) |
 | **Macchina Ubuntu separata su rete separata** | laboratorio casa/ufficio con traffico di rete reale | inoltra solo le porte scelte dal router/firewall; VLAN senza rotta verso la tua LAN |
-| VPS/server pubblico (es. OVH) | dati di attacco reali da Internet | `AEGIS_SENSOR_BIND=0.0.0.0` esplicito + firewall del provider + egress guard |
+| VPS/server pubblico (es. OVH) | dati di attacco reali da Internet | attivazione live protetta + firewall del provider + egress guard |
 
 Per una prima esposizione reale la macchina separata su rete separata è la scelta più sicura.
 
@@ -97,11 +97,11 @@ Per una prima esposizione reale la macchina separata su rete separata è la scel
 3. **Amministrazione.** Raggiungi la console con un tunnel SSH, mai pubblicandola:
    `ssh -L 8600:127.0.0.1:8600 utente@server` e apri `http://127.0.0.1:8600`. Non esporre mai la porta 8600 su Internet.
 4. **Il tuo SSH reale.** In locale il decoy SSH ascolta sulla 2222 e non tocca il vero `sshd` sulla 22. Quando vai live (`./aegisctl live enable` o *Avvia cattura reale*) i decoy passano alle porte standard 22/80/21/23/25 **solo se sono libere**: con il vero `sshd` sulla 22 il decoy SSH resta sulla 2222 (inoltra la 22 esterna → 2222 su firewall del provider/router). **Non** rimappare il decoy sulla 22 finché il vero `sshd` non è spostato su un’altra porta, con sola autenticazione a chiave, e hai verificato l’accesso sulla nuova porta da una seconda sessione (altrimenti resti chiusa fuori).
-5. **Espandi in modo consapevole.** `./aegisctl live check` poi `./aegisctl live enable` (guidato: installa l'egress guard, verifica che la console resti privata, fa rollback se fallisce; vedi la guida allo studio) — oppure a mano `./install.sh --expose-sensors` (oppure `AEGIS_SENSOR_BIND=0.0.0.0` in `.env` e `./aegisctl restart`). Inizia solo con SSH e web: `docker compose up -d collector ssh-decoy web-decoy`. I decoy database/Redis/SMB attirano più rumore e raramente servono all’inizio.
+5. **Esponi in modo consapevole.** Usa la Dashboard autenticata e il pulsante *Avvia cattura reale* su un host Linux supportato con agente online, oppure esegui `./aegisctl live check` e poi `./aegisctl live enable`. Entrambi eseguono i controlli sull’host e richiedono l’egress guard prima di esporre i decoy; gli errori bloccano l’attivazione o avviano il rollback. Limita l’esposizione al firewall di rete/provider e non aggirare i controlli modificando manualmente l’indirizzo di bind.
 6. **Docker aggira `ufw`.** Le porte pubblicate dai container sono aperte da Docker nella catena iptables `DOCKER` a prescindere da `ufw allow/deny`. Controlla cosa è raggiungibile con il **firewall di rete del provider** (o regole `DOCKER-USER`) e pubblica solo le porte volute.
 7. **Traffico in uscita.** Attiva l’egress guard sull’host perché un decoy compromesso non attacchi altri dal tuo IP: `make egress-validate` poi `make egress-guard` (root, esplicito; vedi [SENSOR_ISOLATION.md](SENSOR_ISOLATION.md)).
 8. **Regole del provider e legge.** Verifica la policy d’uso accettabile del provider per gli honeypot prima di installare. Gli IP sorgente sono dati personali: leggi [PRIVACY.md](PRIVACY.md), imposta la retention (`AEGIS_RETENTION_DAYS`) e non pubblicare dati grezzi. Mai “hack back”.
-9. **Manutenzione.** `./aegisctl update`, `./aegisctl backup`, sistema aggiornato, controlla il disco (`./aegisctl doctor`).
+9. **Manutenzione.** Torna in modalità solo locale prima di `./aegisctl update`, `./aegisctl backup`, sistema aggiornato, controlla il disco (`./aegisctl doctor`).
 10. **Chiavi.** `.env` contiene tutti i segreti (permessi 600). Salvalo a parte; ruota con `./aegisctl rotate-keys`.
 
 ### 4. Funziona?

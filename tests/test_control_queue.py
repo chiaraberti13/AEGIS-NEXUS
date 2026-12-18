@@ -65,3 +65,35 @@ def test_cli_used_by_the_agent(tmp_path):
     assert q.last_result(db)["ok"] is True
     assert run("beat", "127.0.0.1", stdin="status").returncode == 0 and q.agent_state(db)["bind"] == "127.0.0.1"
     assert run("bogus").returncode == 64
+
+
+def test_stale_pending_is_not_executed_and_restart_cancels_requests(tmp_path):
+    db = tmp_path / "d.db"
+    q.submit(db, "enable", "alice", now=100)
+    assert q.current_request(db, now=161) is None
+    assert q.claim(db, now=161) is None
+    req = q.submit(db, "enable", "alice", now=162)
+    q.reset(db)
+    assert q.current_request(db) is None
+    assert q.last_result(db)["id"] == req["id"] and q.last_result(db)["ok"] is False
+
+
+def test_progress_only_updates_matching_running_request_and_is_bounded(tmp_path):
+    db = tmp_path / "d.db"
+    req = q.submit(db, "enable", "alice")
+    assert not q.progress(db, req["id"], "pending")
+    q.claim(db)
+    assert not q.progress(db, "wrong-id", "forged")
+    assert q.progress(db, req["id"], "x" * 10000)
+    assert len(q.current_request(db)["output"]) == q.MAX_OUTPUT
+
+
+def test_concurrent_submit_cannot_replace_the_pending_request(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    db = tmp_path / "d.db"
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda i: q.submit(db, "enable", f"operator-{i}"), range(30)))
+    accepted = [item for item in results if item is not None]
+    assert len(accepted) == 1
+    assert q.claim(db)["id"] == accepted[0]["id"]

@@ -24,6 +24,7 @@ FAKE_LIVE = """#!/usr/bin/env bash
 while [ "${1:-}" = "--lang" ]; do shift 2; done
 echo "fake-live $*" >> "$AEGIS_FAKE_LIVE_LOG"
 echo "output for $1"
+[ "$1" = status ] && echo "AEGIS_RUNTIME_BIND = 127.0.0.1"
 [ "$1" = enable ] && [ -n "${AEGIS_FAKE_FAIL:-}" ] && exit 3
 exit 0
 """

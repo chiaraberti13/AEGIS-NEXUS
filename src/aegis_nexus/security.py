@@ -26,7 +26,7 @@ def verify_signed_payload(
     max_skew_seconds: int = 300,
     nonce: str = "",
 ) -> bool:
-    if not secret or not timestamp or not signature:
+    if not secret or not re.fullmatch(r"[0-9]{1,20}", timestamp) or not re.fullmatch(r"[0-9a-f]{64}", signature):
         return False
     try:
         sent_at = int(timestamp)
@@ -38,6 +38,14 @@ def verify_signed_payload(
         return False
     expected = sign_payload(secret, timestamp, body, nonce)
     return hmac.compare_digest(expected, signature)
+
+
+def secret_matches(expected: str, supplied: str) -> bool:
+    """Constant-time comparison that safely handles non-ASCII HTTP header values."""
+    try:
+        return hmac.compare_digest(expected.encode("utf-8"), supplied.encode("utf-8"))
+    except UnicodeError:
+        return False
 
 
 class SlidingWindowLimiter:

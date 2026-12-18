@@ -32,3 +32,47 @@ def test_setup_endpoint_returns_the_key_once_and_audits(tmp_path):
     assert client.post("/api/v1/operator/setup", json={"token": token}).status_code == 403
     audit = client.get("/api/v1/audit", headers={"X-Aegis-Operator-Key": "k" * 40}).get_json()
     assert "operator.first_access" in [i["action"] for i in audit.get("items", audit.get("entries", []))]
+
+
+def test_concurrent_redemption_is_single_use_across_workers(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    db = tmp_path / "d.db"
+    token = setup_token.create(db)
+    barrier = Barrier(12)
+
+    def redeem():
+        barrier.wait(timeout=10)
+        return setup_token.redeem(db, token)
+
+    with ThreadPoolExecutor(max_workers=12) as executor:
+        futures = [executor.submit(redeem) for _ in range(12)]
+        assert sum(f.result(timeout=10) for f in futures) == 1
+
+
+def test_invalid_token_input_fails_closed(tmp_path):
+    db = tmp_path / "d.db"
+    token = setup_token.create(db)
+    assert setup_token.redeem(db, "\ud800") is False
+    assert setup_token.redeem(db, token) is True
+
+
+def test_independent_processes_cannot_redeem_same_token(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+
+    db = tmp_path / "d.db"
+    token = setup_token.create(db)
+    code = ("import sys; from aegis_nexus import setup_token; "
+            "print(int(setup_token.redeem(sys.argv[1], sys.argv[2])))")
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+
+    def redeem(_index):
+        return int(subprocess.check_output([sys.executable, "-c", code, str(db), token], env=env, timeout=10))
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        assert sum(executor.map(redeem, range(8))) == 1

@@ -1,10 +1,10 @@
-// Real capture inside the Dashboard ingestion strip (no separate card): no agent → install hint; agent online → one click → request queued; exposed → the strip offers "Stop real capture".
-// Usage: node live_smoke.cjs <baseURL> <operatorKey> <markAgentOnlineFile>
+// Real capture in the Dashboard ingestion strip, against a simulated host agent.
+// Usage: node live_smoke.cjs <baseURL> <operatorKey> <agentStageFile>
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
-const [baseURL, key, beatMarker] = process.argv.slice(2);
+const [baseURL, key, marker] = process.argv.slice(2);
 
 (async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
@@ -16,38 +16,54 @@ const [baseURL, key, beatMarker] = process.argv.slice(2);
     await page.fill("#operator-key", key);
     await page.press("#operator-key", "Enter");
     await page.waitForSelector('section[data-view="dashboard"].active', { timeout: 20000 });
-    // real capture is part of the ingestion strip (owner request 2026-12-13): no separate card, same row as Pause/Start
     await page.locator('[data-view="dashboard"].active #sim-banner #live-enable').waitFor();
-    assert.equal(await page.locator(".live-card").count(), 0, "the separate real-capture card is back");
+    assert.equal(await page.locator(".live-card").count(), 0, "the separate capture card is back");
     assert.equal(await page.locator("#sim-banner #live-badge").count(), 1);
-    assert.equal(await page.locator("#live-disable").isVisible(), false, "stop must be hidden while local");
-    // 0) the result box must really be hidden until needed: `.data-actions` etc. set
-    //    `display`, which silently overrides the `hidden` attribute unless a global [hidden] rule exists (owner photo, 2026-12-13)
-    for (const id of ["live-output"]) {
-      assert.equal(await page.locator("#" + id).isVisible(), false, id + " is visible before it was asked for");
-    }
-    // 1) no agent: actions disabled, install command visible
-    await page.waitForFunction(() => document.getElementById("live-install").hidden === false, null, { timeout: 10000 });
-    assert.equal(await page.locator("#live-enable").isDisabled(), true);
+    assert.equal(await page.locator("#live-disable").isVisible(), false);
+    assert.equal(await page.locator("#live-output").isVisible(), false);
+
+    // Missing agent: start blocked and recovery instructions visible.
+    await page.waitForFunction(() => !document.getElementById("live-install").hidden, null, {timeout: 10000});
+    assert(await page.locator("#live-enable").isDisabled());
     assert.match(await page.locator("#live-install code").textContent(), /control-agent install/);
-    assert.equal(await page.locator("#live-panel").evaluate((n) => n.open), true, "the panel must open to explain the missing agent");
-    // 2) agent comes online (the test writes the heartbeat the host agent would send)
-    fs.writeFileSync(beatMarker, "127.0.0.1");
-    await page.waitForFunction(() => document.getElementById("live-enable").disabled === false, null, { timeout: 30000 });
-    // the panel is a collapsible details: closing it by hand sticks (the next poll must not reopen it)
+    assert(await page.locator("#live-panel").evaluate((n) => n.open));
+
+    fs.writeFileSync(marker, "local");
+    await page.waitForFunction(() => !document.getElementById("live-enable").disabled, null, {timeout: 30000});
     await page.locator("#live-panel-title").click();
     assert.equal(await page.locator("#live-panel").evaluate((n) => n.open), false);
-    await page.waitForTimeout(500);
-    assert.equal(await page.locator("#live-install").isVisible(), false, "install hint must be hidden when closed");
-    // 3) ONE click starts it: no typed word, no second confirmation step (owner request 2026-12-13)
-    assert.equal(await page.locator("#live-confirm-field").count(), 0, "the typed confirmation is back");
+    assert.equal(await page.locator("#live-install").isVisible(), false);
+    assert.equal(await page.locator("#live-confirm-field").count(), 0);
+
+    // One click: panel opens, streamed preflight visible, repeat click prevented.
     await page.locator("#live-enable").click();
-    await page.waitForFunction(() => /Richiesta inviata|Request sent|In corso|In progress/.test(document.getElementById("live-msg").textContent), null, { timeout: 15000 });
-    // 4) once the decoys are exposed the strip offers the stop button instead of the start button
-    fs.writeFileSync(beatMarker, "0.0.0.0");
-    await page.waitForFunction(() => document.getElementById("live-disable").hidden === false, null, { timeout: 30000 });
-    assert.equal(await page.locator("#sim-banner #live-disable").isVisible(), true);
-    assert.equal(await page.locator("#live-enable").isVisible(), false, "start must be hidden while exposed");
+    assert(await page.locator("#live-enable").isDisabled());
+    assert(await page.locator("#live-panel").evaluate((n) => n.open));
+    await page.waitForFunction(() => /Preflight: checking/.test(document.getElementById("live-output").textContent), null, {timeout: 20000});
+    assert(await page.locator("#live-output").isVisible());
+    fs.writeFileSync(marker, "fail");
+    await page.waitForFunction(() => /Preflight failed/.test(document.getElementById("live-output").textContent), null, {timeout: 20000});
+    assert.match(await page.locator("#live-msg").textContent(), /Non riuscito|Failed/);
+    assert(await page.locator("#live-output").isVisible());
+    assert.equal(await page.locator("#live-enable").isDisabled(), false);
+    assert.equal(await page.locator("#live-disable").isVisible(), false);
+
+    // Try again after resolving the simulated failure; success swaps in Stop.
+    fs.writeFileSync(marker, "local");
+    await page.locator("#live-enable").click();
+    await page.waitForFunction(() => /Preflight: checking/.test(document.getElementById("live-output").textContent), null, {timeout: 20000});
+    fs.writeFileSync(marker, "success");
+    await page.waitForFunction(() => !document.getElementById("live-disable").hidden && !document.getElementById("live-disable").disabled, null, {timeout: 20000});
+    assert.equal(await page.locator("#live-enable").isVisible(), false);
+    assert.doesNotMatch(await page.locator("#live-badge").textContent(), /Internet/);
+
+    // Stop: wait for actual reported local state and successful outcome.
+    await page.locator("#live-disable").click();
+    fs.writeFileSync(marker, "stop");
+    await page.waitForFunction(() => /Restored local state/.test(document.getElementById("live-output").textContent), null, {timeout: 20000});
+    assert.equal(await page.locator("#live-disable").isVisible(), false);
+    assert.equal(await page.locator("#live-enable").isDisabled(), false);
+    assert.match(await page.locator("#live-msg").textContent(), /Completato|Done/);
     assert.deepEqual(jsErrors, [], "page errors: " + jsErrors.join(" | "));
     console.log("live smoke ok");
   } finally {

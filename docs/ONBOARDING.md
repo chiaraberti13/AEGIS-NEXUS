@@ -1,6 +1,6 @@
 # Onboarding — first investigation
 
-Roadmap item **AN-06**. A fresh honeypot console is empty until an attack
+A fresh honeypot console is empty until an attack
 arrives, so a new operator has nothing to explore. The demo loader seeds a
 *lab* collector with a coherent, schema-valid synthetic SSH intrusion so every
 view — dashboard, Live Feed, Attack Map, relations graph, IOC workspace and the

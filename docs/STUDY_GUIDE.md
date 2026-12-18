@@ -21,6 +21,8 @@ This guide takes you from a running installation to a repeatable study routine w
 
 ### Phase 1 — Go live safely (10 min)
 
+The installer leaves live exposure off. On a supported dedicated Linux host, the authenticated dashboard’s **Start real capture** runs the preflight automatically with the host agent installed. It proceeds only when mandatory checks succeed. Use **Stop real capture** to return to local-only mode. The terminal alternative is below; it performs the same safeguards. Neither verifies the upstream network/firewall or substitutes for isolation.
+
 ```bash
 ./aegisctl live check      # read-only audit: keys, console privacy, egress guard, disk, port conflicts
 ./aegisctl live enable     # installs the egress guard (sudo), exposes the decoys, verifies, prints the firewall table
@@ -67,7 +69,7 @@ Inside the SSH decoy shell type `whoami`, `uname -a`, then `wget http://example.
 | 8 | Coverage | `GET /api/v1/detections/coverage` | list which ATT&CK techniques are covered and which are not |
 
 ### Weekly care
-`./aegisctl status` (restart loops), `./aegisctl backup`, `df -h`, OS updates, `./aegisctl update`. Rotate keys with `./aegisctl rotate-keys` after any suspected compromise. If you stop the study: `./aegisctl live disable`, then `./aegisctl stop`; delete the server or wipe `data` when you no longer need it.
+`./aegisctl status` (restart loops), `./aegisctl backup`, `df -h`, OS updates. Stop live exposure before `./aegisctl update`. Rotate keys with `./aegisctl rotate-keys` after any suspected compromise. If you stop the study: `./aegisctl live disable`, then `./aegisctl stop`; delete the server or wipe `data` when you no longer need it.
 
 ### Limits
 Real-attack mode was verified here with simulated Docker/firewall tooling, not on an Internet-facing host. Results on your server may reveal provider-specific issues: report them from `./aegisctl doctor` output (never paste `.env`).
@@ -91,7 +93,9 @@ Questa guida porta da un'installazione funzionante a una routine di studio ripet
 | LAN di laboratorio | traffico generato da un'altra tua macchina | `./aegisctl live enable` sull'host di laboratorio |
 | Internet (es. VPS OVH vuoto) | attacchi reali, di solito in pochi minuti | segui il *Runbook per VPS vuoto* in [DEPLOYMENT.md](DEPLOYMENT.md), poi `./aegisctl live enable` |
 
-### Fase 1 — Vai in produzione in sicurezza (10 min)
+### Fase 1 — Attiva la cattura reale in sicurezza (10 min)
+
+L’installer lascia l’esposizione reale disattivata. Su un host Linux dedicato supportato, il pulsante **Avvia cattura reale** nella dashboard autenticata esegue automaticamente le verifiche con l’agente sull’host installato. Procede solo se i controlli obbligatori vengono superati. Usa **Ferma cattura reale** per tornare alla modalità solo locale. L’alternativa da terminale, sotto, applica le stesse salvaguardie. Nessuno dei due verifica rete e firewall a monte o sostituisce l’isolamento.
 
 ```bash
 ./aegisctl live check      # audit in sola lettura: chiavi, console privata, egress guard, disco, conflitti di porte
@@ -139,7 +143,7 @@ Nella shell del decoy SSH scrivi `whoami`, `uname -a`, poi `wget http://example.
 | 8 | Copertura | `GET /api/v1/detections/coverage` | elenco delle tecniche ATT&CK coperte e non coperte |
 
 ### Manutenzione settimanale
-`./aegisctl status` (riavvii in loop), `./aegisctl backup`, `df -h`, aggiornamenti dell'OS, `./aegisctl update`. Ruota le chiavi con `./aegisctl rotate-keys` dopo qualsiasi sospetto di compromissione. Per chiudere lo studio: `./aegisctl live disable`, poi `./aegisctl stop`; elimina il server o cancella `data` quando non serve più.
+`./aegisctl status` (riavvii in loop), `./aegisctl backup`, `df -h`, aggiornamenti dell'OS. Ferma l’esposizione reale prima di `./aegisctl update`. Ruota le chiavi con `./aegisctl rotate-keys` dopo qualsiasi sospetto di compromissione. Per chiudere lo studio: `./aegisctl live disable`, poi `./aegisctl stop`; elimina il server o cancella `data` quando non serve più.
 
 ### Limiti
 La modalità attacchi reali è stata verificata qui con strumenti Docker/firewall simulati, non su un host esposto a Internet. Sul tuo server possono emergere particolarità del provider: segnalale con l'output di `./aegisctl doctor` (mai incollare `.env`).

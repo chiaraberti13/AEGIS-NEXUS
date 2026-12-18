@@ -8,12 +8,12 @@ I comandi da terminale si eseguono nella cartella del progetto (`cd ~/AEGIS-NEXU
 
 | Dove | Comando / pagina | Cosa fa | Quando usarlo | Attenzione |
 |---|---|---|---|---|
-| Terminale | `./aegisctl start` | **Avviare l’app.** Avvia (o ricrea) tutti i servizi. | Dopo un riavvio della macchina o dopo ./aegisctl stop. |  |
+| Terminale | `./aegisctl start` | **Avviare l’app.** Avvia (o ricrea) tutti i servizi. | Dopo un riavvio della macchina o dopo ./aegisctl stop. |  Ferma l’esposizione reale prima di avviare o riavviare. |
 | Terminale | `./aegisctl stop` | **Fermare l’app.** Ferma e rimuove i container; dati e chiavi restano. | Manutenzione o spegnimento. Fermando tutto si perde anche la console: per sospendere solo la raccolta usa «Metti in pausa» in dashboard. |  |
-| Terminale | `./aegisctl restart` | **Riavviare e applicare .env.** Riconcilia i servizi e applica le modifiche a .env (usa docker compose up -d). | Dopo aver modificato .env. Può non riavviare container invariati. Per un solo servizio: ./aegisctl restart collector. |  |
+| Terminale | `./aegisctl restart` | **Riavviare e applicare .env.** Riconcilia i servizi e applica le modifiche a .env (usa docker compose up -d). | Dopo aver modificato .env. Può non riavviare container invariati. Per un solo servizio: ./aegisctl restart collector. |  Ferma l’esposizione reale prima di avviare o riavviare. |
 | Interfaccia | Pagina «Dashboard» | **Mettere in pausa / riprendere la raccolta.** I pulsanti «Metti in pausa» e «Avvia acquisizione» in dashboard fermano o riprendono l’accettazione degli eventi dei sensori. | Quando vuoi congelare i numeri senza spegnere nulla. In pausa i sensori ricevono un 503 temporaneo e gli eventi in arrivo NON vengono salvati. |  |
 | Entrambi | `./aegisctl status`<br>Pagina «Stato» | **Stato dei servizi.** Mostra servizi, console e sensori. In console: pagina Stato. | Per un controllo rapido. |  |
-| Terminale | `./aegisctl login` | **Aprire la console senza digitare la chiave.** Crea un codice monouso (15 minuti) e apre il browser già autenticato. | Quando non vuoi copiare la chiave. Su un server remoto apri prima un tunnel SSH. | Non condividere l’indirizzo generato. |
+| Terminale | `./aegisctl login` | **Aprire la console senza digitare la chiave.** Crea un codice monouso (15 minuti) e apre il browser autenticato quando disponibile. In un terminale interattivo senza browser mostra il link; --no-open lo mostra esplicitamente. | Quando non vuoi copiare la chiave. Su un server remoto apri prima un tunnel SSH. | Non condividere l’indirizzo generato. |
 
 ## Credenziali e configurazione
 
@@ -60,11 +60,11 @@ I comandi da terminale si eseguono nella cartella del progetto (`cd ~/AEGIS-NEXU
 
 | Dove | Comando / pagina | Cosa fa | Quando usarlo | Attenzione |
 |---|---|---|---|---|
-| Entrambi | `./aegisctl live check`<br>Pagina «Dashboard» | **Controllo prima dell’esposizione.** Verifica egress guard, console privata e requisiti. | Sempre prima di live enable. |  |
-| Entrambi | `./aegisctl live enable`<br>Pagina «Dashboard» | **Attivare LIVE (attacchi reali).** Espone i decoy e installa l’egress guard. Con --yes senza conferme, con --ssh-22 usa la porta 22. | Solo su una macchina isolata e protetta. | Con --ssh-22 sposta prima il vero SSH di amministrazione e verifica l’accesso. |
-| Terminale | `./aegisctl live status` | **Stato LIVE.** Mostra porte, indirizzi di ascolto e stato dell’egress guard. | Per sapere cosa è esposto. |  |
-| Entrambi | `./aegisctl live disable`<br>Pagina «Dashboard» | **Disattivare LIVE.** Chiude l’esposizione pubblica dei sensori. | Quando finisci lo studio. | Non rimuovere l’egress guard mentre i sensori sono esposti. |
-| Terminale | `sudo ./aegisctl control-agent install` | **Abilitare «Avvia cattura reale» dalla console.** Installa un piccolo agente sull’host (systemd) che esegue solo tre azioni fisse — verifica, avvio, ritorno a locale — richieste dalla console. Rimozione: control-agent remove; stato: control-agent status. | Lo installa già install.sh (salvo --no-control-agent): serve solo per reinstallarlo. | L’agente gira come root: la console non può eseguire altro che quelle tre azioni, con gli stessi controlli di ./aegisctl live. |
+| Entrambi | `./aegisctl live check`<br>Pagina «Dashboard» | **Controllo prima dell’esposizione.** Verifica configurazione, servizi, API, sensori, egress guard, console privata e porte. | Prima di live enable da terminale; la dashboard esegue i controlli automaticamente. |  |
+| Entrambi | `./aegisctl live enable`<br>Pagina «Dashboard» | **Attivare LIVE (telemetria reale dei decoy).** Esegue le verifiche, installa l’egress guard e attiva l’esposizione solo se i controlli obbligatori sono superati. Con --yes senza conferme, con --ssh-22 richiede la porta 22 libera. | Solo su una macchina isolata e protetta. | Con --ssh-22 sposta prima il vero SSH di amministrazione e verifica l’accesso. |
+| Terminale | `./aegisctl live status` | **Stato LIVE.** Mostra porte, indirizzi di ascolto, stato dell’egress guard e bind effettivo dei container. | Per sapere cosa è esposto. |  |
+| Entrambi | `./aegisctl live disable`<br>Pagina «Dashboard» | **Disattivare LIVE.** Chiude l’esposizione pubblica dei sensori e ripristina la policy di riavvio locale. | Quando finisci lo studio. | Non rimuovere l’egress guard mentre i sensori sono esposti. |
+| Terminale | `sudo ./aegisctl control-agent install` | **Abilitare «Avvia cattura reale» dalla console.** Installa un piccolo agente sull’host (systemd) che esegue solo tre azioni fisse — verifica, avvio, ritorno a locale — richieste dalla console. Rimozione: control-agent remove; stato: control-agent status. | Lo installa normalmente install.sh su Linux con systemd (salvo --no-control-agent); serve per installarlo manualmente o reinstallarlo. | L’agente gira come root: la console non può eseguire altro che quelle tre azioni, con gli stessi controlli di ./aegisctl live. La cartella del progetto deve essere modificabile soltanto da amministratori fidati. |
 
 ## GeoIP, ASN e mappa
 
@@ -78,7 +78,7 @@ I comandi da terminale si eseguono nella cartella del progetto (`cd ~/AEGIS-NEXU
 
 | Dove | Comando / pagina | Cosa fa | Quando usarlo | Attenzione |
 |---|---|---|---|---|
-| Terminale | `./aegisctl update` | **Aggiornare da GitHub.** Fa git pull --ff-only e ricostruisce l’immagine conservando i dati. | Per avere le novità. Se segnala modifiche locali: git checkout -- src/aegis_nexus.egg-info. | L’immagine contiene il codice: senza update non vedi le modifiche. |
+| Terminale | `./aegisctl update` | **Aggiornare da GitHub.** Fa git pull --ff-only e ricostruisce l’immagine conservando i dati. | Per avere le novità; se segnala modifiche locali, controlla git status e salvale o annullale consapevolmente. | Ferma l’esposizione reale prima di aggiornare. |
 | Terminale | `./aegisctl audit --bootstrap` | **Audit QA completo.** Test, simulazione, API e browser con report. Opzioni: --bootstrap-browser, --skip-browser, --skip-tests, --report, --evidence-dir, --workdir. | Prima di una release o per verificare un’installazione. |  |
 | Terminale | `bash scripts/aegis_remote_audit_macos.sh ubuntu@IP --out ~/Downloads/AEGIS-audit.zip` | **Audit remoto da macOS.** Esegue l’audit sulla VM Ubuntu e scarica uno ZIP sul Mac. Opzioni: --dir, --out, --skip-browser. | Per raccogliere le evidenze da una VM. | Richiede SSH non interattivo. |
 | Terminale | `./aegisctl --lang it help` | **Aiuto del terminale.** Mostra tutti i comandi nella lingua scelta (--lang it|en). Alias: help, --help, -h. | Per ricordare un comando. |  |
@@ -87,8 +87,8 @@ I comandi da terminale si eseguono nella cartella del progetto (`cd ~/AEGIS-NEXU
 
 | Dove | Comando / pagina | Cosa fa | Quando usarlo | Attenzione |
 |---|---|---|---|---|
-| Terminale | `./install.sh --install-docker --lang it` | **Installazione guidata.** Installa Docker se manca e avvia AEGIS-NEXUS. Alla fine apre la console già autenticata. | Prima installazione. | --docker-group equivale a dare privilegi di root sull’host. |
-| Terminale | `./install.sh --help` | **Opzioni dell’installer.** --install-docker, --docker-group, --yes (senza domande), --check (solo controlli), --no-start, --sim / --no-sim, --demo, --geoip / --no-geoip, --expose-sensors, --no-control-agent, --show-key, --lang it|en, --verbose. | Per personalizzare l’installazione. | --expose-sensors apre i decoy a tutte le interfacce IPv4: leggi docs/DEPLOYMENT.md. |
+| Terminale | `./install.sh --install-docker --lang it` | **Installazione guidata.** Installa Docker se manca e avvia AEGIS-NEXUS in modalità locale con esposizione reale disattivata. Apre la console autenticata se il browser è disponibile. | Prima installazione. | --docker-group equivale a dare privilegi di root sull’host. |
+| Terminale | `./install.sh --help` | **Opzioni dell’installer.** --install-docker, --docker-group, --yes (senza domande), --check (solo controlli), --no-start, --no-open, --sim / --no-sim, --demo, --geoip / --no-geoip, --no-control-agent, --show-key, --lang it|en, --verbose. L’opzione precedente --expose-sensors è rifiutata: usa la cattura reale dopo l’installazione. | Per personalizzare l’installazione. | L’installazione non attiva la cattura reale. --no-start prepara e valida la configurazione senza avviare i servizi. |
 
 ## Sviluppo e sicurezza (Makefile)
 

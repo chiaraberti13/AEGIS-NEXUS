@@ -128,11 +128,63 @@ install_guard() {
   done
   ip6tables -A "$CHAIN6" -j RETURN
 
+  verify_guard || die "installed rules do not enforce the required IPv4/IPv6 policy"
   printf 'Installed %s for IPv4:\n' "$CHAIN"
   printf '  %s\n' "${subnets[@]}"
   printf 'Installed %s for IPv6:\n' "$CHAIN6"
   printf '  %s\n' "${subnets6[@]}"
   printf 'Verify from each decoy that inbound published ports still work and new outbound IPv4/IPv6 connections fail.\n'
+}
+
+# Verify the full ordered IPv4/IPv6 ruleset, not just the presence of a chain name.
+# A jump after an unconditional ACCEPT/RETURN rule cannot enforce this policy.
+verify_family() {
+  local tool="$1" chain="$2"; shift 2
+  local forward user rules
+  forward="$("$tool" -S FORWARD)" || return 1
+  user="$("$tool" -S DOCKER-USER)" || return 1
+  rules="$("$tool" -S "$chain")" || return 1
+  python3 - "$chain" "$forward" "$user" "$rules" "$@" <<'PYVERIFY'
+import ipaddress
+import shlex
+import sys
+
+chain, forward, user, rules, *subnets = sys.argv[1:]
+def appended(text):
+    return [shlex.split(line) for line in text.splitlines() if line.startswith("-A ")]
+
+if not appended(forward) or appended(forward)[0] != ["-A", "FORWARD", "-j", "DOCKER-USER"]:
+    raise SystemExit(1)
+if not appended(user) or appended(user)[0] != ["-A", "DOCKER-USER", "-j", chain]:
+    raise SystemExit(1)
+actual = appended(rules)
+if len(actual) != 2 * len(subnets) + 1 or actual[-1] != ["-A", chain, "-j", "RETURN"]:
+    raise SystemExit(1)
+for n, subnet in enumerate(subnets):
+    reply, drop = actual[2*n:2*n+2]
+    try:
+        # iptables canonicalises subnet spelling and conntrack state ordering.
+        src = ipaddress.ip_network(subnet, strict=False)
+        valid = (
+            reply[:3] == ["-A", chain, "-s"] and ipaddress.ip_network(reply[3], strict=False) == src
+            and reply[4:7] == ["-m", "conntrack", "--ctstate"]
+            and set(reply[7].split(",")) == {"RELATED", "ESTABLISHED"}
+            and reply[8:] == ["-j", "RETURN"]
+            and drop[:3] == ["-A", chain, "-s"] and ipaddress.ip_network(drop[3], strict=False) == src
+            and drop[4:] == ["-j", "DROP"]
+        )
+    except (ValueError, IndexError):
+        valid = False
+    if not valid:
+        raise SystemExit(1)
+PYVERIFY
+}
+
+verify_guard() {
+  require_host_firewall
+  validate_subnets
+  verify_family iptables "$CHAIN" "${subnets[@]}" &&
+    verify_family ip6tables "$CHAIN6" "${subnets6[@]}"
 }
 
 remove_guard() {
@@ -162,10 +214,13 @@ status_guard() {
   ip6tables -S "$CHAIN6"
 }
 
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
 case "${1:-status}" in
   install) install_guard ;;
   remove) remove_guard ;;
   status) status_guard ;;
+  verify) verify_guard ;;
   validate) validate_only ;;
-  *) die "usage: $0 {install|status|remove|validate}" ;;
+  *) die "usage: $0 {install|status|remove|validate|verify}" ;;
 esac
+fi

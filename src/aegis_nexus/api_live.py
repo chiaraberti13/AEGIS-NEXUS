@@ -23,9 +23,9 @@ def make_live_blueprint(*, record_audit: Callable) -> Blueprint:
         bind = agent.get("bind")
         return {
             "agent": {k: agent[k] for k in ("seen", "online", "age")},
-            "exposure": {"bind": bind, "exposed": (bind not in (None, "", "127.0.0.1")) if agent["seen"] else None,
+            "exposure": {"bind": bind, "exposed": (bind == "0.0.0.0") if agent["online"] and bind in ("127.0.0.1", "0.0.0.0") else None,
                           "status_text": agent["status_text"]},
-            "request": ({"id": req["id"], "action": req["action"], "state": req["state"]} if req else None),
+            "request": ({"id": req["id"], "action": req["action"], "state": req["state"], "output": req.get("output", "")} if req else None),
             "last_result": control_queue.last_result(db()),
             "confirm_word": CONFIRM_WORD,
         }
@@ -43,8 +43,11 @@ def make_live_blueprint(*, record_audit: Callable) -> Blueprint:
             return jsonify({"error": "invalid_action"}), 422
         if action == "enable" and payload.get("confirm") != CONFIRM_WORD:
             return jsonify({"error": "confirmation_required", "confirm_word": CONFIRM_WORD}), 422
-        if not control_queue.agent_state(db())["online"]:
+        agent = control_queue.agent_state(db())
+        if not agent["online"]:
             return jsonify({"error": "agent_offline"}), 409
+        if action == "enable" and agent["bind"] != "127.0.0.1":
+            return jsonify({"error": "already_exposed" if agent["bind"] == "0.0.0.0" else "state_unknown"}), 409
         req = control_queue.submit(db(), action, str(getattr(g, "operator_identity", None) or "operator"))
         if req is None:
             return jsonify({"error": "busy"}), 409

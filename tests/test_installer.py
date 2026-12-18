@@ -54,6 +54,12 @@ if args[:1] == ["compose"]:
     if "version" in rest:
         print("5.0.0" if "--short" in rest else "Docker Compose version v5.0.0"); sys.exit(0)
     if "config" in rest:
+        if "--format" in rest and "json" in rest:
+            host_ip = "0.0.0.0" if mode == "exposed-config" else "127.0.0.1"
+            print(json.dumps({"services": {s: {"ports": [{"host_ip": host_ip}]} for s in services}}))
+        sys.exit(0)
+    if "exec" in rest and "aegis_nexus.setup_token" in rest:
+        print("fake-one-time-token-0123456789")
         sys.exit(0)
     if "build" in rest:
         if mode == "buildfail":
@@ -94,7 +100,7 @@ class Console(BaseHTTPRequestHandler):
             self._send(200, "<html></html>")
         elif self.path.startswith("/api/v1/operator/status"):
             ok = self.headers.get("X-Aegis-Operator-Key") == Console.key
-            self._send(200, json.dumps({"authenticated": ok}))
+            self._send(200, json.dumps({"authenticated": ok, "configured": True, "required": True}))
         elif self.path.startswith("/api/v1/sensors/health"):
             self._send(200, json.dumps({"sensors": [{"sensor_id": "ssh-decoy-01"}]}))
         else:
@@ -216,6 +222,11 @@ def test_check_mode_is_read_only(box):
     assert "up" not in verbs(box)
 
 
+def test_check_mode_does_not_authorize_package_install_even_with_flag():
+    result = _run_bash('AEGIS_ROOT=. ; . scripts/lib/preflight.sh; CHECK_ONLY=1; ALLOW_INSTALL_DOCKER=1; allow_privileged_install x x')
+    assert result.returncode == 1
+
+
 def test_fresh_install_prepares_env_without_manual_steps(box):
     result = run_install(box, "--yes", "--no-start")
     assert result.returncode == 0, result.stdout + result.stderr
@@ -235,9 +246,20 @@ def test_full_install_reports_console_login_and_never_prints_secrets(box, consol
     assert "AEGIS_OPERATOR_API_KEY" in out and "NOT your OS password" in out and "./aegisctl key" in out
     assert "Operator credential verified" in out
     assert key not in out
+    assert "#setup=" not in out
     assert key not in (box["repo"] / ".aegis" / "install.log").read_text()
     assert (os.stat(box["repo"] / ".aegis").st_mode & 0o777) == 0o700
     assert "127.0.0.1 only" in out
+
+
+def test_install_stops_before_browser_open_if_operator_key_fails(box, console):
+    seed_env(box, console)
+    mark_stack_running(box)
+    Console.key = "different-key"
+    result = run_install(box, "--yes", "--no-geoip")
+    assert result.returncode == 54, result.stdout + result.stderr
+    assert "Operator authentication not verified" in result.stderr
+    assert "setup_token" not in calls(box)
 
 
 def test_rerun_is_idempotent_and_preserves_config(box, console):
@@ -304,12 +326,43 @@ def test_busy_ports_are_remapped_not_fatal(box):
         assert f"AEGIS_PUBLIC_WEB_PORT={port}" not in env.read_text()
 
 
-def test_expose_sensors_is_explicit_and_warned(box):
-    run_install(box, "--yes", "--no-start")
-    result = run_install(box, "--yes", "--no-start", "--expose-sensors")
-    assert result.returncode == 0
-    assert "AEGIS_SENSOR_BIND=0.0.0.0" in (box["repo"] / ".env").read_text()
-    assert "exposed beyond loopback" in result.stdout
+def test_install_exposure_option_is_rejected(box):
+    result = run_install(box, "--yes", "--expose-sensors")
+    assert result.returncode == 64
+    assert "cannot expose decoys" in result.stderr
+    assert not (box["repo"] / ".env").exists() and "up" not in verbs(box)
+
+
+def test_install_rejects_an_existing_exposed_configuration(box, console):
+    seed_env(box, console)
+    path = box["repo"] / ".env"
+    configured = re.sub(r"^AEGIS_SENSOR_BIND=.*$", "AEGIS_SENSOR_BIND=0.0.0.0", path.read_text(), flags=re.M)
+    path.write_text(configured)
+    result = run_install(box, "--yes")
+    assert result.returncode == 42
+    assert "live disable" in result.stderr and path.read_text() == configured
+    assert not ({"up", "build"} & verbs(box))
+
+
+def test_install_rejects_public_exported_bind_before_touching_containers(box):
+    result = run_install(box, "--yes", env_extra={"AEGIS_SENSOR_BIND": "0.0.0.0"})
+    assert result.returncode == 42
+    assert "Exported AEGIS_SENSOR_BIND is not loopback" in result.stderr
+    assert not ({"up", "build"} & verbs(box))
+
+
+def test_install_rejects_effective_compose_override_exposure(box):
+    result = run_install(box, "--yes", mode="exposed-config")
+    assert result.returncode == 42
+    assert "resolved Compose configuration" in result.stderr
+    assert not ({"up", "build"} & verbs(box))
+
+
+def test_cli_start_rejects_effective_compose_override_exposure(box, console):
+    seed_env(box, console)
+    result = run_ctl(box, "start", mode="exposed-config")
+    assert result.returncode != 0 and "not confined to loopback" in result.stderr
+    assert "up" not in verbs(box)
 
 
 def test_secure_default_binds_decoys_to_loopback():
@@ -319,12 +372,48 @@ def test_secure_default_binds_decoys_to_loopback():
     assert not re.findall(r'^\s+- "\$\{AEGIS_PUBLIC_[A-Z_]+_PORT:-\d+\}:\d+"', compose, re.M)
 
 
-def run_ctl(box, *args, mode="ok"):
+def run_ctl(box, *args, mode="ok", env_extra=None):
     box["state"].write_text(json.dumps({"mode": mode}))
     env = {"PATH": str(box["bin"]), "HOME": str(box["tmp"]), "FAKE_STATE": str(box["state"]), "FAKE_CALLS": str(box["calls"]),
            "AEGIS_WAIT_GRACE": "0", "AEGIS_SETTLE": "0", "AEGIS_POLL": "1", "NO_COLOR": "1", "LANG": "C"}
+    env.update(env_extra or {})
     return subprocess.run(["bash", str(box["repo"] / "aegisctl"), "--lang", "en", *args], cwd=box["repo"], env=env,
                           capture_output=True, text=True, timeout=60)
+
+
+def test_installer_graphical_login_does_not_log_setup_token(box, console):
+    seed_env(box, console)
+    mark_stack_running(box)
+    browser_call = box["tmp"] / "browser-opening"
+    launcher = box["bin"] / "xdg-open"
+    launcher.write_text('#!/bin/bash\nprintf "%s" "$1" > "$BROWSER_CALL"\n')
+    launcher.chmod(0o755)
+    result = run_install(box, "--yes", "--no-geoip", env_extra={"DISPLAY": ":1", "BROWSER_CALL": str(browser_call)})
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out
+    assert browser_call.read_text() == f"http://127.0.0.1:{console}/#setup=fake-one-time-token-0123456789"
+    assert "Console opened in your browser" in out
+    assert "fake-one-time-token" not in out
+    assert "fake-one-time-token" not in (box["repo"] / ".aegis" / "install.log").read_text()
+
+
+def test_install_no_open_skips_bootstrap_token_even_on_desktop(box, console):
+    seed_env(box, console)
+    mark_stack_running(box)
+    result = run_install(box, "--yes", "--no-open", "--no-geoip", env_extra={"DISPLAY": ":1"})
+    assert result.returncode == 0
+    assert "setup_token" not in calls(box)
+
+
+def test_login_headless_requires_explicit_opt_in_to_print_token(box, console):
+    seed_env(box, console)
+    refused = run_ctl(box, "login")
+    assert refused.returncode != 0 and "--no-open" in refused.stderr
+    assert "#setup=" not in refused.stdout
+    assert "setup_token" not in calls(box)
+    allowed = run_ctl(box, "login", "--no-open")
+    assert allowed.returncode == 0
+    assert "#setup=fake-one-time-token-0123456789" in allowed.stdout
 
 
 def test_aegisctl_key_refuses_non_tty_unless_raw(box):

@@ -51,11 +51,22 @@ need_docker() {
   [ -f "$AEGIS_ROOT/.env" ] || die "$(T '.env mancante: esegui ./install.sh' '.env missing: run ./install.sh')"
 }
 
+# Commands that create/recreate the stack are not shortcuts around deliberate
+# live activation. In live mode the operator must first return to loopback.
+require_private_start() {
+  local bind; bind="$(env_value AEGIS_SENSOR_BIND)"
+  case "$bind" in ""|127.0.0.1|'[::1]') ;; *)
+    die "$(T 'Configurazione già esposta: esegui prima ./aegisctl live disable.' 'Configuration already exposed: run ./aegisctl live disable first.')";;
+  esac
+  private_compose || die "$(T 'Compose non confinato al loopback o non valido: nessun avvio effettuato.' 'Compose not confined to loopback or invalid: nothing was started.')"
+}
+
 case "$CMD" in
   help|-h|--help) usage ;;
 
   start|up)
     need_docker; env_tool validate >/dev/null || { env_tool validate; die "$(T 'Configurazione non valida (./aegisctl env-fix).' 'Invalid configuration (./aegisctl env-fix).')"; }
+    require_private_start
     dc up -d --remove-orphans
     wait_stack 150 && ok "$(T 'Servizi attivi e stabili' 'Services up and stable')" || { diagnose_stack; exit 1; } ;;
 
@@ -65,7 +76,7 @@ case "$CMD" in
   restart)
     # `docker compose restart` keeps the old environment: .env edits (e.g. AEGIS_LAB_GEO) would be ignored.
     # `up -d` recreates only the services whose configuration changed and restarts nothing else needlessly.
-    need_docker; dc up -d "$@"
+    need_docker; require_private_start; dc up -d "$@"
     wait_stack 150 && ok "$(T 'Servizi attivi e stabili' 'Services up and stable')" || { diagnose_stack; exit 1; } ;;
 
   status)
@@ -107,17 +118,33 @@ case "$CMD" in
     [ "$PROBLEMS" = 0 ] && ok "$(T 'Nessun problema rilevato.' 'No problems found.')" || { err "$(T 'Problemi rilevati: segui i suggerimenti (→).' 'Problems found: follow the hints (→).')"; exit 1; } ;;
 
   login)
+    [ "$#" -eq 0 ] || { [ "$#" -eq 1 ] && [ "$1" = "--no-open" ]; } || die "usage: aegisctl login [--no-open]"
     need_docker
     URL="$(console_url)"
-    tok="$(dc exec -T collector python -m aegis_nexus.setup_token create 2>/dev/null | tail -n 1)"
-    [ -n "$tok" ] || die "$(T 'Impossibile creare il codice monouso: il collector è avviato? (./aegisctl status)' 'Cannot create the one-time code: is the collector running? (./aegisctl status)')"
+    launcher=()
+    if [ "${1:-}" != "--no-open" ]; then
+      if [ "$(uname -s)" = Darwin ] && [ -z "${SSH_CONNECTION:-}" ] && command -v open >/dev/null 2>&1; then
+        launcher=(open)
+      elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && [ -z "${SUDO_USER:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+        launcher=(xdg-open)
+      fi
+      if [ "${#launcher[@]}" -eq 0 ] && [ ! -t 1 ]; then
+        die "$(T 'Browser non disponibile e output non interattivo: usa ./aegisctl login --no-open solo quando sei pronto a usare il collegamento riservato.' 'No browser and non-interactive output: use ./aegisctl login --no-open only when ready to use the private link.')"
+      fi
+    fi
+    tok="$(dc exec -T collector python -m aegis_nexus.setup_token create 2>/dev/null | tail -n 1)" || die "$(T 'Impossibile creare il codice monouso: verifica il collector con ./aegisctl status.' 'Cannot create the one-time code: check the collector with ./aegisctl status.')"
+    [[ "$tok" =~ ^[A-Za-z0-9_-]{20,128}$ ]] || die "$(T 'Codice monouso non valido: verifica il collector con ./aegisctl status.' 'Invalid one-time code: check the collector with ./aegisctl status.')"
     LINK="$URL/#setup=$tok"
-    if [ "${1:-}" != "--no-open" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
-      xdg-open "$LINK" >/dev/null 2>&1 && ok "$(T 'Console aperta nel browser (codice valido 15 minuti, una sola volta).' 'Console opened in your browser (code valid 15 minutes, single use).')" && exit 0
+    if [ "${#launcher[@]}" -gt 0 ] && "${launcher[@]}" "$LINK" >/dev/null 2>&1; then
+      ok "$(T 'Console aperta nel browser (codice valido 15 minuti, una sola volta).' 'Console opened in your browser (code valid 15 minutes, single use).')"
+      exit 0
+    fi
+    if [ "${1:-}" != "--no-open" ] && [ ! -t 1 ]; then
+      die "$(T 'Apertura browser non riuscita: usa ./aegisctl login in un terminale oppure --no-open per mostrare esplicitamente il collegamento.' 'Browser launch failed: run ./aegisctl login in a terminal or use --no-open to explicitly show the link.')"
     fi
     say "$(T 'Apri questo indirizzo nel browser (valido 15 minuti, una sola volta):' 'Open this address in your browser (valid 15 minutes, single use):')"
     say "  $LINK"
-    say "${C_DIM}$(T 'Su un server remoto (es. OVH) apri prima un tunnel: ssh -L 8600:127.0.0.1:8600 utente@server — poi incolla l’indirizzo sul tuo PC. Non condividere questo indirizzo.' 'On a remote server (e.g. OVH) open a tunnel first: ssh -L 8600:127.0.0.1:8600 user@server — then paste the address on your PC. Do not share this address.')${C_OFF}" ;;
+    say "${C_DIM}$(T 'Su un server remoto apri prima un tunnel SSH verso la porta console indicata. Non condividere questo indirizzo né salvarlo nei log.' 'On a remote server open an SSH tunnel to the console port shown first. Do not share this address or save it in logs.')${C_OFF}" ;;
 
   key)
     [ -f .env ] || die "$(T '.env mancante: esegui ./install.sh' '.env missing: run ./install.sh')"
@@ -127,6 +154,7 @@ case "$CMD" in
     [ -t 1 ] && say "${C_DIM}$(T 'È un segreto: non condividerla. Non è la password di Ubuntu né AEGIS_OPERATOR_KEYS. Cancella lo schermo dopo l’uso (clear).' 'It is a secret: do not share it. It is not your OS password nor AEGIS_OPERATOR_KEYS. Clear your screen after use (clear).')${C_OFF}" || true ;;
 
   rotate-keys)
+    if docker_access; then require_private_start; fi
     [ -f .env ] || die ".env missing"
     env_tool rotate "$@"
     say "$(T 'Applico: i container vengono ricreati con le nuove chiavi.' 'Applying: containers are recreated with the new keys.')"
@@ -197,7 +225,7 @@ case "$CMD" in
     ok "$(T 'Backup completato nel volume dati (AEGIS_BACKUP_DIR). Salva .env separatamente: contiene le chiavi (chmod 600).' 'Backup written to the data volume (AEGIS_BACKUP_DIR). Store .env separately: it holds your keys (chmod 600).')" ;;
 
   update)
-    need_docker
+    need_docker; require_private_start
     [ -d .git ] || die "$(T 'Non è un checkout git.' 'Not a git checkout.')"
     if [ -n "$(git status --porcelain --untracked-files=no)" ]; then die "$(T 'Modifiche locali ai file tracciati: salvale o annullale prima di aggiornare.' 'Local changes to tracked files: stash or revert them before updating.')"; fi
     stack_running && { info "$(T 'Backup preventivo…' 'Pre-update backup…')"; dc --profile ops run --rm backup >/dev/null 2>&1 || warn "$(T 'Backup non riuscito' 'Backup failed')"; }
@@ -260,6 +288,11 @@ case "$CMD" in
     agent_image_ok() { dc exec -T collector python -c "import aegis_nexus.control_queue" >/dev/null 2>&1; }
     case "${1:-status}" in
       install)
+        # systemd expands % and $; reject unsafe unit syntax and quote spaces.
+        if [[ "$AEGIS_ROOT" =~ [[:cntrl:]] ]] || [[ "$AEGIS_ROOT" == *%* || "$AEGIS_ROOT" == *\"* || "$AEGIS_ROOT" == *\\* || "$AEGIS_ROOT" == *\$* ]]; then
+          die "$(T 'Percorso checkout non sicuro per systemd.' 'Unsafe checkout path for systemd.')"
+        fi
+        say "$(T 'L’agente esegue il codice e la configurazione di questo checkout come root: mantienili sotto il controllo esclusivo di amministratori fidati.' 'The agent runs the code and configuration of this checkout as root: keep them under the exclusive control of trusted administrators.')"
         agent_image_ok || warn "$(T 'La console in esecuzione non ha ancora il codice per la cattura reale: dopo l’installazione esegui ./aegisctl update (ricostruisce l’immagine), altrimenti il pulsante non compare e l’agente resta senza risposta.' 'The running console does not have the real-capture code yet: after installing run ./aegisctl update (rebuilds the image), otherwise the button will not appear and the agent will get no answer.')"
         say "  $(T 'L’agente gira come root e accetta dalla console SOLO tre azioni fisse (check, enable, disable) che eseguono ./aegisctl live con i suoi controlli (egress guard, console privata, rollback). Non esegue mai testo ricevuto dalla console.' 'The agent runs as root and accepts from the console ONLY three fixed actions (check, enable, disable) that run ./aegisctl live with its safeguards (egress guard, private console, rollback). It never executes text received from the console.')"
         confirm "Installo e avvio l'agente (richiede sudo)?" "Install and start the agent (needs sudo)?" y || die "$(T 'Annullato.' 'Cancelled.')"
@@ -272,9 +305,12 @@ Requires=docker.service
 
 [Service]
 Type=simple
-Environment=AEGIS_ROOT=$AEGIS_ROOT
+Environment="AEGIS_ROOT=$AEGIS_ROOT"
 Environment=LANG_UI=$LANG_UI
-ExecStart=/bin/bash $AEGIS_ROOT/scripts/aegis_control_agent.sh
+WorkingDirectory="$AEGIS_ROOT"
+ExecStart=/bin/bash "$AEGIS_ROOT/scripts/aegis_control_agent.sh"
+UMask=0077
+TimeoutStopSec=180
 Restart=always
 RestartSec=5
 
@@ -282,7 +318,7 @@ RestartSec=5
 WantedBy=multi-user.target
 UNITEOF
         run_priv install -m 0644 "$tmpu" "$UNIT_FILE"; rm -f "$tmpu"
-        run_priv systemctl daemon-reload && run_priv systemctl enable --now "$UNIT" || die "$(T 'Installazione dell’agente non riuscita.' 'Agent installation failed.')"
+        run_priv systemctl daemon-reload && run_priv systemctl enable "$UNIT" && run_priv systemctl restart "$UNIT" || die "$(T 'Installazione dell’agente non riuscita.' 'Agent installation failed.')"
         ok "$(T 'Agente attivo. In console: Dashboard → barra di acquisizione → Avvia cattura reale.' 'Agent running. In the console: Dashboard → ingestion strip → Start real capture.')" ;;
       remove)
         run_priv systemctl disable --now "$UNIT" 2>/dev/null || true

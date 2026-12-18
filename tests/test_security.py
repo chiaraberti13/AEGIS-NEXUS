@@ -557,3 +557,41 @@ def test_replay_cache_default_leaves_room_for_busy_sensors(tmp_path, monkeypatch
     app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "aegis.db"), "INGEST_API_KEY": "secret"})
     window = app.config["SENSOR_SIGNATURE_MAX_SKEW"]
     assert app.config["SENSOR_REPLAY_MAX_NONCES_PER_SENSOR"] / window >= 50  # events/s a sensor may sustain
+
+
+@pytest.mark.parametrize("header", ["X-Aegis-Key", "X-Aegis-Timestamp", "X-Aegis-Signature"])
+def test_malformed_non_ascii_sensor_auth_does_not_raise(tmp_path, header):
+    app = create_app({
+        "TESTING": True,
+        "DATABASE_PATH": str(tmp_path / "aegis.db"),
+        "INGEST_API_KEY": "secret",
+        "REQUIRE_SENSOR_SIGNATURE": True,
+    })
+    payload = {"sensor_id": "ssh-decoy-01", "timestamp": datetime.now(timezone.utc).isoformat()}
+    body, headers = _signed_request("secret", "ssh-decoy-01", payload)
+    headers[header] = "é"
+    assert app.test_client().post("/api/v1/sensors/heartbeat", data=body, headers=headers).status_code == 401
+
+
+def test_malformed_non_ascii_operator_key_does_not_raise(tmp_path):
+    app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "aegis.db"),
+                      "OPERATOR_API_KEY": "shared", "OPERATOR_KEYS": {"alice": "named"}})
+    assert app.test_client().get("/api/v1/dashboard", headers={"X-Aegis-Operator-Key": "é"}).status_code == 401
+
+
+def test_signature_verification_rejects_non_ascii_unicode_digits():
+    body = b'{}'
+    timestamp = str(int(time.time()))
+    signature = sign_payload("secret", timestamp, body)
+    unicode_timestamp = timestamp.translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+    assert not verify_signed_payload("secret", unicode_timestamp, signature, body)
+    assert not verify_signed_payload("secret", timestamp, "é" * 64, body)
+
+
+@pytest.mark.parametrize(("env_name", "value"), [
+    ("AEGIS_SENSOR_KEYS", "example-secret"), ("AEGIS_SENSOR_SOURCE_CIDRS", "192.0.2.0/24"),
+])
+def test_oversized_sensor_security_config_is_not_silently_truncated(tmp_path, monkeypatch, env_name, value):
+    monkeypatch.setenv(env_name, json.dumps({f"sensor-{index}": value for index in range(129)}))
+    with pytest.raises(ValueError, match="supports at most 128 identities"):
+        create_app({"DATABASE_PATH": str(tmp_path / "aegis.db")})

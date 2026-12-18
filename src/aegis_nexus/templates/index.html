@@ -101,9 +101,9 @@
         <span id="ctl-state" class="status-pill" role="status">—</span>
         <button id="ctl-pause" class="compact warn" type="button" data-i18n="ctl.pause"></button>
         <button id="ctl-start" class="compact" type="button" data-i18n="ctl.start"></button>
-        <span id="live-badge" class="badge" role="status"></span>
-        <button id="live-enable" class="compact warn" type="button" data-live data-i18n="live.enable"></button>
-        <button id="live-disable" class="compact" type="button" data-live data-i18n="live.disable" hidden></button>
+        <span id="live-badge" class="badge" role="status">—</span>
+        <button id="live-enable" class="compact warn" type="button" data-live data-i18n="live.enable" disabled></button>
+        <button id="live-disable" class="compact" type="button" data-live data-i18n="live.disable" hidden disabled></button>
         <label class="ctl-scope"><span data-i18n="scope.label"></span>
           <select id="data-scope" data-i18n-aria="scope.label">
             <option value="real" data-i18n="scope.real" selected></option>
@@ -125,10 +125,10 @@
           <button class="compact" type="button" data-copy="sudo ./aegisctl control-agent install" data-i18n="guide.copy"></button>
         </div>
         <div class="data-actions">
-          <button id="live-check" class="compact" type="button" data-live data-i18n="live.check"></button>
+          <button id="live-check" class="compact" type="button" data-live data-i18n="live.check" disabled></button>
         </div>
         <p id="live-msg" class="data-message" role="status" aria-live="polite"></p>
-        <pre id="live-output" class="live-output" hidden></pre>
+        <pre id="live-output" class="live-output" tabindex="0" data-i18n-aria="live.output" hidden></pre>
         <details class="live-details"><summary data-i18n="live.how"></summary><p class="panel-note" data-i18n="live.note"></p></details>
       </details>
       <section id="empty-guide" class="panel empty-guide" hidden>

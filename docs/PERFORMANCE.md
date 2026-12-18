@@ -1,6 +1,6 @@
 # Performance baseline
 
-Roadmap item **AN-04**. This is a measured baseline, not a target: it records
+This is a measured baseline, not a target: it records
 the costs the collector actually incurs on representative synthetic fixtures,
 the environment they were taken in, and how to reproduce them, so that any
 future index, aggregation or storage change is justified by numbers.

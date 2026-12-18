@@ -75,3 +75,17 @@ def test_entry_imports_resolve_to_existing_modules():
     assert missing == [], f"{ENTRY} imports modules that do not exist: {missing}"
     # app.js is expected to compose core + the view modules.
     assert LEAF in app_imports, f"{ENTRY} should import the shared {LEAF}"
+
+
+def test_live_ui_workflow_without_browser():
+    """Exercise the production JS state transitions even without Chromium."""
+    import shutil
+    import subprocess
+
+    import pytest
+
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is not available")
+    script = Path(__file__).parent / "browser" / "live_logic.cjs"
+    result = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stdout + result.stderr

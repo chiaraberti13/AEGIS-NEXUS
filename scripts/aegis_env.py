@@ -65,8 +65,7 @@ OPTIONAL_KEYS = {
     "AEGIS_GENERIC_SENSOR_API_KEY": "generic TCP decoy profile (docker compose --profile generic)",
     "AEGIS_SURICATA_SENSOR_API_KEY": "Suricata EVE ingestion",
 }
-SECRET_NAME_RE = re.compile(r"(API_KEY|SECRET|PASSWORD|TOKEN|SEED|_KEYS$|_KEY_PREVIOUS$)")
-NOT_SECRET = re.compile(r"(_KEY_PREVIOUS)$")
+SECRET_NAME_RE = re.compile(r"_(API_KEY|SECRET|PASSWORD|TOKEN|SEED|KEYS|KEY_PREVIOUS)$")
 PORT_VARS = (
     "AEGIS_CONSOLE_PORT",
     "AEGIS_PUBLIC_SSH_PORT", "AEGIS_PUBLIC_WEB_PORT", "AEGIS_PUBLIC_FTP_PORT",
@@ -206,7 +205,7 @@ def new_key() -> str:
 
 
 def is_secret_name(name: str) -> bool:
-    return bool(SECRET_NAME_RE.search(name)) and not NOT_SECRET.search(name)
+    return bool(SECRET_NAME_RE.search(name))
 
 
 def ensure_honeytoken_seed(text: str, msg: "Msg") -> str:
@@ -561,9 +560,19 @@ def cmd_redact(root: Path) -> int:
     secrets_found: list[str] = []
     if (root / ".env").exists():
         for name, value in _load(root).items():
-            if value and is_secret_name(name) and len(value) >= 8:
-                secrets_found.append(value)
-    secrets_found.sort(key=len, reverse=True)
+            if not value or not is_secret_name(name):
+                continue
+            secrets_found.append(value)
+            if name in {"AEGIS_OPERATOR_KEYS", "AEGIS_SENSOR_KEYS"}:
+                try:
+                    mapping = json.loads(value)
+                except ValueError:
+                    continue
+                if isinstance(mapping, dict):
+                    for entry in mapping.values():
+                        candidates = entry if isinstance(entry, list) else [entry]
+                        secrets_found.extend(key for key in candidates if isinstance(key, str) and key)
+    secrets_found = sorted(set(secrets_found), key=len, reverse=True)
     for line in sys.stdin:
         for value in secrets_found:
             line = line.replace(value, "***")
